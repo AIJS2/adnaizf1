@@ -1,96 +1,118 @@
 import asyncio
+import os
+
 from fastapi import APIRouter, Path, Request
-from config.cache import get_advanced_cache, set_advanced_cache
+
+from config.cache import fetch_with_coalescing, get_advanced_cache, is_cacheable_payload
 from config.limiter import limiter
+from routers.championship import load_championship_standings
+from services.fastf1_safe import MAX_SEASON, MIN_SEASON
 from services.standings_db import (
     get_championship_from_db,
-    get_driver_standings_from_db,
     get_constructor_standings_from_db,
+    get_driver_standings_from_db,
 )
-from services.championship_service import compute_fastf1_championship
 
 router = APIRouter(prefix="/api/standings", tags=["standings"])
 
 
 def _cacheable(payload) -> bool:
-    """Only cache successful payloads, never a transient error envelope."""
-    return isinstance(payload, dict) and not payload.get("error")
+    """Only cache successful payloads with non-empty standings or pre-season status."""
+    if not is_cacheable_payload(payload):
+        return False
+    if isinstance(payload, dict) and payload.get("source") == "fallback":
+        return bool(payload.get("drivers") or payload.get("teams"))
+    return True
 
 
 @router.get("/{year}")
 @limiter.limit("100/minute")
 async def get_all_standings(
-    request: Request, year: int = Path(..., ge=2018, le=2026)
+    request: Request, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
 ):
-    """Fetch complete F1 standings (Drivers & Constructors), cached like /api/championship.
-
-    Previously uncached: every miss re-ran the full-season FastF1 aggregation
-    (~50-70 session loads) and could saturate the shared threadpool.
-    """
+    """Fetch complete F1 standings (Drivers & Constructors), coalesced and cached."""
     cache_file = f"standings_all_{year}.json"
     cached = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached:
         return cached
 
-    db_data = await asyncio.to_thread(get_championship_from_db, year)
-    if db_data:
-        await asyncio.to_thread(set_advanced_cache, cache_file, db_data)
-        return db_data
+    use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
 
-    # Fallback to compute/cached championship if DB not yet seeded
-    fallback = await asyncio.to_thread(compute_fastf1_championship, year)
-    if _cacheable(fallback):
-        await asyncio.to_thread(set_advanced_cache, cache_file, fallback)
-    return fallback
+    async def _fetch():
+        if use_sqlite_primary:
+            db_data = await asyncio.to_thread(get_championship_from_db, year)
+            if db_data:
+                return db_data
+        champ = await load_championship_standings(year)
+        if isinstance(champ, dict) and (
+            champ.get("drivers") or champ.get("teams") or champ.get("status") == "pre_season"
+        ):
+            return champ
+        db_fallback = await asyncio.to_thread(get_championship_from_db, year)
+        return db_fallback or champ
+
+    return await fetch_with_coalescing(cache_file, _fetch, should_cache=_cacheable)
 
 
 @router.get("/drivers/{year}")
 @limiter.limit("100/minute")
 async def get_driver_standings(
-    request: Request, year: int = Path(..., ge=2018, le=2026)
+    request: Request, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
 ):
-    """Fetch Driver Championship standings from SQLite DB (cached)."""
+    """Fetch Driver Championship standings (cached & coalesced)."""
     cache_file = f"standings_drivers_{year}.json"
     cached = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached:
         return cached
 
-    drivers = await asyncio.to_thread(get_driver_standings_from_db, year)
-    if drivers:
-        payload = {"year": year, "drivers": drivers, "source": "sqlite_database"}
-        await asyncio.to_thread(set_advanced_cache, cache_file, payload)
-        return payload
+    use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
 
-    # Fallback
-    fallback = await asyncio.to_thread(compute_fastf1_championship, year)
-    drivers_list = fallback.get("drivers", []) if isinstance(fallback, dict) else []
-    payload = {"year": year, "drivers": drivers_list, "source": "fallback"}
-    if _cacheable(fallback):
-        await asyncio.to_thread(set_advanced_cache, cache_file, payload)
-    return payload
+    async def _fetch():
+        if use_sqlite_primary:
+            drivers = await asyncio.to_thread(get_driver_standings_from_db, year)
+            if drivers:
+                return {"year": year, "drivers": drivers, "source": "sqlite_database"}
+
+        champ = await load_championship_standings(year)
+        drivers_list = champ.get("drivers", []) if isinstance(champ, dict) else []
+        if drivers_list:
+            return {"year": year, "drivers": drivers_list, "source": "fastf1"}
+
+        db_drivers = await asyncio.to_thread(get_driver_standings_from_db, year)
+        if db_drivers:
+            return {"year": year, "drivers": db_drivers, "source": "sqlite_database"}
+        return {"year": year, "drivers": drivers_list, "source": "fallback"}
+
+    return await fetch_with_coalescing(cache_file, _fetch, should_cache=_cacheable)
 
 
 @router.get("/constructors/{year}")
 @limiter.limit("100/minute")
 async def get_constructor_standings(
-    request: Request, year: int = Path(..., ge=2018, le=2026)
+    request: Request, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
 ):
-    """Fetch Constructors Championship standings from SQLite DB (cached)."""
+    """Fetch Constructors Championship standings (cached & coalesced)."""
     cache_file = f"standings_constructors_{year}.json"
     cached = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached:
         return cached
 
-    teams = await asyncio.to_thread(get_constructor_standings_from_db, year)
-    if teams:
-        payload = {"year": year, "teams": teams, "source": "sqlite_database"}
-        await asyncio.to_thread(set_advanced_cache, cache_file, payload)
-        return payload
+    use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
 
-    # Fallback
-    fallback = await asyncio.to_thread(compute_fastf1_championship, year)
-    teams_list = fallback.get("teams", []) if isinstance(fallback, dict) else []
-    payload = {"year": year, "teams": teams_list, "source": "fallback"}
-    if _cacheable(fallback):
-        await asyncio.to_thread(set_advanced_cache, cache_file, payload)
-    return payload
+    async def _fetch():
+        if use_sqlite_primary:
+            teams = await asyncio.to_thread(get_constructor_standings_from_db, year)
+            if teams:
+                return {"year": year, "teams": teams, "source": "sqlite_database"}
+
+        champ = await load_championship_standings(year)
+        teams_list = champ.get("teams", []) if isinstance(champ, dict) else []
+        if teams_list:
+            return {"year": year, "teams": teams_list, "source": "fastf1"}
+
+        db_teams = await asyncio.to_thread(get_constructor_standings_from_db, year)
+        if db_teams:
+            return {"year": year, "teams": db_teams, "source": "sqlite_database"}
+        return {"year": year, "teams": teams_list, "source": "fallback"}
+
+    return await fetch_with_coalescing(cache_file, _fetch, should_cache=_cacheable)

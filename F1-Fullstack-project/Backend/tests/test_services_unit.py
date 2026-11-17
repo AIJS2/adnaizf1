@@ -23,7 +23,6 @@ from services import championship_service, dashboard_service  # noqa: E402
 from services.fastf1_safe import (  # noqa: E402
     build_empty_season,
     clean_nans,
-    has_rows,
     is_valid_year,
     safe_getattr,
 )
@@ -34,7 +33,11 @@ from services.signalr_parsers import (  # noqa: E402
     deep_merge,
     extract_driver_sectors,
     extract_driver_stints,
+    extract_driver_tyre_details,
+    extract_mini_sectors,
+    format_extrapolated_clock,
     format_weather,
+    format_wind_direction,
     parse_compound,
     parse_gap_seconds,
     resolve_track_status,
@@ -48,8 +51,15 @@ class SignalrParsersTests(unittest.TestCase):
         self.assertEqual(parse_compound(1), "S")
         self.assertEqual(parse_compound("2"), "M")
         self.assertEqual(parse_compound("HARD"), "H")
-        self.assertEqual(parse_compound(None), "M")
-        self.assertEqual(parse_compound(""), "M")
+        self.assertEqual(parse_compound("INTERMEDIATE"), "I")
+        self.assertEqual(parse_compound("WET"), "W")
+        self.assertEqual(parse_compound("C1"), "H")
+        self.assertEqual(parse_compound("C3"), "M")
+        self.assertEqual(parse_compound("C5"), "S")
+        self.assertEqual(parse_compound(None), "?")
+        self.assertEqual(parse_compound(""), "?")
+        self.assertEqual(parse_compound("UNKNOWN"), "?")
+        self.assertEqual(parse_compound("TEST_UNKNOWN"), "?")
 
     def test_deep_merge_recursively_merges_dicts_and_ignores_non_dicts(self):
         base = {"a": {"x": 1, "y": 2}, "b": 10}
@@ -121,10 +131,38 @@ class SignalrParsersTests(unittest.TestCase):
         )
 
     def test_format_weather_and_build_radio_entries(self):
-        weather = format_weather({"AirTemp": "22.5", "TrackTemp": "34.1"})
-        self.assertEqual(weather["air"], "22.5°C")
-        self.assertEqual(weather["humidity"], "--%")
-        self.assertEqual(weather["rain"], "0%")
+        empty_weather = format_weather({})
+        self.assertEqual(empty_weather["air"], "--")
+        self.assertEqual(empty_weather["rain"], "--")
+        self.assertFalse(empty_weather["rainfall"])
+        self.assertEqual(empty_weather["wind_speed"], "--")
+        self.assertEqual(empty_weather["pressure"], "--")
+
+        weather = format_weather(
+            {
+                "AirTemp": "15.6",
+                "TrackTemp": "22.2",
+                "Humidity": "90.1",
+                "Rainfall": "0",
+                "WindSpeed": "3.0",
+                "WindDirection": "181",
+                "Pressure": "930.0",
+            }
+        )
+        self.assertEqual(weather["air"], "15.6°C")
+        self.assertEqual(weather["track"], "22.2°C")
+        self.assertEqual(weather["humidity"], "90.1%")
+        self.assertEqual(weather["rain"], "DRY")
+        self.assertFalse(weather["rainfall"])
+        self.assertEqual(weather["wind_speed"], "3.0 m/s")
+        self.assertEqual(weather["wind_kph"], "10.8 km/h")
+        self.assertEqual(weather["wind_direction"], "181° S")
+        self.assertEqual(weather["pressure"], "930.0 hPa")
+
+        wet_weather = format_weather({"AirTemp": "18.0", "Rainfall": "1"})
+        self.assertEqual(wet_weather["rain"], "WET")
+        self.assertTrue(wet_weather["rainfall"])
+        self.assertEqual(format_wind_direction("45"), "45° NE")
 
         path, skey, mkey, radio = build_radio_entries(
             [{"Utc": "2026-05-01T14:00:00Z", "RacingNumber": "4", "Path": "TeamRadio/NOR.mp3"}],
@@ -142,6 +180,47 @@ class SignalrParsersTests(unittest.TestCase):
         self.assertEqual(to_int("44"), 44)
         self.assertIsNone(to_int("invalid"))
 
+    def test_tyre_details_mini_sectors_and_clock_parsers(self):
+        details = extract_driver_tyre_details(
+            {
+                "GridPos": "4",
+                "Stints": [
+                    {"Compound": "INTERMEDIATE", "New": "true", "TotalLaps": 16, "StartLaps": 0},
+                    {"Compound": "SOFT", "New": "false", "TotalLaps": 12, "StartLaps": 3},
+                ],
+            },
+            position_int=1,
+        )
+        self.assertEqual(details["tyre"], "S")
+        self.assertEqual(details["tyre_compound"], "SOFT")
+        self.assertEqual(details["tyre_age"], 12)
+        self.assertFalse(details["tyre_new"])
+        self.assertEqual(details["start_laps"], 3)
+        self.assertEqual(details["grid_pos"], 4)
+        self.assertEqual(details["pos_change"], 3)
+        self.assertEqual(len(details["stints"]), 2)
+        self.assertTrue(details["stints"][0]["new"])
+        self.assertEqual(details["stints"][0]["compound"], "INTERMEDIATE")
+
+        segs = extract_mini_sectors(
+            {
+                "Segments": [
+                    {"Status": 2051},
+                    {"Status": 2049},
+                    {"Status": 2048},
+                    {"Status": 2064},
+                    {"Status": 0},
+                ]
+            }
+        )
+        self.assertEqual(segs, ["purple", "green", "yellow", "pit", "none"])
+
+        clock = format_extrapolated_clock(
+            {"Utc": "2026-11-08T18:00:00Z", "Remaining": "00:41:12", "Extrapolating": True}
+        )
+        self.assertEqual(clock["remaining"], "00:41:12")
+        self.assertTrue(clock["extrapolating"])
+
 
 class Fastf1SafeAndSeasonServicesTests(unittest.TestCase):
     def test_build_empty_season_and_clean_nans_shared_helpers(self):
@@ -156,8 +235,16 @@ class Fastf1SafeAndSeasonServicesTests(unittest.TestCase):
                 "drivers": [],
             },
         )
-        dirty = {"a": float("nan"), "b": [1, pd.NA, {"c": pd.NaT, "d": "ok"}]}
-        self.assertEqual(clean_nans(dirty), {"a": None, "b": [1, None, {"c": None, "d": "ok"}]})
+        dirty = {
+            "a": float("nan"),
+            "inf": float("inf"),
+            "ninf": float("-inf"),
+            "b": (1, pd.NA, {"c": pd.NaT, "d": "ok"}),
+        }
+        self.assertEqual(
+            clean_nans(dirty),
+            {"a": None, "inf": None, "ninf": None, "b": [1, None, {"c": None, "d": "ok"}]},
+        )
         self.assertTrue(is_valid_year(2026))
         self.assertFalse(is_valid_year(True))
         self.assertFalse(is_valid_year(1940))

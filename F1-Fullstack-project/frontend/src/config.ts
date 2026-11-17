@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------------------
 // Konfigurasi global aplikasi.
 // Gunakan environment variable VITE_API_URL kalau ada. Di development,
-// fallback-nya 127.0.0.1 — bukan "localhost" — karena Windows me-resolve
+// fallback-nya 127.0.0.1 - bukan "localhost" - karena Windows me-resolve
 // "localhost" ke IPv6 ::1 lebih dulu, sementara uvicorn bind ke IPv4. Selisih
 // itu membuat fetch pertama terasa seperti "Failed to fetch" (beberapa detik
 // menunggu koneksi yang ditolak sebelum mencoba alamat IPv4).

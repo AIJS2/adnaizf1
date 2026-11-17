@@ -1,7 +1,7 @@
 /**
  * Regression tests for the "P0" bug.
  *
- * OpenF1's session_result never classifies retired cars — `position` comes
+ * OpenF1's session_result never classifies retired cars - `position` comes
  * back null and the backend serialises it as 0, which the tables rendered as
  * a confident "P0" above every finisher (Azerbaijan 2026, round 15). These
  * tests pin the replacement: the POS cell shows the retirement reason and the

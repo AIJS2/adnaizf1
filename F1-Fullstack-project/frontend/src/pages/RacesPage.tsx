@@ -10,6 +10,7 @@ import { API_URL } from '../config';
 import { getTrackMap, getCountryCode } from '../data/trackData';
 import { getTeamColor } from '../data/teamData';
 import { resolveNextRace, countdownTarget } from '../utils/nextRace';
+import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -41,7 +42,7 @@ function calcCountdownTime(targetDate: Date, now: Date = new Date()) {
 // Shows a compact d/h/m timer for a future race. Three lifecycle states:
 //  - 'future'   -> plain countdown.
 //  - 'race_day' -> today but before start: countdown + a "TODAY" badge
-//                  (never LIVE — the race has not started).
+//                  (never LIVE - the race has not started).
 //  - 'live'     -> race underway: a LIVE badge instead of a meaningless 0h 0m.
 const MiniCountdown = ({ targetDate, phase = 'future' }: { targetDate: Date; phase?: 'future' | 'race_day' | 'live' }) => {
   const targetMs = targetDate.getTime();
@@ -54,7 +55,7 @@ const MiniCountdown = ({ targetDate, phase = 'future' }: { targetDate: Date; pha
     return () => clearInterval(interval);
   }, [targetMs]);
 
-  // Race underway or start time passed: a countdown to the start is meaningless — show LIVE.
+  // Race underway or start time passed: a countdown to the start is meaningless - show LIVE.
   const isPastStart = targetDate.getTime() <= Date.now();
   if (phase === 'live' || isPastStart) {
     return (
@@ -218,7 +219,15 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
       }}
       className="h-full"
     >
-      <Link to={`/race/${CURRENT_YEAR}/${race.round}`} className="block h-full group" data-race-round={race.round}>
+      <Link
+        to={`/race/${CURRENT_YEAR}/${race.round}`}
+        viewTransition
+        onMouseEnter={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${race.round}`)}
+        onFocus={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${race.round}`)}
+        onClick={() => applyNavigationDirection('/races', `/race/${CURRENT_YEAR}/${race.round}`)}
+        className="block h-full group"
+        data-race-round={race.round}
+      >
         <div className={`relative bg-neutral-900/40 backdrop-blur-md border rounded-3xl p-6 flex flex-col justify-between h-full transition-ui duration-300 transform group-hover:shadow-[0_15px_40px_rgba(220,38,38,0.15)] overflow-hidden
           ${isNextRace
             ? 'border-red-500/50 ring-1 ring-red-500/20 shadow-[0_0_30px_rgba(220,38,38,0.12)]'
@@ -238,7 +247,7 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
           
           {/* Track Outline Watermark */}
           {trackImage && (
-            <img src={trackImage} alt={`${race.location} track layout`}
+            <img src={trackImage} alt={`${race.location} track layout`} width={240} height={160}
               className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4/5 h-auto opacity-[0.03] group-hover:opacity-10 pointer-events-none transition-ui duration-500 invert" 
             />
           )}
@@ -303,7 +312,7 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
             <div className="flex flex-col gap-2 relative">
               {/* Small track icon right side */}
               {trackImage && (
-                <img src={trackImage} alt="track" className="absolute -right-2 top-0 w-16 opacity-30 drop-shadow-md group-hover:opacity-50 transition-ui invert" />
+                <img src={trackImage} alt="" aria-hidden="true" width={64} height={44} className="absolute -right-2 top-0 w-16 h-auto opacity-30 drop-shadow-md group-hover:opacity-50 transition-ui invert" />
               )}
                
               {race.status === 'Finished' ? (
@@ -330,7 +339,7 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
                 <div className="mt-1">
                   <div className="text-[11px] text-neutral-500 font-bold uppercase tracking-widest mb-2">
                     {nextRacePhase === 'race_day'
-                      ? 'Race Day — Starts Soon'
+                      ? 'Race Day · Starts Soon'
                       : nextRacePhase === 'live'
                         ? 'Race In Progress'
                         : 'Race Starts In'}
@@ -353,14 +362,10 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
   );
 };
 
-// --- ERROR STATE ---
-
-
 // --- LOADING SKELETON ---
 const LoadingSkeleton = () => (
   <div className="bg-neutral-950 min-h-screen text-white font-sans relative">
-    
-    <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
+    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
       <div className="motion-safe:animate-pulse space-y-8">
         <div className="flex flex-col gap-4">
           <div className="h-16 w-96 bg-neutral-900/60 border border-neutral-800 rounded-lg" />
@@ -376,7 +381,7 @@ const LoadingSkeleton = () => (
           ))}
         </div>
       </div>
-    </main>
+    </div>
   </div>
 );
 
@@ -406,13 +411,13 @@ const RacesPage = () => {
     }
   });
 
-  // Find next upcoming race — single source of truth for the "Next Up" hero
+  // Find next upcoming race - single source of truth for the "Next Up" hero
   // banner, the NEXT RACE badge, the countdown, and the scroll target.
   //
   // Bug (pre-fix): the old logic compared `r.date + 'T00:00:00'` (local
   // midnight) against `now`. On race day that is already in the past by
   // midday, so today's "Ongoing" race was skipped and the hero jumped to next
-  // weekend — showing "UNITED STATES GRAND PRIX" while the Singapore GP was
+  // weekend - showing "UNITED STATES GRAND PRIX" while the Singapore GP was
   // actually on track.
   //
   // Fix: shared day-level selector. A race happening today wins over one next
@@ -477,12 +482,9 @@ const RacesPage = () => {
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans relative">
       {/* Backgrounds */}
-      <div className="fixed inset-0 bg-[url('https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center bg-no-repeat opacity-[0.08] pointer-events-none mix-blend-luminosity" />
-      <div className="fixed inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10 pointer-events-none mix-blend-overlay" />
       <div className="fixed inset-0 bg-linear-to-b from-red-900/10 via-neutral-950/80 to-neutral-950 pointer-events-none" />
 
-      
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
         
         {/* Header Section */}
         <section className="mb-10 relative">
@@ -504,7 +506,7 @@ const RacesPage = () => {
 
             {/* Jump to Next Race button */}
             {nextRace && filter === 'all' && (
-              <button onClick={scrollToNextRace}
+              <button type="button" onClick={scrollToNextRace}
                 className="flex items-center gap-2 px-5 py-2.5 bg-red-600/90 hover:bg-red-500 text-white text-sm font-bold uppercase tracking-wider rounded-md border border-red-500 transition-ui duration-200 whitespace-nowrap self-start xl:self-auto shrink-0">
                 <ArrowDown size={16} className="" />
                 Jump to Next Race
@@ -524,7 +526,7 @@ const RacesPage = () => {
             <div className="relative overflow-hidden rounded-lg bg-linear-to-r from-red-950/50 via-neutral-900/80 to-neutral-950/80 backdrop-blur-xl border border-red-500/20 p-6 md:p-8">
               {/* Track bg */}
               {nextRaceTrackImg && (
-                <img src={nextRaceTrackImg} alt="" className="absolute right-4 top-1/2 -translate-y-1/2 w-48 md:w-64 opacity-[0.07] invert pointer-events-none" />
+                <img src={nextRaceTrackImg} alt="" aria-hidden="true" width={256} height={180} className="absolute right-4 top-1/2 -translate-y-1/2 w-48 md:w-64 h-auto opacity-[0.07] invert pointer-events-none" />
               )}
               <div className="absolute inset-0 bg-linear-to-r from-red-600/5 to-transparent pointer-events-none" />
               
@@ -542,7 +544,7 @@ const RacesPage = () => {
                       <div className="flex items-center gap-1.5">
                         <MapPin size={13} /> {nextRace.location}
                       </div>
-                      <span className="text-neutral-700">|</span>
+                      <span className="text-neutral-600" aria-hidden="true">|</span>
                       <div className="flex items-center gap-1.5">
                         <Calendar size={13} />
                         {new Date(nextRace.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
@@ -556,9 +558,14 @@ const RacesPage = () => {
                     targetDate={new Date(countdownTarget(nextRace.date) ?? nextRace.date + 'T00:00:00')}
                     phase={nextRace.phase}
                   />
-                  <Link to={`/race/${CURRENT_YEAR}/${nextRace.round}`}
-                    className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-sm font-bold uppercase tracking-wider rounded-md border border-red-500 transition-ui whitespace-nowrap">
-                    View Details →
+                  <Link
+                    to={`/race/${CURRENT_YEAR}/${nextRace.round}`}
+                    viewTransition
+                    onMouseEnter={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${nextRace.round}`)}
+                    onClick={() => applyNavigationDirection('/races', `/race/${CURRENT_YEAR}/${nextRace.round}`)}
+                    className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-sm font-bold uppercase tracking-wider rounded-md border border-red-500 transition-ui whitespace-nowrap"
+                  >
+                    View Details
                   </Link>
                 </div>
               </div>
@@ -566,7 +573,7 @@ const RacesPage = () => {
           </section>
         )}
 
-        {/* Race Cards Grid — Grouped by Month */}
+        {/* Race Cards Grid: Grouped by Month */}
         {groupedRaces.length > 0 ? (
           <div className="space-y-2">
             {groupedRaces.map(group => (
@@ -599,7 +606,7 @@ const RacesPage = () => {
               }
             </p>
             {filter !== 'all' && (
-              <button onClick={() => setFilter('all')} className="mt-6 px-6 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-bold rounded-md transition-ui border border-neutral-700">
+              <button type="button" onClick={() => setFilter('all')} className="mt-6 px-6 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-bold rounded-md transition-ui border border-neutral-700">
                 Show All Races
               </button>
             )}
@@ -608,12 +615,12 @@ const RacesPage = () => {
 
         {/* Back to Top */}
         <div className="flex justify-center mt-16">
-          <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2 text-neutral-600 hover:text-neutral-400 text-xs font-bold tracking-normal transition-colors">
+          <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-center gap-2 text-neutral-500 hover:text-neutral-300 text-xs font-bold tracking-normal transition-colors">
             <ChevronDown size={14} className="rotate-180" /> Back to Top
           </button>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

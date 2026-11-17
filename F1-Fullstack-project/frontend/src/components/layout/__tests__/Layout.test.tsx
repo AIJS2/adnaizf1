@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import Layout from '../Layout';
+import NotFoundPage from '../../../pages/NotFoundPage';
 
-describe('Layout component page transitions', () => {
+describe('Layout component page transitions and R-35 interactive controls', () => {
   it('renders outlet and smoothly transitions between pages on route change', async () => {
     const router = createMemoryRouter(
       [
@@ -11,8 +12,11 @@ describe('Layout component page transitions', () => {
           element: <Layout />,
           children: [
             { path: '/', element: <div>Home Page Content</div> },
+            { path: '/races', element: <div>Races List Content</div> },
+            { path: '/race/:year/:round', element: <div>Race Detail Content</div> },
             { path: '/dashboard', element: <div>Dashboard Page Content</div> },
             { path: '/stats', element: <div>Stats Page Content</div> },
+            { path: '*', element: <NotFoundPage /> },
           ],
         },
       ],
@@ -21,39 +25,91 @@ describe('Layout component page transitions', () => {
 
     render(<RouterProvider router={router} />);
 
-    // Initial page renders
     expect(screen.getByText('Home Page Content')).toBeInTheDocument();
+    expect(screen.getByTestId('page-transition-stage')).toBeInTheDocument();
 
-    // Navigate to dashboard
-    await router.navigate('/dashboard');
+    // Hierarchical forward: / -> /races -> /race/2026/21
+    await act(async () => {
+      await router.navigate('/races');
+    });
+    expect(screen.getByText('Races List Content')).toBeInTheDocument();
+    expect(document.documentElement.dataset.vtNav).toBe('nav-forward');
 
-    await waitFor(() => {
-      expect(screen.getByText('Dashboard Page Content')).toBeInTheDocument();
-    }, { timeout: 3000 });
+    await act(async () => {
+      await router.navigate('/race/2026/21');
+    });
+    expect(screen.getByText('Race Detail Content')).toBeInTheDocument();
+    expect(document.documentElement.dataset.vtNav).toBe('nav-forward');
 
-    // Navigate to stats
-    await router.navigate('/stats');
+    // Hierarchical back: /race/2026/21 -> /races
+    await act(async () => {
+      await router.navigate('/races');
+    });
+    expect(screen.getByText('Races List Content')).toBeInTheDocument();
+    expect(document.documentElement.dataset.vtNav).toBe('nav-back');
 
-    await waitFor(() => {
-      expect(screen.getByText('Stats Page Content')).toBeInTheDocument();
-    }, { timeout: 3000 });
+    // Lateral sibling switch: /races -> /dashboard -> /stats
+    await act(async () => {
+      await router.navigate('/dashboard');
+    });
+    expect(screen.getByText('Dashboard Page Content')).toBeInTheDocument();
+    expect(document.documentElement.dataset.vtNav).toBe('lateral');
+
+    await act(async () => {
+      await router.navigate('/stats');
+    });
+    expect(screen.getByText('Stats Page Content')).toBeInTheDocument();
+    expect(document.documentElement.dataset.vtNav).toBe('lateral');
   });
 
-  it('provides a Skip to Content link for accessibility', () => {
+  it('provides a Skip to Content link, collapsible sidebar, mobile dialog drawer, Command Palette, and 404 route', async () => {
     const router = createMemoryRouter(
       [
         {
           element: <Layout />,
-          children: [{ path: '/', element: <div>Page</div> }],
+          children: [
+            { path: '/dashboard', element: <div>Dashboard Shell</div> },
+            { path: '/races', element: <div>Races Shell</div> },
+            { path: '*', element: <NotFoundPage /> },
+          ],
         },
       ],
-      { initialEntries: ['/'] }
+      { initialEntries: ['/dashboard'] }
     );
 
     render(<RouterProvider router={router} />);
 
     const skipLink = screen.getByRole('link', { name: /skip to content/i });
-    expect(skipLink).toBeInTheDocument();
     expect(skipLink).toHaveAttribute('href', '#main-content');
+
+    const collapseBtn = screen.getByRole('button', { name: /collapse sidebar/i });
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(collapseBtn);
+    const expandBtn = screen.getByRole('button', { name: /expand sidebar/i });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expandBtn);
+
+    const openMenuBtn = screen.getByRole('button', { name: /open navigation/i });
+    fireEvent.click(openMenuBtn);
+    expect(screen.getByRole('dialog', { name: /primary navigation/i })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /primary navigation/i })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const searchDialog = screen.getByRole('dialog', { name: /^search$/i });
+    expect(searchDialog).toBeInTheDocument();
+    const searchInput = screen.getByRole('combobox', { name: /search drivers, teams, circuits or tools/i });
+    fireEvent.change(searchInput, { target: { value: 'Simulator' } });
+    expect(screen.getByText('Championship Simulator')).toBeInTheDocument();
+    fireEvent.keyDown(searchDialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /^search$/i })).not.toBeInTheDocument();
+
+    await act(async () => {
+      await router.navigate('/non-existent-grand-prix');
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: /route not on the calendar/i })).toBeInTheDocument();
+    });
+    expect(document.title).toBe('Page Not Found | ANALYZIZ');
   });
 });

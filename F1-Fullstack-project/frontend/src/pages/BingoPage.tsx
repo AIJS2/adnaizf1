@@ -14,7 +14,6 @@ import {
   Plus,
   Trash2,
   X,
-  Sparkles,
   Dices,
   PenLine,
   Radio,
@@ -55,7 +54,7 @@ const TIER_STYLES: Record<BingoWeight, { dot: string; label: string }> = {
   rare: { dot: 'bg-red-500', label: 'Rare' },
 };
 
-/** Tailwind grid classes — must be static strings, one per supported size. */
+/** Tailwind grid classes - must be static strings, one per supported size. */
 const GRID_COLS: Record<BingoSize, string> = {
   3: 'grid-cols-3',
   4: 'grid-cols-4',
@@ -72,14 +71,14 @@ function eventIcon(label: string, isFree: boolean, isCustom: boolean) {
   if (/crash|dnf|penalt|red flag|incident|smoke|fire|lock/.test(l)) return AlertTriangle;
   if (/podium|win|trophy|points|driver of the day/.test(l)) return TrophyIcon;
   if (/overtake|drs|fastest|purple|fight|undercut|pit/.test(l)) return Zap;
-  if (isCustom) return Sparkles;
+  if (isCustom) return PenLine;
   return Lightbulb;
 }
 
 const BingoPage = () => {
   const shouldReduceMotion = useReducedMotion();
 
-  const { data: races = [] } = useQuery<Race[]>({
+  const { data: races = [], isError: scheduleError } = useQuery<Race[]>({
     queryKey: ['races', CURRENT_YEAR],
     queryFn: async () => {
       const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`);
@@ -263,13 +262,13 @@ const BingoPage = () => {
   const shareCard = useCallback(async () => {
     const title = activeRace?.name ?? `Round ${activeRound}`;
     const lines = [
-      `🏁 Race-Day Bingo — ${title}`,
+      `Race-Day Bingo · ${title}`,
       `${progress.marked}/${totalCells} squares · ${progress.lines.length} line${progress.lines.length === 1 ? '' : 's'}`,
       '',
       ...Array.from({ length: size }, (_, r) =>
         Array.from({ length: size }, (_, c) =>
-          marked.has(r * size + c) ? '🟥' : '⬛',
-        ).join(''),
+          marked.has(r * size + c) ? '[X]' : '[ ]',
+        ).join(' '),
       ),
     ].join('\n');
 
@@ -301,9 +300,14 @@ const BingoPage = () => {
             </h1>
             <p className="text-neutral-400 mt-2 text-sm max-w-xl">
               {mode === 'classic'
-                ? 'Mark a square the moment it happens on the broadcast. Five in a row — any direction — is a bingo. Your card and marks are saved per race.'
+                ? 'Mark a square the moment it happens on the broadcast. Five in a row in any direction is a bingo. Your card and marks are saved per race.'
                 : 'Build your own card from scratch: type a prediction into each empty square, then mark them live during the race.'}
             </p>
+            {scheduleError && (
+              <p className="mt-2 text-xs font-medium text-amber-400">
+                Calendar unavailable right now; playing on a generic race card.
+              </p>
+            )}
           </div>
 
           {/* Race picker */}
@@ -487,7 +491,7 @@ const BingoPage = () => {
               </button>
             </div>
             <p className="text-xs text-neutral-400 mb-4">
-              Nothing is randomized here — every square is yours. Type a prediction,
+              Nothing is randomized here: every square is yours. Type a prediction,
               pick how likely it is, and it lands exactly where you put it. Click any
               empty square on the card to jump straight to it.
             </p>
@@ -662,8 +666,8 @@ const BingoPage = () => {
                         : isFree
                           ? 'text-neutral-400'
                           : isEmpty
-                            ? 'text-neutral-700'
-                            : 'text-neutral-600'
+                            ? 'text-neutral-500'
+                            : 'text-neutral-500'
                   }`}
                 >
                   {!isEmpty && !isFree && (
@@ -675,7 +679,7 @@ const BingoPage = () => {
                 {/* Thematic icon */}
                 <span
                   className={`relative self-end sm:self-start -mt-1 sm:mt-0 ${
-                    isMarked ? 'text-red-400/70' : isEmpty ? 'text-neutral-700' : 'text-neutral-500 group-hover:text-neutral-300'
+                    isMarked ? 'text-red-400/70' : isEmpty ? 'text-neutral-500' : 'text-neutral-400 group-hover:text-neutral-300'
                   } transition-colors`}
                 >
                   <Icon size={14} strokeWidth={2.4} />
@@ -686,7 +690,7 @@ const BingoPage = () => {
                     isMarked
                       ? 'text-white'
                       : isEmpty
-                        ? 'text-neutral-700'
+                        ? 'text-neutral-500'
                         : 'text-neutral-200 group-hover:text-white'
                   }`}
                 >
@@ -718,14 +722,14 @@ const BingoPage = () => {
                   {TIER_STYLES[tier].label}
                 </span>
               ))}
-              <span className="text-neutral-600">
-                Cards are deterministic per race — the same round always deals the same
+              <span className="text-neutral-500">
+                Cards are deterministic per race: the same round always deals the same
                 squares, so everyone watching can play the same card.
               </span>
             </>
           ) : (
-            <span className="text-neutral-600">
-              Your own card — no randomness. Squares are saved on this device per race
+            <span className="text-neutral-500">
+              Your own card with no randomness. Squares are saved on this device per race
               and grid size.
             </span>
           )}

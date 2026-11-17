@@ -2,7 +2,7 @@
  * Regression test for the tooltip formatter crash.
  *
  * recharts invokes Tooltip `formatter` on render paths where the third
- * argument (the tooltip entry props) — and therefore `props.payload` — is
+ * argument (the tooltip entry props) - and therefore `props.payload` - is
  * undefined. ChampionshipWorm indexed it unguarded:
  *
  *   formatter={(value, name, props) => [... props.payload[name + '_name'] ...]}

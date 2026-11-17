@@ -277,8 +277,20 @@ export function CircuitCornerMarkers({
                 strokeWidth={Math.max(1.5, badgeRadius * 0.14)}
                 strokeDasharray="3 3"
                 opacity="0.9"
-                className="animate-pulse"
                 pointerEvents="none"
+              />
+            )}
+
+            {/* Keyboard focus-visible ring */}
+            {isInteractive && (
+              <circle
+                cx={label.x}
+                cy={label.y}
+                r={label.radius * 1.4}
+                fill="none"
+                stroke="#ef4444"
+                strokeWidth={Math.max(1.8, badgeRadius * 0.16)}
+                className="opacity-0 group-focus-visible:opacity-100 transition-opacity pointer-events-none"
               />
             )}
 

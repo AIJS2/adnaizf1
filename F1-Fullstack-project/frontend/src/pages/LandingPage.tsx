@@ -1,14 +1,26 @@
 import { fetchDashboardData } from '../services/api';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import CountdownTimer from '../components/ui/CountdownTimer';
 import { resolveNextRaceFromSources, countdownTarget, type ResolvedNextRace } from '../utils/nextRace';
+import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 import {
-  Activity, Users, Calculator, Trophy, Flag, BookOpen, Search, ChevronRight, LayoutDashboard, Radio,
+  Activity,
+  Users,
+  Calculator,
+  Trophy,
+  Flag,
+  BookOpen,
+  Search,
+  ChevronRight,
+  LayoutDashboard,
+  Radio,
+  Grid3X3,
+  Zap,
+  RefreshCw,
 } from 'lucide-react';
 
-// The hero's one orchestrated moment: five start lights come on one by one,
-// then all go out on the same frame. Timings in seconds.
 const LIGHT_FIRST = 0.35;
 const LIGHT_STEP = 0.32;
 const LIGHTS_OUT = LIGHT_FIRST + LIGHT_STEP * 4 + 0.7;
@@ -55,6 +67,20 @@ const tools = [
     desc: 'Follow every car live on track, with gaps, intervals, sectors and tyre age.',
     icon: Radio,
     link: '/live',
+  },
+  {
+    id: 'ghost',
+    title: 'Ghost race',
+    desc: 'Replay two cars head-to-head around the circuit lap trace in real time.',
+    icon: Zap,
+    link: '/ghost',
+  },
+  {
+    id: 'bingo',
+    title: 'Race bingo',
+    desc: 'Track race-day flashpoints on a 5x5 pit-wall card with your group.',
+    icon: Grid3X3,
+    link: '/bingo',
   },
   {
     id: 'stats',
@@ -105,10 +131,71 @@ function StartLights() {
   );
 }
 
-function NextRacePanel({ nextRace }: { nextRace: ResolvedNextRace | null }) {
+interface NextRacePanelProps {
+  nextRace: ResolvedNextRace | null;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+}
+
+function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelProps) {
+  if (isLoading) {
+    return (
+      <div
+        className="min-h-[148px] rounded-lg bg-neutral-950/80 border border-neutral-800 p-5 sm:p-6 flex flex-col justify-between"
+        role="status"
+        aria-label="Loading next race schedule"
+      >
+        <div className="h-4 w-40 rounded bg-neutral-800/80 motion-safe:animate-pulse" />
+        <div className="grid grid-cols-4 gap-2 mt-4">
+          {[0, 1, 2, 3].map((k) => (
+            <div key={k} className="h-14 rounded bg-neutral-900 border border-neutral-800 motion-safe:animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="min-h-[148px] rounded-lg bg-neutral-950/80 border border-neutral-800 p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">Next Session</p>
+          <p className="mt-1 text-sm text-neutral-300">Schedule unavailable right now.</p>
+        </div>
+        <div className="mt-4 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-bold text-chalk hover:bg-neutral-800 transition-colors"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            Retry
+          </button>
+          <Link to="/races" className="text-xs font-semibold text-red-400 hover:text-red-300">
+            View calendar
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!nextRace) {
-    // Reserve the panel's height so the hero does not jump when data lands.
-    return <div className="min-h-[148px]" aria-hidden="true" />;
+    return (
+      <div className="min-h-[148px] rounded-lg bg-neutral-950/80 border border-neutral-800 p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">Season Complete</p>
+          <p className="mt-1 text-sm text-neutral-300">Explore full race results and telemetry in the season archive.</p>
+        </div>
+        <Link
+          to="/races"
+          className="mt-4 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-bold text-chalk hover:bg-neutral-800 transition-colors"
+        >
+          Browse Season Calendar
+          <ChevronRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
+    );
   }
 
   const raceName = (nextRace.name || '').split(' - ')[0];
@@ -125,7 +212,7 @@ function NextRacePanel({ nextRace }: { nextRace: ResolvedNextRace | null }) {
       aria-live="polite"
     >
       <span className={`absolute left-0 top-5 bottom-5 w-1 rounded-r ${accent}`} aria-hidden="true" />
-      <p className="text-sm font-semibold text-neutral-400">
+      <p className="text-sm font-semibold text-neutral-300">
         <span>{phaseLabel}: {raceName}</span>
       </p>
 
@@ -154,7 +241,6 @@ function NextRacePanel({ nextRace }: { nextRace: ResolvedNextRace | null }) {
 }
 
 function LandingPage() {
-  const [nextRace, setNextRace] = useState<ResolvedNextRace | null>(null);
   const [isMac, setIsMac] = useState(false);
   const currentYear = new Date().getFullYear();
 
@@ -162,26 +248,20 @@ function LandingPage() {
     setIsMac(typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform));
   }, []);
 
-  useEffect(() => {
-    // No cache-busting query param: the backend already serves this payload
-    // through Redis with its own TTL.
-    let cancelled = false;
-    fetchDashboardData(currentYear)
-      .then((data) => {
-        if (cancelled) return;
-        // Single source of truth for the badge's name AND its countdown
-        // target, so the two can never disagree on race day.
-        const resolved = resolveNextRaceFromSources(data?.race_analytics, data?.next_race_event);
-        if (resolved) setNextRace(resolved);
-      })
-      .catch(err => console.error(err));
-    return () => { cancelled = true; };
-  }, [currentYear]);
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['landing-dashboard', currentYear],
+    queryFn: ({ signal }) => fetchDashboardData(currentYear, signal),
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
+  });
+
+  const nextRace = data
+    ? resolveNextRaceFromSources(data.race_analytics, data.next_race_event)
+    : null;
 
   return (
     <div className="relative min-h-screen bg-tarmac text-chalk overflow-x-hidden">
-      {/* Desktop top bar. Below xl the shared mobile header handles nav. */}
-      <header className="relative z-20 hidden xl:block">
+      <header className="relative z-20 hidden lg:block">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-8">
           <Link to="/" className="flex items-center gap-2 rounded-xs" aria-label="Analyziz home" translate="no">
             <span aria-hidden="true" className="h-5 w-2 -skew-x-12 bg-red-600" />
@@ -192,7 +272,11 @@ function LandingPage() {
               <Link
                 key={l.to}
                 to={l.to}
-                className="rounded-md px-3 py-2 text-sm font-semibold text-neutral-400 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+                viewTransition
+                onMouseEnter={() => preloadRouteChunk(l.to)}
+                onFocus={() => preloadRouteChunk(l.to)}
+                onClick={() => applyNavigationDirection('/', l.to)}
+                className="inline-flex min-h-10 items-center rounded-md px-3 py-2 text-sm font-semibold text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
               >
                 {l.label}
               </Link>
@@ -200,17 +284,18 @@ function LandingPage() {
             <button
               type="button"
               onClick={openSearch}
-              className="ml-3 inline-flex items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm font-semibold text-neutral-400 hover:text-chalk hover:border-neutral-700 transition-colors duration-150"
+              className="ml-3 inline-flex min-h-10 items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm font-semibold text-neutral-300 hover:text-chalk hover:border-neutral-700 transition-colors duration-150"
             >
               <Search size={15} aria-hidden="true" />
               Search
-              <kbd className="ml-1 rounded-sm border border-neutral-800 px-1.5 text-[11px] text-neutral-500">Ctrl&nbsp;K</kbd>
+              <kbd className="ml-1 rounded-sm border border-neutral-800 px-1.5 text-[11px] text-neutral-400">
+                {isMac ? '⌘K' : 'Ctrl K'}
+              </kbd>
             </button>
           </nav>
         </div>
       </header>
 
-      {/* Backdrop: a faint racing-line sweep, static. */}
       <svg
         className="pointer-events-none absolute -right-40 top-0 h-[780px] w-[1100px] text-neutral-900"
         viewBox="0 0 1100 780"
@@ -233,7 +318,7 @@ function LandingPage() {
           </h1>
 
           <p
-            className="hero-rise mt-6 max-w-xl text-lg leading-relaxed text-neutral-400"
+            className="hero-rise mt-6 max-w-xl text-lg leading-relaxed text-neutral-300"
             style={{ animationDelay: '0.2s' }}
           >
             Lap-by-lap telemetry, live timing, head-to-head driver comparisons and a championship
@@ -243,6 +328,10 @@ function LandingPage() {
           <div className="hero-rise mt-9 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: '0.3s' }}>
             <Link
               to="/dashboard"
+              viewTransition
+              onMouseEnter={() => preloadRouteChunk('/dashboard')}
+              onFocus={() => preloadRouteChunk('/dashboard')}
+              onClick={() => applyNavigationDirection('/', '/dashboard')}
               className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-red-600 px-6 font-bold text-white hover:bg-red-500 active:bg-red-700 transition-colors duration-150"
             >
               Open Dashboard
@@ -261,7 +350,14 @@ function LandingPage() {
           </div>
         </div>
 
-        <NextRacePanel nextRace={nextRace} />
+        <NextRacePanel
+          nextRace={nextRace}
+          isLoading={isLoading}
+          isError={isError}
+          onRetry={() => {
+            void refetch();
+          }}
+        />
       </section>
 
       <section className="relative z-10 mx-auto max-w-7xl px-5 pb-24 sm:px-8" aria-labelledby="tools-heading">
@@ -277,21 +373,24 @@ function LandingPage() {
             <li key={id} className="bg-tarmac">
               <Link
                 to={link}
+                viewTransition
+                onMouseEnter={() => preloadRouteChunk(link)}
+                onFocus={() => preloadRouteChunk(link)}
+                onClick={() => applyNavigationDirection('/', link)}
                 className="group relative flex h-full items-start gap-4 p-5 sm:p-6 hover:bg-neutral-950 transition-colors duration-150"
               >
-                {/* Red kerb stripe that grows on hover/focus: the only hover motion here. */}
                 <span
                   aria-hidden="true"
                   className="absolute left-0 top-0 h-full w-[3px] origin-top scale-y-0 bg-red-600 transition-transform duration-200 ease-pit group-hover:scale-y-100 group-focus-visible:scale-y-100"
                 />
-                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-900 text-neutral-300 group-hover:text-red-500 transition-colors duration-150">
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-900 text-neutral-300 group-hover:text-red-400 transition-colors duration-150">
                   <Icon size={20} aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-bold text-chalk">{title}</span>
                   <span className="mt-1 block text-sm leading-relaxed text-neutral-400">{desc}</span>
                 </span>
-                <ChevronRight size={18} className="mt-1 shrink-0 text-neutral-600 group-hover:text-chalk transition-colors duration-150" aria-hidden="true" />
+                <ChevronRight size={18} className="mt-1 shrink-0 text-neutral-500 group-hover:text-chalk transition-colors duration-150" aria-hidden="true" />
               </Link>
             </li>
           ))}
@@ -304,7 +403,7 @@ function LandingPage() {
             <span aria-hidden="true" className="h-4 w-1.5 -skew-x-12 bg-red-600" />
             <span className="text-lg font-black italic tracking-tight">Analyziz</span>
           </div>
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-neutral-400">
             Unofficial fan project. Not associated with Formula 1 companies.
           </p>
         </div>

@@ -4,11 +4,11 @@ interface HeroCountdownProps {
   targetDate: string | Date;
   /**
    * Lifecycle phase of the event:
-   *  - 'future'   — a later race day (plain countdown).
-   *  - 'race_day' — today, but the start time has NOT yet arrived: keep the
+   *  - 'future'   - a later race day (plain countdown).
+   *  - 'race_day' - today, but the start time has NOT yet arrived: keep the
    *                 countdown and let the caller add a RACE DAY badge. Never
    *                 show LIVE before start time.
-   *  - 'live'     — race underway: show the LIVE badge, hide the countdown.
+   *  - 'live'     - race underway: show the LIVE badge, hide the countdown.
    */
   phase?: 'future' | 'race_day' | 'live';
 }

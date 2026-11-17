@@ -1,4 +1,3 @@
-// src/main
 import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource/titillium-web/latin-300.css';
@@ -9,8 +8,24 @@ import '@fontsource/titillium-web/latin-900.css';
 import '@fontsource/titillium-web/latin-400-italic.css';
 import '@fontsource/titillium-web/latin-700-italic.css';
 import './index.css';
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Layout from './components/layout/Layout';
+import { GlobalErrorBoundary } from './ErrorBoundary';
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  window.addEventListener('error', (e) => {
+    const box = document.createElement('pre');
+    box.style.cssText =
+      'position:fixed;inset:auto 0 0 0;max-height:40vh;overflow:auto;margin:0;background:#470301;color:#ffdfdc;z-index:99999;padding:16px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;';
+    box.textContent =
+      'Uncaught error: ' +
+      e.message +
+      '\n\n' +
+      (e.error && e.error.stack ? e.error.stack : '');
+    document.body.appendChild(box);
+  });
+}
 
 const App = lazy(() => import('./App'));
 const Dashboard = lazy(() => import('./pages/DashboardPage'));
@@ -28,95 +43,45 @@ const SimulatorPage = lazy(() => import('./pages/SimulatorPage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
 const BingoPage = lazy(() => import('./pages/BingoPage'));
 const GhostRacePage = lazy(() => import('./pages/GhostRacePage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 const router = createBrowserRouter([
   {
-    path: "/overlay/live",
+    path: '/overlay/live',
     element: <OverlayLivePage />,
   },
   {
     element: <Layout />,
     children: [
-      {
-        path: "/",
-        element: <App />,
-      },
-      {
-        path: "/dashboard",
-        element: <Dashboard />,
-      },
-      {
-        path: "/stats",
-        element: <StatsPage />,
-      },
-      {
-        path: "/drivers",
-        element: <DriversPage />,
-      },
-      {
-        path: "/teams",
-        element: <TeamsPage />,
-      },
-      {
-        path: "/compare",
-        element: <ComparePage />,
-      },
-      {
-        path: "/driver/:id",
-        element: <DriverProfilePage />,
-      },
-      {
-        path: "/team/:id",
-        element: <TeamProfilePage />,
-      },
-      {
-        path: "/races",
-        element: <RacesPage />,
-      },
-      {
-        path: "/race/:year/:round",
-        element: <RaceDetailPage />,
-      },
-      {
-        path: "/live",
-        element: <LiveTimingPage />,
-      },
-      {
-        path: "/livetiming",
-        element: <LiveTimingPage />,
-      },
-      {
-        path: "/simulator",
-        element: <SimulatorPage />,
-      },
-      {
-        path: "/guide",
-        element: <GuidePage />,
-      },
-      {
-        path: "/bingo",
-        element: <BingoPage />,
-      },
-      {
-        path: "/ghost",
-        element: <GhostRacePage />,
-      },
+      { path: '/', element: <App /> },
+      { path: '/dashboard', element: <Dashboard /> },
+      { path: '/stats', element: <StatsPage /> },
+      { path: '/drivers', element: <DriversPage /> },
+      { path: '/teams', element: <TeamsPage /> },
+      { path: '/compare', element: <ComparePage /> },
+      { path: '/driver/:id', element: <DriverProfilePage /> },
+      { path: '/team/:id', element: <TeamProfilePage /> },
+      { path: '/races', element: <RacesPage /> },
+      { path: '/race/:year/:round', element: <RaceDetailPage /> },
+      { path: '/live', element: <LiveTimingPage /> },
+      { path: '/livetiming', element: <LiveTimingPage /> },
+      { path: '/simulator', element: <SimulatorPage /> },
+      { path: '/guide', element: <GuidePage /> },
+      { path: '/bingo', element: <BingoPage /> },
+      { path: '/ghost', element: <GhostRacePage /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
+      staleTime: 1000 * 60 * 5,
       refetchOnWindowFocus: false,
     },
   },
 });
-
-import { GlobalErrorBoundary } from './ErrorBoundary';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element #root not found');
@@ -127,8 +92,7 @@ ReactDOM.createRoot(rootElement).render(
       <QueryClientProvider client={queryClient}>
         <Suspense
           fallback={
-            <div className="min-h-screen bg-tarmac" role="status" aria-label="Loading…">
-              {/* Thin red sweep along the top edge, like a timing-screen refresh. */}
+            <div className="min-h-screen bg-tarmac" role="status" aria-label="Loading application">
               <div className="fixed inset-x-0 top-0 h-0.5 overflow-hidden bg-neutral-900">
                 <div className="h-full w-2/5 bg-red-600 animate-load-sweep" />
               </div>

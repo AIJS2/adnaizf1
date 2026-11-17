@@ -43,29 +43,74 @@ export interface SectorTimeData {
   color: 'purple' | 'green' | 'yellow' | 'neutral' | '';
 }
 
+export interface LiveTimingStint {
+  tyre: string;
+  compound?: string;
+  laps: number;
+  new?: boolean;
+  start_laps?: number;
+}
+
+export interface LiveTimingCarTelemetry {
+  speed: number;
+  rpm: number;
+  gear: number;
+  throttle: number;
+  brake: number;
+  drs: boolean;
+}
+
+export interface LiveTimingClock {
+  utc?: string;
+  remaining: string;
+  extrapolating?: boolean;
+}
+
 export interface LiveTimingLine {
   position: string | number;
   driver: string;
+  full_name?: string;
+  driver_name?: string;
   team: string;
-  status: string;
+  team_color?: string | null;
+  grid_pos?: number | null;
+  pos_change?: number | null;
+  laps_completed?: number | null;
+  status?: string;
   gap: string;
   interval: string;
-  lastLap: string;
-  lap_color: string;
-  sector1: string;
-  s1_color: string;
-  sector2: string;
-  s2_color: string;
-  sector3: string;
-  s3_color: string;
+  catching?: boolean;
+  lastLap?: string;
+  last_lap?: string;
+  lap_color?: string;
+  best_lap?: string;
+  best_lap_color?: string;
+  speed_trap?: number | null;
+  sector1?: string;
+  s1?: string;
+  s1_color?: string;
+  s1_segments?: string[];
+  sector2?: string;
+  s2?: string;
+  s2_color?: string;
+  s2_segments?: string[];
+  sector3?: string;
+  s3?: string;
+  s3_color?: string;
+  s3_segments?: string[];
   pits: number;
-  tyre: string;
+  tyre?: string;
+  tyre_compound?: string;
   tyre_age: number;
+  tyre_new?: boolean | null;
+  start_laps?: number;
+  stints?: LiveTimingStint[];
+  telemetry?: LiveTimingCarTelemetry | null;
   retired?: boolean;
   racing_number?: string;
   /** Gap to the leader in seconds, when the feed provides a numeric gap. */
   gap_seconds?: number | null;
-  /** 0–1 position along the real circuit outline (leader = 0). */
+  /** 0-1 position along the real circuit outline (leader = 0). */
   progress?: number;
 }
 
@@ -75,6 +120,11 @@ export interface LiveTimingWeather {
   track: string;
   humidity: string;
   rain: string;
+  rainfall?: boolean;
+  wind_speed?: string;
+  wind_kph?: string;
+  wind_direction?: string;
+  pressure?: string;
 }
 
 export interface LiveTimingMessage {
@@ -113,6 +163,7 @@ export interface LiveTimingLastSession {
   trackStatus?: string;
   lap?: number | null;
   total_laps?: number | null;
+  clock?: LiveTimingClock;
   leader?: string;
   leader_team?: string;
   finished_at?: string;
@@ -143,6 +194,7 @@ export interface LiveTimingData {
   circuit?: LiveTimingCircuit | null;
   lap?: number | null;
   total_laps?: number | null;
+  clock?: LiveTimingClock;
   last_session?: LiveTimingLastSession | null;
 }
 
@@ -389,7 +441,7 @@ export interface WeatherChartProps {
 // ---------------------------------------------------------------------------
 
 /**
- * One entry of the `race_analytics` array — the single source of truth for the
+ * One entry of the `race_analytics` array - the single source of truth for the
  * race-calendar payload. `RaceAnalyticsCard`'s former local `RaceSummary` and
  * the dashboard response type both consume this, so the calendar card and the
  * page can no longer disagree about the shape.

@@ -68,7 +68,7 @@ const MOCK_STANDINGS = {
   ],
   // Real R16 (Bahrain) and R17 (Singapore) rows: R17 carried a Sprint where
   // Russell retired (ClassifiedPosition "R") while still finishing P9 in the
-  // Grand Prix — the exact shape the battle log must render correctly.
+  // Grand Prix - the exact shape the battle log must render correctly.
   session_results: [
     { RoundNumber: 16, FullName: 'Kimi Antonelli', SessionType: 'R', Position: 2, Points: 18, Status: 'Finished', ClassifiedPosition: '2', EventName: 'Bahrain Grand Prix', Location: 'Sakhir' },
     { RoundNumber: 16, FullName: 'George Russell', SessionType: 'R', Position: 20, Points: 0, Status: 'Retired', ClassifiedPosition: '20', EventName: 'Bahrain Grand Prix', Location: 'Sakhir' },

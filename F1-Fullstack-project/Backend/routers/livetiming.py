@@ -1,54 +1,18 @@
-"""
-WebSocket endpoint for F1 Live Timing.
-
-Architecture
-------------
-1. When a client connects, we check the FastF1 schedule to see if there's
-   a live session right now.
-2. **Live mode** – maintain a SignalR connection (in a background thread so
-   it doesn't block asyncio), parse every incoming message into the
-   LiveTimingState, and broadcast a snapshot to all connected WebSocket
-   clients every ~2 s.
-3. **No session** – broadcast an EMPTY payload. We never fabricate telemetry,
-   so when no F1 session is live the feed reports exactly what exists: nothing.
-4. **Unavailable** – the schedule says a session is live, but the upstream
-   feed rejected us (401/403) or sent no timing data before the timeout.
-   Broadcast a distinct ``status: "unavailable_subscription"`` so the UI can
-   explain the paywall instead of pretending it is an off-weekend.
-
-Why we speak the SignalR protocol directly
-------------------------------------------
-The ``signalrcore`` client bundled with FastF1 3.7.0 reads a WebSocket frame
-with a single ``sock.recv(payload_len)`` and explicitly says it only supports
-"single-frame, unfragmented" messages. F1's initial snapshot is ~80 KB, so it
-arrives in multiple frames/partial reads; signalrcore then fails with
-``Unterminated string`` and discards the whole snapshot. We use the
-``websockets`` library instead (already a FastF1 dependency), which reassembles
-fragments and partial reads correctly. We also send an ``invocationId`` with
-``Subscribe`` because F1 only returns the initial snapshot as a Completion
-message when one is present.
-
-No F1TV token is required for the public live-timing feed. The old code always
-passed FastF1's ``get_auth_token`` as ``access_token_factory``; that function
-requires an F1TV subscription and otherwise opens an interactive auth flow.
-Anonymous access is both free and sufficient.
-
-The SignalR connection is shared across all WebSocket clients (singleton).
-"""
+"""WebSocket and previous-session endpoints for Formula 1 Live Timing."""
 
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import json
 import logging
 import os
+from pathlib import Path
 import threading
 import time
-from datetime import timedelta
-from pathlib import Path
 from typing import Any
+import urllib.parse
 
-import fastf1
 import pandas as pd
 import requests
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
@@ -60,19 +24,18 @@ from websockets.exceptions import (
 )
 from websockets.sync.client import connect as ws_connect
 
-from services.fastf1_safe import load_event_schedule
-from services.livetiming_service import LiveTimingState
 from config.limiter import limiter
+from services.fastf1_safe import clean_nans, load_event_schedule
+from services.livetiming_service import LiveTimingState
+from services.signalr_parsers import FINISHED_SESSION_STATUSES, format_weather
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# ======================================================================
-#  Shared state
-# ======================================================================
-
 _state = LiveTimingState()
+_state.is_live = False
 _connected_clients: set[WebSocket] = set()
+_client_ip_counts: dict[str, int] = {}
 _signalr_thread: threading.Thread | None = None
 _signalr_running = False
 _signalr_connected = False
@@ -83,166 +46,39 @@ _state_session_key: Any = None
 _broadcast_task: asyncio.Task | None = None
 _init_lock = asyncio.Lock()
 
-# Schedule cache: (year, timestamp, schedule_dataframe)
 _schedule_cache: tuple[int, float, pd.DataFrame] | None = None
-_SCHEDULE_CACHE_TTL = 3600.0  # 1 hour
+_SCHEDULE_CACHE_TTL = 3600.0
 
-# A cold FastF1 schedule load can block for ~20s (two upstream APIs time out
-# before the bundled schedule is used). The first WebSocket client must not
-# wait that long, so the load runs in the background and the feed decides in
-# the meantime. Once loaded, the fast path below takes microseconds.
 _schedule_lock = threading.Lock()
 _schedule_loading = False
 
-# Keep the SignalR feed alive briefly after the last client leaves. A page
-# reload then reuses the live connection instead of paying a fresh handshake,
-# and a reconnect still has a current snapshot to send immediately.
+_static_session_cache: tuple[float, bool] | None = None
+_STATIC_SESSION_TTL = 30.0
+_static_session_lock = threading.Lock()
+
+_hydration_lock = threading.Lock()
+_hydration_in_progress = False
+_last_hydration_attempt = 0.0
+_HYDRATION_RETRY_COOLDOWN = 60.0
+
 _SIGNALR_IDLE_GRACE_SECONDS = 60.0
 _signalr_idle_lock = threading.Lock()
 _signalr_idle_timer: threading.Timer | None = None
 
-# Wire status values consumed by the frontend. Keep them distinct: an empty
-# feed has two very different meanings.
 STATUS_LIVE = "live"
 STATUS_NO_SESSION = "no_session"
 STATUS_UNAVAILABLE = "unavailable_subscription"
 
-# How long the first client waits for the initial SignalR snapshot before we
-# conclude that the upstream feed is unavailable. F1 normally sends the full
-# snapshot in well under a second.
 _LIVE_DATA_WAIT_SECONDS = 8.0
+_LIVE_RECHECK_SECONDS = 15.0
+MAX_WS_CLIENTS = 100
+MAX_WS_PER_IP = 10
 
-
-def _get_cached_schedule(year: int) -> pd.DataFrame | None:
-    global _schedule_cache
-    now = time.monotonic()
-    if _schedule_cache is not None:
-        c_year, c_time, c_df = _schedule_cache
-        if c_year == year and (now - c_time) < _SCHEDULE_CACHE_TTL:
-            return c_df
-
-    try:
-        df = load_event_schedule(year, include_testing=False)
-    except Exception as e:
-        logger.warning(f"Failed to load schedule from FastF1 for {year}: {e}")
-        df = None
-
-    if df is not None and not df.empty:
-        _schedule_cache = (year, now, df)
-        return df
-
-    # Fallback to local pre-seeded race cache file if available
-    fallback_file = Path(__file__).resolve().parent.parent / "cache" / f"all_races_cache_{year}.json"
-    if fallback_file.exists():
-        try:
-            with open(fallback_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            # races_service writes a bare list; tolerate the wrapped shape too.
-            races = data.get("races") if isinstance(data, dict) else data
-            races = races or []
-            if races:
-                records = []
-                for r in races:
-                    records.append({
-                        "RoundNumber": r.get("round"),
-                        "Country": r.get("country"),
-                        "Location": r.get("location"),
-                        "OfficialEventName": r.get("name"),
-                        "EventName": r.get("name"),
-                        "EventDate": r.get("date"),
-                        "Session5": "Race",
-                        "Session5DateUtc": r.get("date"),
-                    })
-                df = pd.DataFrame(records)
-                _schedule_cache = (year, now, df)
-                logger.info(f"Loaded {year} schedule fallback from local cache file ({len(df)} races)")
-                return df
-        except Exception as e:
-            logger.warning(f"Failed to parse fallback cache file for {year}: {e}")
-
-    # Retain existing cached schedule if refresh failed to prevent hammering
-    if _schedule_cache is not None and _schedule_cache[0] == year:
-        logger.warning(f"Keeping stale {year} schedule after upstream refresh failure")
-        _schedule_cache = (year, now, _schedule_cache[2])
-        return _schedule_cache[2]
-
-    return None
-
-
-def _load_schedule_in_background(year: int) -> None:
-    """Warm the FastF1 schedule without blocking a request handler."""
-    global _schedule_loading
-
-    try:
-        df = _get_cached_schedule(year)
-        if df is None:
-            logger.warning(f"Schedule for {year} currently unavailable from all sources.")
-    except Exception as e:  # noqa: BLE001 - a schedule failure must not kill the app
-        logger.warning(f"Warning loading the {year} schedule: {e}")
-    finally:
-        with _schedule_lock:
-            _schedule_loading = False
-
-
-def _check_live_session() -> bool:
-    """Return True when an F1 session is currently in progress.
-
-    When the schedule has not been loaded yet, kick off the load in the
-    background and answer ``True`` immediately. The SignalR feed is the source
-    of truth for what is actually live; waiting ~20s for FastF1 would leave the
-    first WebSocket frame blank, which is worse than briefly showing the last
-    session until the schedule arrives.
-    """
-    global _schedule_loading
-
-    try:
-        now_utc = pd.to_datetime("now", utc=True)
-        year = now_utc.year
-
-        cached = _schedule_cache
-        current_year = cached is not None and cached[0] == year
-        fresh = current_year and (time.monotonic() - cached[1]) < _SCHEDULE_CACHE_TTL
-        if not fresh:
-            with _schedule_lock:
-                if not _schedule_loading:
-                    _schedule_loading = True
-                    threading.Thread(
-                        target=_load_schedule_in_background,
-                        args=(year,),
-                        daemon=True,
-                    ).start()
-            if not current_year:
-                return True
-            # A stale cache is still a usable answer while the refresh runs;
-            # never block the WebSocket handshake on the reload.
-            schedule = cached[2]
-        else:
-            schedule = cached[2]
-
-        if schedule is None:
-            return False
-
-        for _, event in schedule.iterrows():
-            for i in range(1, 6):
-                col = f"Session{i}DateUtc"
-                if col in event and pd.notna(event[col]):
-                    start = pd.to_datetime(event[col], utc=True)
-                    pre_start = start - timedelta(minutes=15)
-                    end = start + timedelta(hours=3)
-                    if pre_start <= now_utc <= end:
-                        return True
-    except Exception as e:
-        logger.error(f"Error checking live session: {e}")
-    return False
-
-
-# ======================================================================
-#  SignalR connection (runs in a dedicated daemon thread)
-# ======================================================================
-
+_SESSION_INFO_STATIC_URL = "https://livetiming.formula1.com/static/SessionInfo.json"
 _NEGOTIATE_URL = "https://livetiming.formula1.com/signalrcore/negotiate"
 _CONNECTION_URL = "wss://livetiming.formula1.com/signalrcore"
 _RECORD_SEPARATOR = "\x1e"
+_SIGNALR_USER_AGENT = "BestHTTP"
 
 _TOPICS = [
     "Heartbeat",
@@ -266,14 +102,208 @@ _TOPICS = [
 ]
 
 
-def _note_signalr_failure(message: str, *, auth: bool = False) -> None:
-    """Remember the latest feed failure and log it once per outage.
+def _is_test_environment() -> bool:
+    return os.getenv("ENVIRONMENT", "development").lower() in ("test", "testing")
 
-    Reconnect attempts happen every few seconds. Logging each one produced a
-    wall of ERROR lines for a condition that is not actionable from inside the
-    process (a paywall or an upstream outage), so only the first failure of a
-    streak is a warning; later attempts stay at debug level.
-    """
+
+def _get_cached_schedule(year: int) -> pd.DataFrame | None:
+    global _schedule_cache
+    now = time.monotonic()
+    if _schedule_cache is not None:
+        c_year, c_time, c_df = _schedule_cache
+        if c_year == year and (now - c_time) < _SCHEDULE_CACHE_TTL:
+            return c_df
+
+    try:
+        df = load_event_schedule(year, include_testing=False)
+    except Exception as e:
+        logger.warning(f"Failed to load schedule from FastF1 for {year}: {e}")
+        df = None
+
+    if df is not None and not df.empty:
+        _schedule_cache = (year, now, df)
+        return df
+
+    fallback_file = (
+        Path(__file__).resolve().parent.parent / "cache" / f"all_races_cache_{year}.json"
+    )
+    if fallback_file.exists():
+        try:
+            with open(fallback_file, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict) and "_payload" in raw:
+                raw = raw["_payload"]
+            races = raw.get("races") if isinstance(raw, dict) else raw
+            races = races or []
+            if races:
+                records = []
+                for r in races:
+                    records.append(
+                        {
+                            "RoundNumber": r.get("round"),
+                            "Country": r.get("country"),
+                            "Location": r.get("location"),
+                            "OfficialEventName": r.get("name"),
+                            "EventName": r.get("name"),
+                            "EventDate": r.get("date"),
+                            "Session1": "Practice 1",
+                            "Session1DateUtc": r.get("fp1_date"),
+                            "Session2": "Practice 2",
+                            "Session2DateUtc": r.get("fp2_date") or r.get("sprint_quali_date"),
+                            "Session3": "Practice 3",
+                            "Session3DateUtc": r.get("fp3_date") or r.get("sprint_date"),
+                            "Session4": "Qualifying",
+                            "Session4DateUtc": r.get("quali_date"),
+                            "Session5": "Race",
+                            "Session5DateUtc": r.get("date"),
+                        }
+                    )
+                df = pd.DataFrame(records)
+                _schedule_cache = (year, now, df)
+                logger.info(
+                    f"Loaded {year} schedule fallback from local cache file ({len(df)} races)"
+                )
+                return df
+        except Exception as e:
+            logger.warning(f"Failed to parse fallback cache file for {year}: {e}")
+
+    if _schedule_cache is not None and _schedule_cache[0] == year:
+        logger.warning(f"Keeping stale {year} schedule after upstream refresh failure")
+        _schedule_cache = (year, now, _schedule_cache[2])
+        return _schedule_cache[2]
+
+    return None
+
+
+def _load_schedule_in_background(year: int) -> None:
+    global _schedule_loading
+    try:
+        df = _get_cached_schedule(year)
+        if df is None:
+            logger.warning(f"Schedule for {year} currently unavailable from all sources.")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Warning loading the {year} schedule: {e}")
+    finally:
+        with _schedule_lock:
+            _schedule_loading = False
+
+
+def _check_f1_static_session_live() -> bool | None:
+    """Query official F1 SessionInfo.json (30s cache) to detect active sessions."""
+    global _static_session_cache
+    if _is_test_environment():
+        return None
+
+    now = time.monotonic()
+    with _static_session_lock:
+        if (
+            _static_session_cache is not None
+            and (now - _static_session_cache[0]) < _STATIC_SESSION_TTL
+        ):
+            return _static_session_cache[1]
+
+    try:
+        resp = requests.get(
+            _SESSION_INFO_STATIC_URL,
+            headers={"User-Agent": _SIGNALR_USER_AGENT},
+            timeout=4,
+        )
+        if resp.status_code != 200:
+            return None
+        info = json.loads(resp.content.decode("utf-8-sig"))
+        if not isinstance(info, dict):
+            return None
+
+        session_status = str(info.get("SessionStatus") or "").strip().lower()
+        archive = info.get("ArchiveStatus")
+        archive_status = (
+            str(archive.get("Status") or "").strip().lower()
+            if isinstance(archive, dict)
+            else ""
+        )
+
+        if session_status in FINISHED_SESSION_STATUSES or archive_status == "complete":
+            is_live = False
+        elif session_status in {"started", "active", "green", "suspended"}:
+            is_live = True
+        else:
+            start_raw = info.get("StartDate")
+            gmt_offset = str(info.get("GmtOffset") or "+00:00").strip()
+            if start_raw:
+                offset_suffix = (
+                    gmt_offset
+                    if gmt_offset.startswith(("+", "-"))
+                    else f"+{gmt_offset}"
+                )
+                # Trim fractional seconds if needed and parse with offset
+                if len(offset_suffix.split(":")) == 3:
+                    offset_suffix = ":".join(offset_suffix.split(":")[:2])
+                start_dt = pd.to_datetime(f"{start_raw}{offset_suffix}", utc=True)
+                now_utc = pd.to_datetime("now", utc=True)
+                is_live = (start_dt - timedelta(minutes=20)) <= now_utc <= (
+                    start_dt + timedelta(hours=5)
+                )
+            else:
+                is_live = False
+
+        with _static_session_lock:
+            _static_session_cache = (now, is_live)
+        return is_live
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Static SessionInfo check skipped: %s", exc)
+        return None
+
+
+def _check_live_session() -> bool:
+    """Return True when an F1 session is currently in progress."""
+    global _schedule_loading
+
+    static_live = _check_f1_static_session_live()
+    if static_live is not None:
+        return static_live
+
+    try:
+        now_utc = pd.to_datetime("now", utc=True)
+        year = now_utc.year
+
+        cached = _schedule_cache
+        current_year = cached is not None and cached[0] == year
+        fresh = current_year and (time.monotonic() - cached[1]) < _SCHEDULE_CACHE_TTL
+        if not fresh:
+            with _schedule_lock:
+                if not _schedule_loading:
+                    _schedule_loading = True
+                    threading.Thread(
+                        target=_load_schedule_in_background,
+                        args=(year,),
+                        daemon=True,
+                    ).start()
+            if not current_year:
+                return True
+            schedule = cached[2]
+        else:
+            schedule = cached[2]
+
+        if schedule is None:
+            return False
+
+        for _, event in schedule.iterrows():
+            for i in range(1, 6):
+                col = f"Session{i}DateUtc"
+                if col in event and pd.notna(event[col]):
+                    raw_val = str(event[col]).strip()
+                    start = pd.to_datetime(event[col], utc=True)
+                    pre_start = start - timedelta(minutes=20)
+                    window_hours = 28 if len(raw_val) <= 10 else 4
+                    end = start + timedelta(hours=window_hours)
+                    if pre_start <= now_utc <= end:
+                        return True
+    except Exception as e:
+        logger.error(f"Error checking live session: {e}")
+    return False
+
+
+def _note_signalr_failure(message: str, *, auth: bool = False) -> None:
     global _signalr_auth_failed, _signalr_last_error, _signalr_error_logged
 
     _signalr_last_error = message
@@ -287,28 +317,59 @@ def _note_signalr_failure(message: str, *, auth: bool = False) -> None:
         logger.debug("F1 live timing feed still unavailable: %s", message)
 
 
-def _negotiate_headers() -> dict[str, str]:
-    """Get the sticky-load-balancer cookie F1's SignalR endpoint expects."""
-    headers: dict[str, str] = {}
+def _negotiate_signalr() -> tuple[str, dict[str, str]]:
+    """Negotiate SignalR Core v1 token and AWS sticky-session cookies."""
+    headers: dict[str, str] = {"User-Agent": _SIGNALR_USER_AGENT}
+    ws_url = _CONNECTION_URL
     try:
-        response = requests.options(_NEGOTIATE_URL, timeout=10)
+        session = requests.Session()
+        session.headers.update(
+            {
+                "User-Agent": _SIGNALR_USER_AGENT,
+                "Accept-Encoding": "gzip, identity",
+            }
+        )
+        response = session.post(f"{_NEGOTIATE_URL}?negotiateVersion=1", timeout=10)
         if response.status_code in (401, 403):
             _note_signalr_failure(
                 f"negotiate rejected with HTTP {response.status_code}",
                 auth=True,
             )
-        cookie = response.cookies.get("AWSALBCORS")
-        if cookie:
-            headers["Cookie"] = f"AWSALBCORS={cookie}"
-    except requests.RequestException as e:
+            return ws_url, headers
+        if response.status_code >= 400:
+            _note_signalr_failure(
+                f"negotiate returned HTTP {response.status_code}"
+            )
+            return ws_url, headers
+
+        payload = response.json()
+        token = (
+            str(payload.get("connectionToken") or "").strip()
+            if isinstance(payload, dict)
+            else ""
+        )
+        if token:
+            encoded_token = urllib.parse.quote(token, safe="")
+            ws_url = f"{_CONNECTION_URL}?id={encoded_token}"
+
+        cookie_items = list(session.cookies.items())
+        if cookie_items:
+            headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookie_items)
+    except (requests.RequestException, ValueError) as e:
         _note_signalr_failure(f"negotiate failed: {type(e).__name__}: {e}")
+    return ws_url, headers
+
+
+def _negotiate_headers() -> dict[str, str]:
+    """Backwards-compatible helper returning negotiated SignalR headers."""
+    _, headers = _negotiate_signalr()
     return headers
 
 
-def _handle_signalr_record(record: str) -> None:
-    """Parse one JSON record from a SignalR ``\\x1e``-delimited message."""
+def _handle_signalr_record(record: str, target_state: LiveTimingState | None = None) -> None:
     global _state_session_key
 
+    state_obj = target_state or _state
     if not record.strip():
         return
     try:
@@ -322,35 +383,30 @@ def _handle_signalr_record(record: str) -> None:
     message_type = message.get("type")
 
     if message_type == 3:
-        # Completion of the Subscribe invocation: the full initial snapshot.
         result = message.get("result")
         if isinstance(result, dict):
-            # A backend that stays up across sessions must not merge a new
-            # session's snapshot into the previous session's state.
-            session_info = result.get("SessionInfo")
-            incoming_key = (
-                session_info.get("Key")
-                if isinstance(session_info, dict)
-                else None
-            )
-            previous_key = _state_session_key or _state.session_info.get("Key")
-            if (
-                incoming_key is not None
-                and previous_key is not None
-                and incoming_key != previous_key
-            ):
-                _state.reset()
-            if incoming_key is not None:
-                _state_session_key = incoming_key
+            if state_obj is _state:
+                session_info = result.get("SessionInfo")
+                incoming_key = (
+                    session_info.get("Key") if isinstance(session_info, dict) else None
+                )
+                previous_key = _state_session_key or _state.session_info.get("Key")
+                if (
+                    incoming_key is not None
+                    and previous_key is not None
+                    and incoming_key != previous_key
+                ):
+                    _state.reset()
+                if incoming_key is not None:
+                    _state_session_key = incoming_key
 
-            _state.update_batch(result)
-            if _state.timing_data:
+            state_obj.update_batch(result)
+            if state_obj is _state and _state.timing_data and _connected_clients:
                 _state.is_live = True
     elif message_type == 1 and message.get("target") == "feed":
-        # Live update: arguments = [topic, payload, timestamp?]
         arguments = message.get("arguments") or []
         if len(arguments) >= 2 and isinstance(arguments[0], str):
-            _state.update(arguments[0], arguments[1])
+            state_obj.update(arguments[0], arguments[1])
     elif message_type == 7:
         logger.warning(
             "F1 SignalR closed the connection: %s",
@@ -358,58 +414,148 @@ def _handle_signalr_record(record: str) -> None:
         )
 
 
-def _consume_signalr(raw: str) -> None:
-    for record in raw.split(_RECORD_SEPARATOR):
-        _handle_signalr_record(record)
+def _consume_signalr(
+    raw: str | bytes, target_state: LiveTimingState | None = None
+) -> None:
+    text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
+    for record in text.split(_RECORD_SEPARATOR):
+        _handle_signalr_record(record, target_state=target_state)
+
+
+def _fetch_latest_session_snapshot_sync() -> dict[str, Any] | None:
+    """Perform a single short-lived SignalR snapshot pull for the previous session."""
+    if _is_test_environment():
+        return None
+    temp_state = LiveTimingState()
+    temp_state.is_live = False
+    ws_url, headers = _negotiate_signalr()
+    try:
+        with ws_connect(
+            ws_url,
+            additional_headers=headers,
+            open_timeout=10,
+            close_timeout=3,
+            max_size=None,
+        ) as connection:
+            connection.send(
+                json.dumps({"protocol": "json", "version": 1}) + _RECORD_SEPARATOR
+            )
+            connection.recv(timeout=8)
+            connection.send(
+                json.dumps(
+                    {
+                        "type": 1,
+                        "invocationId": "1",
+                        "target": "Subscribe",
+                        "arguments": [_TOPICS],
+                    }
+                )
+                + _RECORD_SEPARATOR
+            )
+            deadline = time.monotonic() + 8.0
+            while time.monotonic() < deadline and not temp_state.timing_data:
+                raw = connection.recv(timeout=2.0)
+                _consume_signalr(raw, target_state=temp_state)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("One-shot previous-session SignalR hydration failed: %s", exc)
+        return None
+
+    if not temp_state.timing_data:
+        return None
+    snap = temp_state.snapshot()
+    last_sess = temp_state.last_session_snapshot()
+    if last_sess and last_sess.get("lines"):
+        _state.store_last_session(last_sess)
+        return last_sess
+    if snap.get("lines"):
+        fallback_last = {
+            "session_title": snap.get("session_title") or "",
+            "session_state": "finished",
+            "session_status": snap.get("session_status") or "",
+            "archive_status": snap.get("archive_status") or "",
+            "circuit": snap.get("circuit"),
+            "track_status": snap.get("trackStatus") or "FINISH",
+            "trackStatus": snap.get("trackStatus") or "FINISH",
+            "lap": snap.get("lap"),
+            "total_laps": snap.get("total_laps"),
+            "clock": snap.get("clock") or {},
+            "leader": snap["lines"][0].get("driver", ""),
+            "leader_team": snap["lines"][0].get("team", ""),
+            "lines": snap["lines"],
+            "weather": snap.get("weather") or format_weather({}),
+            "messages": snap.get("messages") or [],
+            "radio": snap.get("radio") or [],
+        }
+        _state.store_last_session(fallback_last)
+        return fallback_last
+    return None
+
+
+def _ensure_previous_session_hydrated_bg() -> None:
+    """Trigger non-blocking background hydration when last_session is cold."""
+    global _hydration_in_progress, _last_hydration_attempt
+    if _is_test_environment():
+        return
+    if _state.last_session is not None:
+        return
+    now = time.monotonic()
+    with _hydration_lock:
+        if _hydration_in_progress or (now - _last_hydration_attempt) < _HYDRATION_RETRY_COOLDOWN:
+            return
+        _hydration_in_progress = True
+        _last_hydration_attempt = now
+
+    def _worker() -> None:
+        global _hydration_in_progress
+        try:
+            _fetch_latest_session_snapshot_sync()
+        finally:
+            with _hydration_lock:
+                _hydration_in_progress = False
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 def _start_signalr() -> None:
-    """
-    Worker function running in a dedicated daemon thread.
-    Maintains a persistent connection to F1 SignalR with auto-reconnect backoff
-    as long as `_signalr_running` is True.
-    """
-    global _signalr_connected
-    global _signalr_auth_failed, _signalr_error_logged
+    global _signalr_connected, _signalr_auth_failed, _signalr_error_logged
 
     backoff = 2.0
     while _signalr_running:
-        headers = _negotiate_headers()
+        ws_url, headers = _negotiate_signalr()
 
         try:
-            # max_size=None: the initial snapshot is ~80 KB and can grow.
             with ws_connect(
-                _CONNECTION_URL,
+                ws_url,
                 additional_headers=headers,
                 open_timeout=15,
                 close_timeout=5,
                 max_size=None,
             ) as connection:
-                # SignalR JSON protocol handshake.
                 connection.send(
                     json.dumps({"protocol": "json", "version": 1})
                     + _RECORD_SEPARATOR
                 )
                 handshake = connection.recv(timeout=15)
+                handshake_text = (
+                    handshake.decode("utf-8", errors="replace")
+                    if isinstance(handshake, bytes)
+                    else handshake
+                )
                 handshake_record = next(
                     (
                         record
-                        for record in handshake.split(_RECORD_SEPARATOR)
+                        for record in handshake_text.split(_RECORD_SEPARATOR)
                         if record.strip()
                     ),
                     "",
                 )
                 if handshake_record:
                     handshake_data = json.loads(handshake_record)
-                    if isinstance(handshake_data, dict) and handshake_data.get(
-                        "error"
-                    ):
+                    if isinstance(handshake_data, dict) and handshake_data.get("error"):
                         raise RuntimeError(
                             f"SignalR handshake failed: {handshake_data['error']}"
                         )
 
-                # invocationId is required for F1 to send the initial snapshot
-                # as a Completion message.
                 connection.send(
                     json.dumps(
                         {
@@ -426,7 +572,7 @@ def _start_signalr() -> None:
                 _signalr_auth_failed = False
                 _signalr_error_logged = False
                 backoff = 2.0
-                logger.info("✅ Connected to F1 Live Timing SignalR (anonymous)")
+                logger.info("Connected to F1 Live Timing SignalR (anonymous)")
 
                 while _signalr_running:
                     try:
@@ -444,7 +590,7 @@ def _start_signalr() -> None:
             _note_signalr_failure(f"{type(e).__name__}: {e}")
         except (OSError, RuntimeError, ValueError) as e:
             _note_signalr_failure(f"{type(e).__name__}: {e}")
-        except Exception as e:  # noqa: BLE001 - a feed error must not kill the thread
+        except Exception as e:  # noqa: BLE001
             _note_signalr_failure(f"{type(e).__name__}: {e}")
         finally:
             _signalr_connected = False
@@ -456,7 +602,6 @@ def _start_signalr() -> None:
 
 
 def _ensure_signalr() -> None:
-    """Start the SignalR thread if it isn't running yet."""
     global _signalr_thread, _signalr_running, _signalr_error_logged
 
     _signalr_running = True
@@ -468,7 +613,6 @@ def _ensure_signalr() -> None:
 
 
 def _stop_signalr() -> None:
-    """Stop the SignalR worker when all clients leave or the session ends."""
     global _signalr_running
 
     _cancel_signalr_stop()
@@ -478,8 +622,12 @@ def _stop_signalr() -> None:
         logger.info("SignalR worker stopped")
 
 
+def shutdown_livetiming() -> None:
+    """Stop SignalR worker and pending timers on FastAPI shutdown."""
+    _stop_signalr()
+
+
 def _cancel_signalr_stop() -> None:
-    """Cancel a pending idle shutdown (a client reconnected)."""
     global _signalr_idle_timer
 
     with _signalr_idle_lock:
@@ -489,7 +637,6 @@ def _cancel_signalr_stop() -> None:
 
 
 def _schedule_signalr_stop() -> None:
-    """Stop the feed after a short grace period instead of immediately."""
     global _signalr_idle_timer
 
     with _signalr_idle_lock:
@@ -501,45 +648,20 @@ def _schedule_signalr_stop() -> None:
         timer.start()
 
 
-# ======================================================================
-#  Empty / unavailable state
-# ======================================================================
-#
-# There is deliberately no synthetic/demo simulation. When no F1 session is
-# live we broadcast an EMPTY payload (no lines, no weather, no messages) and
-# let the UI show its "no session" state. Fabricating driver rows, sector
-# times, tyre compounds and race-control messages would present invented
-# numbers as if they were real telemetry, so the feed reports only what
-# actually exists.
-
-
 def _empty_snapshot(status: str, reason: str | None = None) -> dict:
-    """Payload broadcast when no real session data is available — empty feed.
-
-    ``status`` distinguishes an off-weekend (``no_session``) from a live
-    session whose feed is gated (``unavailable_subscription``). No fabricated
-    driver rows, sector times, tyre compounds, weather, or race-control
-    messages are ever included.
-    """
     payload: dict[str, Any] = {
         "type": "TimingData",
         "status": status,
         "is_live_session": False,
-        "session_state": (
-            STATUS_NO_SESSION if status == STATUS_NO_SESSION else "live"
-        ),
+        "session_state": STATUS_NO_SESSION if status == STATUS_NO_SESSION else "live",
         "session_title": "",
         "circuit": None,
         "lap": None,
         "total_laps": None,
+        "clock": {"utc": "", "remaining": "", "extrapolating": False},
         "lines": [],
         "trackStatus": "GREEN",
-        "weather": {
-            "air": "--",
-            "track": "--",
-            "humidity": "--",
-            "rain": "--",
-        },
+        "weather": format_weather({}),
         "messages": [],
         "radio": [],
     }
@@ -553,25 +675,21 @@ def _empty_snapshot(status: str, reason: str | None = None) -> dict:
 def _live_payload() -> dict:
     payload = _state.snapshot()
     payload["status"] = STATUS_LIVE
-    return payload
+    return clean_nans(payload)
 
 
-# ======================================================================
-#  Broadcast coroutine
-# ======================================================================
-
-# How often the broadcast loop re-checks whether a session is actually live.
-# The mode is NOT latched on first connect: a session can start or finish while
-# clients stay connected, so we re-evaluate periodically and switch modes.
-_LIVE_RECHECK_SECONDS = 15.0
+def _serialize_payload_sync(status: str) -> str:
+    if status == STATUS_LIVE:
+        payload = _live_payload()
+    else:
+        reason = None
+        if status == STATUS_UNAVAILABLE:
+            reason = "auth" if _signalr_auth_failed else "no_data"
+        payload = clean_nans(_empty_snapshot(status, reason))
+    return json.dumps(payload, allow_nan=False)
 
 
 async def _broadcast_loop(initial_status: str) -> None:
-    """
-    Periodically build a snapshot and send it to every connected client.
-    If live, the snapshot comes from the real SignalR state; otherwise we
-    send an empty payload with an explicit status.
-    """
     status = initial_status
     last_check = time.monotonic()
 
@@ -582,27 +700,21 @@ async def _broadcast_loop(initial_status: str) -> None:
         status = new_status
         if new_status == STATUS_LIVE:
             _state.is_live = True
-            logger.info("Live session detected – switching WS feed to live mode")
+            logger.info("Live session detected - switching WS feed to live mode")
         elif new_status == STATUS_UNAVAILABLE:
             _state.is_live = False
             logger.info(
-                "Live session in schedule but no SignalR data – reporting "
-                "unavailable_subscription"
+                "Live session in schedule but no SignalR data - reporting unavailable_subscription"
             )
         else:
             _state.is_live = False
             _state.reset()
-            logger.info(
-                "No live session – broadcasting an empty (real-data-only) feed"
-            )
+            logger.info("No live session - broadcasting empty feed")
 
     while _connected_clients:
-        # Promote immediately if SignalR finished delivering data after an
-        # initial unavailable state, without waiting for the 15s recheck.
         if status == STATUS_UNAVAILABLE and _state.timing_data:
             _set_status(STATUS_LIVE)
 
-        # Re-evaluate the mode periodically, not just on first connect.
         now = time.monotonic()
         if now - last_check >= _LIVE_RECHECK_SECONDS:
             last_check = now
@@ -623,15 +735,7 @@ async def _broadcast_loop(initial_status: str) -> None:
                 _set_status(STATUS_NO_SESSION)
                 await asyncio.to_thread(_stop_signalr)
 
-        if status == STATUS_LIVE:
-            payload = _live_payload()
-        else:
-            reason = None
-            if status == STATUS_UNAVAILABLE:
-                reason = "auth" if _signalr_auth_failed else "no_data"
-            payload = _empty_snapshot(status, reason)
-
-        msg_bytes = json.dumps(payload)
+        msg_bytes = await asyncio.to_thread(_serialize_payload_sync, status)
         clients = list(_connected_clients)
         if clients:
             results = await asyncio.gather(
@@ -646,29 +750,16 @@ async def _broadcast_loop(initial_status: str) -> None:
                 _connected_clients.difference_update(disconnected)
 
         if not _connected_clients:
-            # Keep the upstream feed alive for the grace period; the endpoint's
-            # finally block schedules the shutdown. This makes a page reload
-            # reuse the live connection instead of re-handshaking.
             break
 
         await asyncio.sleep(2.0)
 
 
-# ======================================================================
-#  WebSocket endpoint
-# ======================================================================
-
-MAX_WS_CLIENTS = 100
-MAX_WS_CONNECTIONS = MAX_WS_CLIENTS
-
-
-def _get_allowed_ws_origins() -> set[str]:
-    raw = (
-        os.environ.get("ALLOWED_ORIGINS")
-        or os.environ.get("CORS_ORIGINS")
-        or ""
-    )
+def _get_allowed_ws_origins(is_prod: bool = False) -> set[str]:
+    raw = os.environ.get("ALLOWED_ORIGINS") or os.environ.get("CORS_ORIGINS") or ""
     extra = {o.strip().rstrip("/") for o in raw.split(",") if o.strip()}
+    if is_prod:
+        return extra
     return {
         "http://localhost:5173",
         "http://localhost:5174",
@@ -688,11 +779,12 @@ def _get_allowed_ws_origins() -> set[str]:
 def _is_allowed_ws_origin(websocket: WebSocket) -> bool:
     origin = (websocket.headers.get("origin") or "").strip().rstrip("/")
     env = os.getenv("ENVIRONMENT", "development").lower()
+    is_prod = env == "production"
     if not origin:
-        return env != "production"
-    if origin in _get_allowed_ws_origins():
+        return not is_prod
+    if origin in _get_allowed_ws_origins(is_prod=is_prod):
         return True
-    if origin.startswith(
+    if not is_prod and origin.startswith(
         (
             "http://localhost:",
             "http://127.0.0.1:",
@@ -704,6 +796,11 @@ def _is_allowed_ws_origin(websocket: WebSocket) -> bool:
     return False
 
 
+def _ws_client_ip(websocket: WebSocket) -> str:
+    client = getattr(websocket, "client", None)
+    return str(getattr(client, "host", None) or "unknown")
+
+
 @router.websocket("/ws/livetiming")
 async def websocket_livetiming(websocket: WebSocket) -> None:
     global _broadcast_task
@@ -712,24 +809,28 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
         await websocket.close(code=1008, reason="Origin not allowed")
         return
 
-    if len(_connected_clients) >= MAX_WS_CLIENTS:
+    client_ip = _ws_client_ip(websocket)
+    is_test = _is_test_environment()
+    if len(_connected_clients) >= MAX_WS_CLIENTS or (
+        not is_test and _client_ip_counts.get(client_ip, 0) >= MAX_WS_PER_IP
+    ):
         await websocket.close(code=1013, reason="Try Again Later")
         return
 
     await websocket.accept()
+    if len(_connected_clients) >= MAX_WS_CLIENTS:
+        await websocket.close(code=1013, reason="Try Again Later")
+        return
+
     _cancel_signalr_stop()
     _connected_clients.add(websocket)
+    _client_ip_counts[client_ip] = _client_ip_counts.get(client_ip, 0) + 1
 
-    # On first client, decide mode and start broadcast loop under lock
+    need_signalr_wait = False
     async with _init_lock:
         if _broadcast_task is None or _broadcast_task.done():
             is_live = await asyncio.to_thread(_check_live_session)
-
             if is_live:
-                # Starting a fresh broadcast: never reuse the previous
-                # session's rows while the new snapshot is in flight. During
-                # the idle grace period the feed is still connected, so its
-                # state is current and can be sent immediately.
                 feed_alive = (
                     _signalr_thread is not None and _signalr_thread.is_alive()
                 )
@@ -737,35 +838,36 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
                     _state.reset()
                 _state.is_live = True
                 await asyncio.to_thread(_ensure_signalr)
+                need_signalr_wait = True
+            else:
+                _state.is_live = False
+                _state.reset()
+                _ensure_previous_session_hydrated_bg()
+                _broadcast_task = asyncio.create_task(
+                    _broadcast_loop(STATUS_NO_SESSION)
+                )
 
-                # Give SignalR up to _LIVE_DATA_WAIT_SECONDS to receive the
-                # initial driver/timing snapshot.
-                deadline = time.monotonic() + _LIVE_DATA_WAIT_SECONDS
-                while time.monotonic() < deadline and not _state.timing_data:
-                    await asyncio.sleep(0.25)
+    if need_signalr_wait:
+        deadline = time.monotonic() + _LIVE_DATA_WAIT_SECONDS
+        while time.monotonic() < deadline and not _state.timing_data:
+            await asyncio.sleep(0.25)
 
+        async with _init_lock:
+            if _broadcast_task is None or _broadcast_task.done():
                 if _state.timing_data:
                     status = STATUS_LIVE
+                    _state.is_live = True
                 else:
-                    # Schedule says live but the feed is gated or silent.
-                    # This is NOT an off-weekend: report it explicitly.
                     status = STATUS_UNAVAILABLE
                     _state.is_live = False
                     logger.info(
-                        "Live session in schedule but no SignalR data after "
-                        "%.0fs – reporting unavailable_subscription",
+                        "Live session in schedule but no SignalR data after %.0fs - reporting unavailable_subscription",
                         _LIVE_DATA_WAIT_SECONDS,
                     )
-            else:
-                status = STATUS_NO_SESSION
-                _state.is_live = False
-                _state.reset()
-
-            _broadcast_task = asyncio.create_task(_broadcast_loop(status))
+                _broadcast_task = asyncio.create_task(_broadcast_loop(status))
 
     try:
         while True:
-            # Keep alive – listen for client pings / disconnect
             msg = await websocket.receive_text()
             if len(msg) > 1024:
                 await websocket.close(code=1009, reason="Message Too Big")
@@ -774,6 +876,11 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
         pass
     finally:
         _connected_clients.discard(websocket)
+        remaining_for_ip = _client_ip_counts.get(client_ip, 1) - 1
+        if remaining_for_ip <= 0:
+            _client_ip_counts.pop(client_ip, None)
+        else:
+            _client_ip_counts[client_ip] = remaining_for_ip
         logger.info("Client disconnected from Live Timing")
         if not _connected_clients:
             _schedule_signalr_stop()
@@ -782,51 +889,28 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
 @router.get("/api/livetiming/previous")
 @limiter.limit("60/minute")
 async def get_previous_livetiming(request: Request) -> dict[str, Any]:
-    """
-    Return the last completed F1 session snapshot captured from SignalR
-    (full driver classification, sector times, tyre stints, circuit map,
-    weather, race control log, and team radio).
-
-    Public read endpoint (consistent with the other read routes) but rate
-    limited. The upstream feed is started only while needed and is torn back
-    down when no client remains, so a lone GET cannot leave a permanent
-    SignalR connection. The wait for the initial snapshot happens OUTSIDE the
-    global ``_init_lock`` so a slow probe never serialises WebSocket handshakes.
-    """
+    """Return the last completed F1 session snapshot captured from SignalR."""
     existing = _state.last_session_snapshot()
     if existing and existing.get("lines"):
-        return existing
+        return clean_nans(existing)
 
-    if os.getenv("ENVIRONMENT", "development").lower() != "test":
-        # Start the feed under a brief lock, then wait unlocked.
-        async with _init_lock:
-            if not _state.timing_data:
-                await asyncio.to_thread(_ensure_signalr)
-        try:
-            deadline = time.monotonic() + _LIVE_DATA_WAIT_SECONDS
-            while time.monotonic() < deadline and not _state.timing_data:
-                await asyncio.sleep(0.25)
-            if _state.timing_data:
-                _state.snapshot()
-        finally:
-            # A lone anonymous GET must not leave the upstream WebSocket open:
-            # stop it only when no live session is active and no client is
-            # attached (a live broadcast keeps `_state.is_live` True).
-            if not _state.is_live and not _connected_clients:
-                _state.reset()
-                await asyncio.to_thread(_stop_signalr)
+    if not _is_test_environment():
+        hydrated = await asyncio.to_thread(_fetch_latest_session_snapshot_sync)
+        if hydrated and hydrated.get("lines"):
+            return clean_nans(hydrated)
 
     snapshot = _state.last_session_snapshot()
     if snapshot:
-        return snapshot
+        return clean_nans(snapshot)
     return {
         "session_title": "",
         "session_state": "no_session",
         "circuit": None,
         "lap": None,
         "total_laps": None,
+        "clock": {"utc": "", "remaining": "", "extrapolating": False},
         "lines": [],
-        "weather": {"air": "--", "track": "--", "humidity": "--", "rain": "--"},
+        "weather": format_weather({}),
         "messages": [],
         "radio": [],
     }

@@ -22,8 +22,8 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
     if (isNaN(difference) || difference <= 0) return {};
 
     return {
-      HARI:  Math.floor(difference / (1000 * 60 * 60 * 24)),
-      JAM:   Math.floor((difference / (1000 * 60 * 60)) % 24),
+      HARI: Math.floor(difference / (1000 * 60 * 60 * 24)),
+      JAM: Math.floor((difference / (1000 * 60 * 60)) % 24),
       MENIT: Math.floor((difference / 1000 / 60) % 60),
       DETIK: Math.floor((difference / 1000) % 60),
     };
@@ -66,7 +66,7 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
             </span>
           </div>
           {index < timeKeys.length - 1 && (
-            <span className="text-2xl sm:text-3xl font-light leading-none sm:leading-9 text-neutral-700" aria-hidden="true">:</span>
+            <span className="text-2xl sm:text-3xl font-light leading-none sm:leading-9 text-neutral-500" aria-hidden="true">:</span>
           )}
         </React.Fragment>
       ))}

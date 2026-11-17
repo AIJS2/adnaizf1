@@ -7,15 +7,25 @@ env/
 venv/
 .venv/
 .env
-pip-log.txt
+.env.*
+!.env.example
+pip-*
 .tox/
 .coverage
+.ruff_cache/
+.pytest_cache/
 *.log
+logs/
+*.db
+*.sqlite*
 .git
 .gitignore
 .dockerignore
+tests/
+tests_chaos_probe.py
 cache/fastf1/
-cache/*.sqlite
+cache/*.sqlite*
+cache/*.bak
 cache/telemetry_v2_*
 # Runtime cache artifacts (incl. any committed championship/dashboard/races
 # snapshots) must never be baked into the image, or production serves stale data.

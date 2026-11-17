@@ -115,16 +115,14 @@ describe('SimulatorPage race-aware simulation', () => {
     });
   });
 
-  it('counts 156 max possible points with no Sprint sessions left', async () => {
+  it('counts 150 max possible points with no Sprint sessions left', async () => {
     renderSimulatorPage();
 
     await waitFor(() => {
       expect(screen.getByText('Max Possible Points')).toBeInTheDocument();
     });
-    // 6 remaining rounds x (25 win + 1 fastest lap) = 156.
-    expect(screen.getByText('+156')).toBeInTheDocument();
-    // The round count now appears in both the Title Fight card and the Run-in
-    // strip at the bottom of the standings card.
+    // 6 remaining rounds x 25 pts (FIA 2025+ regulations, no fastest-lap bonus point) = 150.
+    expect(screen.getByText('+150')).toBeInTheDocument();
     expect(screen.getAllByText(/6 rounds left/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/no Sprint sessions left/i)).toBeInTheDocument();
     expect(screen.getByText(/Title fight mathematically open/i)).toBeInTheDocument();
@@ -134,9 +132,9 @@ describe('SimulatorPage race-aware simulation', () => {
     racesFixture = SPRINT_ROUNDS;
     renderSimulatorPage();
 
-    // 6 rounds x 26 + 1 Sprint weekend x 8 = 164.
+    // 6 rounds x 25 + 1 Sprint weekend x 8 = 158.
     await waitFor(() => {
-      expect(screen.getByText('+164')).toBeInTheDocument();
+      expect(screen.getByText('+158')).toBeInTheDocument();
     });
     expect(screen.getByText(/incl. 1 Sprint \(\+8 each\)/i)).toBeInTheDocument();
   });

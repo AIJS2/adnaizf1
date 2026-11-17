@@ -166,7 +166,7 @@ export const getTrackMap = (raceInfo?: TrackMapLookup | null): string | null => 
 
 /**
  * Country flag code (ISO 3166-1 alpha-2) for a race. Tries `country`, then
- * `location`, then `name` — same matching strategy as `getTrackMap` (exact
+ * `location`, then `name` - same matching strategy as `getTrackMap` (exact
  * alias lookup, then a fuzzy "contains" pass over location/name) so the flag
  * shown always matches the track map picked. Returns null when nothing matches.
  */

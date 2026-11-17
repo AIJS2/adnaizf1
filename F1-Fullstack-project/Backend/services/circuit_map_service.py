@@ -128,7 +128,7 @@ def _apply_canonical_svg_geometry(circuit: dict[str, Any]) -> dict[str, Any]:
 
         parts = [
             f"{'M' if idx == 0 else 'L'} {offset_x + (x - min_x) * scale:.1f} {offset_y + (y - min_y) * scale:.1f}"
-            for idx, (x, y) in enumerate(zip(xs, ys))
+            for idx, (x, y) in enumerate(zip(xs, ys, strict=False))
         ]
         parts.append("Z")
         circuit["viewBox"] = "0 0 500 500"

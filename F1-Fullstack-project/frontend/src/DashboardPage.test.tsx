@@ -145,7 +145,7 @@ describe('DashboardPage with the backend error envelope', () => {
 // Bug: on race day the backend's `next_race_event` pointed at the race
 // happening today, while `race_analytics` already listed the next weekend as
 // "Upcoming". The page rendered the next weekend's NAME but counted down to
-// today's race — e.g. "UNITED STATES GRAND PRIX" with a 10-hour timer for the
+// today's race - e.g. "UNITED STATES GRAND PRIX" with a 10-hour timer for the
 // Singapore GP.
 // ---------------------------------------------------------------------------
 describe('DashboardPage next-race name/countdown sync', () => {
@@ -238,7 +238,7 @@ describe('DashboardPage next-race name/countdown sync', () => {
     expect(screen.queryByText(/SESSION IS LIVE ON TRACK/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Live On Track/i)).not.toBeInTheDocument();
     // A RACE DAY badge is shown instead, alongside the countdown.
-    expect(screen.getByText(/Race Day — Today/i)).toBeInTheDocument();
+    expect(screen.getByText(/Race Day · Today/i)).toBeInTheDocument();
   });
 
   it('counts down to the US GP once Singapore has finished', async () => {
@@ -268,7 +268,7 @@ describe('DashboardPage next-race name/countdown sync', () => {
     expect(heroIsSingapore).toBe(false);
 
     // A race that has not started yet must still show the day/hour/min/sec
-    // countdown — the LIVE badge is only for races happening right now.
+    // countdown - the LIVE badge is only for races happening right now.
     expect(screen.queryByText(/SESSION IS LIVE ON TRACK/i)).not.toBeInTheDocument();
     expect(screen.getAllByText('DAYS').length).toBeGreaterThan(0);
     expect(screen.getAllByText('HRS').length).toBeGreaterThan(0);

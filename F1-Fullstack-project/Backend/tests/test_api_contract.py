@@ -108,9 +108,22 @@ class ApiContractTests(unittest.TestCase):
 
     def test_upcoming_race_details_serves_preview_metadata(self):
         # Deterministically test upcoming race preview fallback without depending on mutable disk cache
+        upcoming_fixture = [
+            {
+                "round": 19,
+                "name": "United States Grand Prix",
+                "race_name": "United States Grand Prix",
+                "circuit": "Circuit of The Americas",
+                "location": "Austin",
+                "country": "United States",
+                "date": "2099-10-25",
+                "status": "Upcoming",
+            }
+        ]
         with (
             patch("routers.race_details.get_advanced_cache_with_meta", return_value=None),
             patch("services.race_details_service.load_event_schedule", return_value=None),
+            patch("services.race_details_service._read_cache", return_value=upcoming_fixture),
         ):
             response = self.client.get("/api/race/2026/19")
         self.assertEqual(response.status_code, 200)
@@ -158,12 +171,18 @@ class ApiContractTests(unittest.TestCase):
             response = self.client.get(
                 "/api/clear_cache/2026", headers={"X-API-Key": "test-api-key"}
             )
+            delete_resp = self.client.delete(
+                "/api/clear_cache/2026", headers={"X-API-Key": "test-api-key"}
+            )
         self.assertEqual(response.status_code, 200)
-        clear_cache.assert_called_once()
+        self.assertEqual(delete_resp.status_code, 200)
+        self.assertEqual(clear_cache.call_count, 2)
         keys = clear_cache.call_args.args[0]
         self.assertIn("dashboard_cache_2026.json", keys)
         self.assertIn("championship_cache_2026.json", keys)
         self.assertIn("all_races_cache_2026.json", keys)
+        self.assertIn("standings_drivers_2026.json", keys)
+        self.assertIn("f1_official_standings_2026.json", keys)
         self.assertIn("race_detail_cache_2026_1.json", keys)
         self.assertIn("race_detail_cache_2026_24.json", keys)
         self.assertIn("race_detail_cache_2026_25.json", keys)

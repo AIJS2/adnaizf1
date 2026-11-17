@@ -33,7 +33,7 @@ const pendingRow = (position: number, fullName: string): SessionResultRow => ({
   interval: '',
 });
 
-/** What a finalised session returns — points may be 0 outside the top 8. */
+/** What a finalised session returns - points may be 0 outside the top 8. */
 const finalisedRow = (position: number, fullName: string): SessionResultRow => ({
   position,
   driver_number: position === 1 ? 3 : 10,

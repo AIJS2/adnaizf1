@@ -94,6 +94,7 @@ const InlineErrorState = ({ error, onRetry }: { error: string; onRetry: () => vo
     <h3 className="text-lg font-bold text-white mb-2">Failed to Load Team Radio</h3>
     <p className="text-neutral-400 text-sm mb-4 text-center">{error}</p>
     <button
+      type="button"
       onClick={onRetry}
       className="flex items-center gap-2 px-4 py-2 bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 rounded-lg transition-ui"
     >
@@ -195,14 +196,32 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
     setCurrentTime(0);
   };
 
+  const seekToPercentage = (pct: number) => {
+    if (audioRef.current && duration > 0) {
+      const clamped = Math.max(0, Math.min(1, pct));
+      audioRef.current.currentTime = clamped * duration;
+      setProgress(clamped * 100);
+      setCurrentTime(clamped * duration);
+    }
+  };
+
   const handleProgressSeek = (e: React.MouseEvent<HTMLDivElement>) => {
     if (audioRef.current && duration > 0) {
       const rect = e.currentTarget.getBoundingClientRect();
       const clickX = e.clientX - rect.left;
-      const pct = Math.max(0, Math.min(1, clickX / rect.width));
-      audioRef.current.currentTime = pct * duration;
-      setProgress(pct * 100);
-      setCurrentTime(pct * duration);
+      seekToPercentage(clickX / rect.width);
+    }
+  };
+
+  const handleSliderKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!audioRef.current || duration <= 0) return;
+    const step = 0.05;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      seekToPercentage(progress / 100 + step);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      seekToPercentage(progress / 100 - step);
     }
   };
 
@@ -223,6 +242,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
 
       <div className="flex flex-col gap-2">
         <button
+          type="button"
           onClick={togglePlay}
           disabled={hasError}
           aria-label={isPlaying ? 'Pause team radio' : 'Play team radio'}
@@ -245,9 +265,10 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
 
         {/* Playback Speed Control */}
         <button
+          type="button"
           onClick={cyclePlaybackRate}
           disabled={hasError}
-          className="w-12 h-6 shrink-0 flex items-center justify-center rounded-md bg-neutral-800 hover:bg-neutral-700 text-white text-[11px] font-bold font-mono transition-ui disabled:opacity-30"
+          className="w-12 h-7 shrink-0 flex items-center justify-center rounded-md bg-neutral-800 hover:bg-neutral-700 text-white text-[11px] font-bold font-mono transition-ui disabled:opacity-30"
           title="Cycle playback speed"
         >
           {playbackRate}x
@@ -279,7 +300,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           <div className="flex items-center gap-2 shrink-0">
             {/* Waveform Equalizer Animation */}
             {isPlaying && (
-              <div className="flex items-center gap-1.5 px-1 bg-red-950/40 border border-red-500/30 rounded-sm px-1.5 py-0.5" title="Transmission Active">
+              <div className="flex items-center gap-1.5 bg-red-950/40 border border-red-500/30 rounded-sm px-1.5 py-0.5" title="Transmission Active">
                 <Radio size={11} className="text-red-400" />
                 <div className="flex items-end gap-0.5 h-3">
                   <span className="w-1 rounded-full bg-red-500 motion-safe:animate-pulse h-2" style={{ animationDuration: '450ms' }} />
@@ -290,7 +311,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
               </div>
             )}
 
-            <span className="text-xs text-neutral-500 font-mono">
+            <span className="text-xs text-neutral-500 font-mono tabular-nums">
               {new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
           </div>
@@ -298,9 +319,16 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
 
         {/* Interactive Seekable Progress Bar */}
         <div
+          role="slider"
+          tabIndex={duration > 0 && !hasError ? 0 : -1}
+          aria-label={`Seek audio transmission for ${driverName}`}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration) || 100}
+          aria-valuenow={Math.round(currentTime)}
           onClick={handleProgressSeek}
-          className="h-2 w-full bg-neutral-800 rounded-full overflow-hidden cursor-pointer relative group/bar"
-          title="Click to seek"
+          onKeyDown={handleSliderKeyDown}
+          className="h-2.5 w-full bg-neutral-800 rounded-full overflow-hidden cursor-pointer relative group/bar focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+          title="Click or use arrow keys to seek"
         >
           <div
             className="h-full bg-linear-to-r from-red-600 to-red-500 rounded-full transition-ui duration-100 ease-linear"
@@ -380,7 +408,7 @@ export default function TeamRadioSection({
     refetchInterval: queryEnabled && sessionFilter === 'latest' ? 15000 : false,
   });
 
-  const apiRadio = data?.data ?? [];
+  const apiRadio = useMemo(() => data?.data ?? [], [data?.data]);
   const isCachedFallback = data?.source === 'signalr_cache' || data?.fallback === true;
   // Prefer the free SignalR captures while a session is live. On the Previous
   // tab they are a safety net: use them when OpenF1 failed, is paywalled, or
@@ -389,13 +417,17 @@ export default function TeamRadioSection({
     !isLiveFeed &&
     hasLiveRadio &&
     (Boolean(error) || isWireUnavailable || isCachedFallback);
-  const sourceData: TeamRadioItem[] = isLiveFeed
-    ? liveRadio
-    : apiRadio.length > 0
-      ? apiRadio
-      : useLiveFallback
+  const sourceData: TeamRadioItem[] = useMemo(
+    () =>
+      isLiveFeed
         ? liveRadio
-        : [];
+        : apiRadio.length > 0
+          ? apiRadio
+          : useLiveFallback
+            ? liveRadio
+            : [],
+    [isLiveFeed, liveRadio, apiRadio, useLiveFallback],
+  );
 
   const isPaywalled =
     !isLiveFeed &&
@@ -497,8 +529,10 @@ export default function TeamRadioSection({
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Session Toggle */}
-          <div className="flex bg-neutral-900 border border-neutral-800 rounded-lg p-1">
+          <div role="group" aria-label="Radio session source" className="flex bg-neutral-900 border border-neutral-800 rounded-lg p-1">
             <button
+              type="button"
+              aria-pressed={sessionFilter === 'latest'}
               onClick={() => handleSessionChange('latest')}
               className={`px-3 py-1.5 text-xs font-bold rounded-md transition-ui ${
                 sessionFilter === 'latest'
@@ -509,6 +543,8 @@ export default function TeamRadioSection({
               Live Race
             </button>
             <button
+              type="button"
+              aria-pressed={sessionFilter === 'previous'}
               onClick={() => handleSessionChange('previous')}
               className={`px-3 py-1.5 text-xs font-bold rounded-md transition-ui ${
                 sessionFilter === 'previous'
@@ -543,8 +579,8 @@ export default function TeamRadioSection({
         {(isCachedFallback || (error && hasLiveRadio)) && (
           <div className="mb-3 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-200/80">
             {isCachedFallback
-              ? 'SignalR cache — OpenF1 is currently unavailable.'
-              : 'Radio relay unreachable — showing latest SignalR captures.'}
+              ? 'SignalR cache: OpenF1 is currently unavailable.'
+              : 'Radio relay unreachable: showing latest SignalR captures.'}
           </div>
         )}
         {content}

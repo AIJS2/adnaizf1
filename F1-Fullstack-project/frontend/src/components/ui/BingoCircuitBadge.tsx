@@ -1,6 +1,6 @@
 /**
  * Compact SVG circuit badge for Bingo cells.
- * Shows the track outline of the active race's circuit — adds visual identity
+ * Shows the track outline of the active race's circuit - adds visual identity
  * to each cell without needing a per-cell image.
  */
 import { useMemo } from 'react';
@@ -9,7 +9,7 @@ import { CircuitLookup } from '../../data/circuitPaths';
 
 interface BingoCircuitBadgeProps {
   circuitLookup: CircuitLookup;
-  /** Opacity of the circuit path (default 0.25 — decorative) */
+  /** Opacity of the circuit path (default 0.25 - decorative) */
   opacity?: number;
   className?: string;
 }

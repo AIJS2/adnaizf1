@@ -263,7 +263,7 @@ class FinishedSessionTests(unittest.TestCase):
 
         self.assertEqual(snapshot["session_state"], "finished")
         self.assertEqual(
-            snapshot["session_title"], "United States Grand Prix — Race"
+            snapshot["session_title"], "United States Grand Prix - Race"
         )
         self.assertEqual(snapshot["session_status"], "Ends")
         self.assertEqual(snapshot["archive_status"], "Complete")
@@ -358,7 +358,7 @@ class FinishedSessionTests(unittest.TestCase):
         self.assertIsNotNone(last_session)
         assert last_session is not None
         self.assertEqual(
-            last_session["session_title"], "United States Grand Prix — Race"
+            last_session["session_title"], "United States Grand Prix - Race"
         )
         self.assertEqual(last_session["leader"], "VER")
         self.assertEqual(len(last_session["lines"]), 2)
@@ -381,6 +381,7 @@ class CircuitMapTests(unittest.TestCase):
         )
 
         self.assertIsNotNone(circuit)
+        assert circuit is not None
         self.assertEqual(circuit["key"], "austin")
         self.assertEqual(circuit["name"], "Circuit of the Americas")
 
@@ -404,6 +405,10 @@ class CircuitMapTests(unittest.TestCase):
             }
         )
 
+        self.assertIsNotNone(melbourne)
+        self.assertIsNotNone(marina_bay)
+        assert melbourne is not None
+        assert marina_bay is not None
         self.assertEqual(melbourne["key"], "melbourne")
         self.assertEqual(marina_bay["key"], "marina-bay")
 
@@ -457,8 +462,10 @@ class TeamRadioFallbackTests(unittest.TestCase):
         self._seed_radio()
 
         cached = get_cached_radio()
+        self.assertIsNotNone(cached)
+        assert cached is not None
 
-        self.assertEqual(cached["session_title"], "United States Grand Prix — Race")
+        self.assertEqual(cached["session_title"], "United States Grand Prix - Race")
         self.assertEqual(len(cached["data"]), 1)
         self.assertTrue(cached["data"][0]["recording_url"].endswith(RADIO_PATH))
 
@@ -672,6 +679,182 @@ class ScheduleGateTests(unittest.TestCase):
         self.assertEqual(lines["VER"]["sector1"], "23.579")
         self.assertEqual(lines["VER"]["sector2"], "49.943")
         self.assertEqual(lines["VER"]["sector3"], "31.301")
+
+
+class SignalRHandshakeAndFullParityTests(unittest.TestCase):
+    def test_negotiate_signalr_uses_post_v1_token_and_both_aws_cookies(self):
+        class FakeResponse:
+            status_code = 200
+
+            def json(self):
+                return {"connectionToken": "tok+en/123=", "connectionId": "abc"}
+
+        class FakeSession:
+            def __init__(self):
+                self.headers = {}
+                self.cookies = {
+                    "AWSALB": "alb-val",
+                    "AWSALBCORS": "albcors-val",
+                }
+                self.called_url = ""
+
+            def post(self, url, timeout=10):
+                self.called_url = url
+                return FakeResponse()
+
+        fake_session = FakeSession()
+        with patch("routers.livetiming.requests.Session", return_value=fake_session):
+            ws_url, headers = livetiming._negotiate_signalr()
+
+        self.assertIn("negotiateVersion=1", fake_session.called_url)
+        self.assertEqual(
+            ws_url,
+            "wss://livetiming.formula1.com/signalrcore?id=tok%2Ben%2F123%3D",
+        )
+        self.assertEqual(headers.get("User-Agent"), "BestHTTP")
+        self.assertIn("AWSALB=alb-val", headers.get("Cookie", ""))
+        self.assertIn("AWSALBCORS=albcors-val", headers.get("Cookie", ""))
+
+    def test_full_f1_parity_clock_team_colour_speeds_segments_and_rc_order(self):
+        state = LiveTimingState()
+        state.update_batch(
+            {
+                "SessionInfo": {
+                    "Key": 11400,
+                    "Name": "Race",
+                    "Type": "Race",
+                    "Path": SESSION_PATH,
+                    "SessionStatus": "Started",
+                    "Meeting": {
+                        "Key": 1300,
+                        "Name": "São Paulo Grand Prix",
+                        "Location": "São Paulo",
+                        "Circuit": {"ShortName": "Interlagos"},
+                    },
+                },
+                "ExtrapolatedClock": {
+                    "Utc": "2026-11-08T18:10:00Z",
+                    "Remaining": "01:12:45",
+                    "Extrapolating": True,
+                },
+                "DriverList": {
+                    "1": {
+                        "RacingNumber": "1",
+                        "Tla": "NOR",
+                        "FullName": "Lando NORRIS",
+                        "TeamName": "McLaren",
+                        "TeamColour": "F47600",
+                    }
+                },
+                "TimingStats": {
+                    "Lines": {
+                        "1": {
+                            "PersonalBestLapTime": {"Value": "1:12.104", "Position": 1},
+                            "BestSpeeds": {"ST": {"Value": "331", "Position": 1}},
+                        }
+                    }
+                },
+                "TimingAppData": {
+                    "Lines": {
+                        "1": {
+                            "GridPos": "3",
+                            "Stints": [
+                                {"Compound": "INTERMEDIATE", "New": "true", "TotalLaps": 16, "StartLaps": 0},
+                                {"Compound": "SOFT", "New": "true", "TotalLaps": 8, "StartLaps": 0},
+                            ],
+                        }
+                    }
+                },
+                "TimingData": {
+                    "Lines": {
+                        "1": {
+                            "Position": "1",
+                            "NumberOfLaps": 24,
+                            "GapToLeader": "LAP 24",
+                            "IntervalToPositionAhead": {"Value": "", "Catching": False},
+                            "LastLapTime": {"Value": "1:12.104", "OverallFastest": True},
+                            "BestLapTime": {"Value": "1:12.104"},
+                            "Speeds": {"ST": {"Value": "328"}},
+                            "Sectors": [
+                                {
+                                    "Value": "18.412",
+                                    "OverallFastest": True,
+                                    "Segments": [{"Status": 2051}, {"Status": 2049}],
+                                },
+                                {
+                                    "Value": "35.190",
+                                    "PersonalFastest": True,
+                                    "Segments": [{"Status": 2049}, {"Status": 2048}],
+                                },
+                                {
+                                    "Value": "18.502",
+                                    "Segments": [{"Status": 2048}],
+                                },
+                            ],
+                        }
+                    }
+                },
+                "RaceControlMessages": {
+                    "Messages": [
+                        {
+                            "Utc": f"2026-11-08T17:{i // 60:02d}:{i % 60:02d}Z",
+                            "Category": "Other",
+                            "Message": f"EVENT {i}",
+                        }
+                        for i in range(45)
+                    ]
+                    + [
+                        {
+                            "Utc": "2026-11-08T18:59:59Z",
+                            "Category": "Flag",
+                            "Message": "CHEQUERED FLAG",
+                        }
+                    ]
+                },
+            }
+        )
+
+        snap = state.snapshot()
+        self.assertEqual(snap["clock"]["remaining"], "01:12:45")
+        self.assertTrue(snap["clock"]["extrapolating"])
+        # Latest message (index 45 = CHEQUERED FLAG) must be first, not dropped!
+        self.assertEqual(snap["messages"][0]["msg"], "CHEQUERED FLAG")
+        self.assertEqual(snap["session_state"], "finished")
+
+        row = snap["lines"][0]
+        self.assertEqual(row["driver"], "NOR")
+        self.assertEqual(row["full_name"], "Lando NORRIS")
+        self.assertEqual(row["team_color"], "#F47600")
+        self.assertEqual(row["best_lap"], "1:12.104")
+        self.assertEqual(row["best_lap_color"], "purple")
+        self.assertEqual(row["speed_trap"], 328)
+        self.assertEqual(row["laps_completed"], 24)
+        self.assertEqual(row["tyre"], "S")
+        self.assertEqual(row["tyre_compound"], "SOFT")
+        self.assertTrue(row["tyre_new"])
+        self.assertEqual(row["grid_pos"], 3)
+        self.assertEqual(row["pos_change"], 2)
+        self.assertEqual(row["s1_segments"], ["purple", "green"])
+        self.assertEqual(row["s2_segments"], ["green", "yellow"])
+        self.assertEqual(len(row["stints"]), 2)
+        self.assertEqual(row["stints"][0]["compound"], "INTERMEDIATE")
+
+    def test_static_session_info_decodes_utf8_bom_and_detects_finished(self):
+        class FakeBomResponse:
+            status_code = 200
+            content = (
+                b"\xef\xbb\xbf"
+                b'{"SessionStatus": "Finalised", "ArchiveStatus": {"Status": "Complete"}}'
+            )
+
+        livetiming._static_session_cache = None
+        with (
+            patch("routers.livetiming._is_test_environment", return_value=False),
+            patch("routers.livetiming.requests.get", return_value=FakeBomResponse()),
+        ):
+            is_live = livetiming._check_f1_static_session_live()
+        livetiming._static_session_cache = None
+        self.assertFalse(is_live)
 
 
 if __name__ == "__main__":

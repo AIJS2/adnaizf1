@@ -1,50 +1,13 @@
-import React, { useEffect, useRef, useState, Suspense } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, Suspense } from 'react';
 import { useOutlet, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
 import Sidebar, { MobileHeader } from './Sidebar';
 import SiteFooter from './SiteFooter';
 import F1AmbientBackground from './F1AmbientBackground';
+import { applyNavigationDirection } from '../../utils/routeTransitions';
 
 /**
- * Route level enter & exit transition variants.
- * Exit accelerates swiftly (0.18s) to keep page switches snappy,
- * while enter decelerates with a luxurious easing curve (0.28s).
- */
-const pageVariants: Variants = {
-  initial: {
-    opacity: 0,
-    y: 16,
-    scale: 0.995,
-  },
-  animate: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.28,
-      ease: [0.22, 1, 0.36, 1],
-    },
-  },
-  exit: {
-    opacity: 0,
-    y: -12,
-    scale: 0.995,
-    transition: {
-      duration: 0.18,
-      ease: [0.32, 0, 0.67, 0],
-    },
-  },
-};
-
-const reducedPageVariants: Variants = {
-  initial: { opacity: 1, y: 0, scale: 1 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0 } },
-  exit: { opacity: 1, y: 0, scale: 1, transition: { duration: 0 } },
-};
-
-/**
- * Fallback skeleton when lazy route chunks are loading between page transitions.
- * Keeps Layout and Sidebar rock-solid while the page content smoothly streams in.
+ * Fallback skeleton when lazy route chunks are loading on cold navigation.
+ * Keeps Layout and Sidebar steady while page content streams in.
  */
 const PageFallback: React.FC = () => (
   <div
@@ -70,36 +33,21 @@ const PageFallback: React.FC = () => (
 );
 
 /**
- * Top racing line: high-intensity red/amber accent that sweeps across the screen
- * on route transition like a high-speed telemetry pulse.
+ * Top kerb telemetry pulse: thin GPU-accelerated accent sweep on route switch,
+ * isolated from the page View Transition snapshot.
  */
-const TopRacingLine: React.FC = () => {
-  const location = useLocation();
-  const shouldReduceMotion = useReducedMotion();
-  const isFirstMount = useRef(true);
-  const [pulseKey, setPulseKey] = useState(0);
-
-  useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      return;
-    }
-    setPulseKey((k) => k + 1);
-  }, [location.pathname]);
-
-  if (shouldReduceMotion || pulseKey === 0) return null;
+const TopRacingLine: React.FC<{ pulseKey: number }> = ({ pulseKey }) => {
+  if (pulseKey === 0) return null;
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 h-[3px] z-100 pointer-events-none overflow-hidden"
+      style={{ viewTransitionName: 'persistent-top-pulse' }}
+      className="fixed top-0 left-0 right-0 h-[2px] z-100 pointer-events-none overflow-hidden"
       aria-hidden="true"
     >
-      <motion.div
+      <div
         key={pulseKey}
-        initial={{ x: '-100%', opacity: 1 }}
-        animate={{ x: '100%', opacity: [1, 1, 0] }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="h-full w-full bg-linear-to-r from-transparent via-red-500 to-amber-400 shadow-[0_0_12px_rgba(230,57,70,0.9)]"
+        className="h-full w-full bg-linear-to-r from-transparent via-red-600 to-amber-400 animate-top-pulse"
       />
     </div>
   );
@@ -110,11 +58,22 @@ const Layout: React.FC = () => {
   const isLandingPage = location.pathname === '/';
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [pulseKey, setPulseKey] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const prevPathRef = useRef<string>(location.pathname);
   const outlet = useOutlet();
 
-  // Route changes: close the mobile drawer
+  useLayoutEffect(() => {
+    const prevPath = prevPathRef.current;
+    if (prevPath !== location.pathname) {
+      applyNavigationDirection(prevPath, location.pathname);
+      prevPathRef.current = location.pathname;
+      setPulseKey((k) => k + 1);
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [location.pathname]);
+
   useEffect(() => {
     setIsMobileDrawerOpen(false);
   }, [location.pathname]);
@@ -122,7 +81,7 @@ const Layout: React.FC = () => {
   return (
     <div className="flex min-h-screen text-chalk overflow-x-clip relative">
       <F1AmbientBackground />
-      <TopRacingLine />
+      <TopRacingLine pulseKey={pulseKey} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-md focus:bg-red-600 focus:px-4 focus:py-2 focus:font-bold focus:text-white"
@@ -132,7 +91,7 @@ const Layout: React.FC = () => {
 
       <MobileHeader
         isMobileDrawerOpen={isMobileDrawerOpen}
-        onToggleMobileDrawer={() => setIsMobileDrawerOpen(prev => !prev)}
+        onToggleMobileDrawer={() => setIsMobileDrawerOpen((prev) => !prev)}
       />
 
       <Sidebar
@@ -140,7 +99,7 @@ const Layout: React.FC = () => {
         onCloseMobileDrawer={() => setIsMobileDrawerOpen(false)}
         isCollapsed={isCollapsed}
         hideDesktop={isLandingPage}
-        onToggleCollapse={() => setIsCollapsed(prev => !prev)}
+        onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
       />
 
       <main
@@ -154,29 +113,16 @@ const Layout: React.FC = () => {
           ${isLandingPage ? 'ml-0' : isCollapsed ? 'ml-0 lg:ml-20' : 'ml-0 lg:ml-72'}
         `}
       >
-        {/* AnimatePresence enables smooth exit and enter page transitions across every route */}
-        <AnimatePresence
-          mode="wait"
-          onExitComplete={() => {
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-            mainRef.current?.focus({ preventScroll: true });
-          }}
+        <div
+          key={location.pathname}
+          data-testid="page-transition-stage"
+          style={{ viewTransitionName: 'page-stage' }}
+          className="w-full flex-1 flex flex-col page-stage-enter"
         >
-          {outlet && (
-            <motion.div
-              key={location.pathname}
-              variants={shouldReduceMotion ? reducedPageVariants : pageVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="w-full flex-1 flex flex-col"
-            >
-              <Suspense fallback={<PageFallback />}>
-                {outlet}
-              </Suspense>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          <Suspense fallback={<PageFallback />}>
+            {outlet}
+          </Suspense>
+        </div>
 
         {!isLandingPage && location.pathname !== '/guide' && <SiteFooter />}
       </main>

@@ -60,23 +60,23 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
       // 1. Pace: based on poles and avg_finish
       const avgF = profile.avg_finish == null ? 10 : toNumber(profile.avg_finish, 10);
       const pace = 60 + (poles * 3.5) + ((20 - avgF) * 1.8);
-      
+
       // 2. Racecraft: based on wins and podiums
       const racecraft = 65 + (wins * 4) + (podiums * 2);
-      
+
       // 3. Consistency: penalize DNFs, reward low avg_finish
       const consistency = 95 - (dnfs * 8) - (avgF * 1.5);
-      
+
       // 4. Domination: Points relative to teammate
       let domination = 70;
       if (profile.teammate && points + teammatePoints > 0) {
-         const totalTeamPts = points + teammatePoints;
-         const ratio = points / totalTeamPts; // 0 to 1
-         domination = 40 + (ratio * 60); 
+        const totalTeamPts = points + teammatePoints;
+        const ratio = points / totalTeamPts; // 0 to 1
+        domination = 40 + (ratio * 60);
       } else if (points > 0) {
-         domination = 95;
+        domination = 95;
       }
-      
+
       // 5. Impact: based on total points (assume 400 is dominant season for scaling)
       const impact = 60 + (points / 400) * 40;
 
@@ -95,7 +95,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
     const attrs2 = calculateAttributes(profile2);
 
     const categories: Array<keyof ReturnType<typeof calculateAttributes>> = ['Pace', 'Racecraft', 'Consistency', 'Domination', 'Impact'];
-    
+
     return categories.map(cat => ({
       subject: cat,
       A: attrs1[cat],
@@ -123,7 +123,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
   return (
     <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl relative overflow-hidden group h-full flex flex-col">
       <div className="absolute inset-0 bg-linear-to-br from-neutral-800/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
-      
+
       <div className="flex flex-col items-center justify-center mb-4 relative z-10">
         <h3 className="text-xl font-black uppercase tracking-widest mb-1 text-chalk">
           Driver Attributes Radar
@@ -137,35 +137,35 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart cx="50%" cy="50%" outerRadius="75%" data={chartData}>
             <PolarGrid stroke="#333" strokeDasharray="3 3" />
-            <PolarAngleAxis 
-              dataKey="subject" 
-              tick={{ fill: '#aaa', fontSize: 11, fontWeight: 'bold' }} 
+            <PolarAngleAxis
+              dataKey="subject"
+              tick={{ fill: '#aaa', fontSize: 11, fontWeight: 'bold' }}
             />
-            <PolarRadiusAxis 
-              angle={90} 
-              domain={[40, 100]} 
-              tick={false} 
-              axisLine={false} 
+            <PolarRadiusAxis
+              angle={90}
+              domain={[40, 100]}
+              tick={false}
+              axisLine={false}
             />
-            <Radar 
-              name={profile1.name} 
-              dataKey="A" 
-              stroke={color1} 
+            <Radar
+              name={profile1.name}
+              dataKey="A"
+              stroke={color1}
               strokeWidth={3}
-              fill={color1} 
-              fillOpacity={0.4} 
+              fill={color1}
+              fillOpacity={0.4}
             />
-            <Radar 
-              name={profile2.name} 
-              dataKey="B" 
-              stroke={color2} 
+            <Radar
+              name={profile2.name}
+              dataKey="B"
+              stroke={color2}
               strokeWidth={3}
-              fill={color2} 
-              fillOpacity={0.4} 
+              fill={color2}
+              fillOpacity={0.4}
             />
-            <RechartsTooltip 
-              contentStyle={{ 
-                backgroundColor: 'rgba(20, 20, 20, 0.95)', 
+            <RechartsTooltip
+              contentStyle={{
+                backgroundColor: 'rgba(20, 20, 20, 0.95)',
                 borderColor: '#333',
                 borderRadius: '12px',
                 padding: '10px 14px',
@@ -174,7 +174,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
               itemStyle={{ fontSize: '13px', fontWeight: 'bold', paddingTop: '4px' }}
               labelStyle={{ color: '#fff', fontWeight: 'black', textTransform: 'uppercase', fontSize: '11px', marginBottom: '4px' }}
             />
-            <Legend 
+            <Legend
               wrapperStyle={{ paddingTop: '20px', fontSize: '13px', fontWeight: 'bold' }}
               iconType="circle"
             />
@@ -182,7 +182,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
         </ResponsiveContainer>
       </div>
 
-      {/* Attribute edge strip — vertical rows stretch to absorb the height of
+      {/* Attribute edge strip: vertical rows stretch to absorb the height of
           the taller metrics column, so the radar card never leaves a hole. */}
       <div className="relative z-10 mt-2 flex flex-1 flex-col gap-2">
         {chartData.map((point) => {
@@ -200,7 +200,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
                 <span className="truncate text-neutral-400">{point.subject}</span>
                 <span className="shrink-0 font-mono tabular-nums">
                   <span style={{ color: color1 }}>{point.A}</span>
-                  <span className="text-neutral-700"> / </span>
+                  <span className="text-neutral-500"> / </span>
                   <span style={{ color: color2 }}>{point.B}</span>
                   <span className={`ml-2 ${aWins ? 'text-emerald-400' : 'text-cyan-400'}`}>
                     {edgeName} +{edge}

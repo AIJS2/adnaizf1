@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Search, Trophy, Crown, User, AlertTriangle, Loader2,
   Medal, ChevronRight, GitCompareArrows, Star,
-  Factory, TrendingUp, TrendingDown, Sparkles,
+  Factory, TrendingUp, TrendingDown,
   ArrowUpDown, ArrowUp, ArrowDown, Database, Radio,
   type LucideIcon
 } from 'lucide-react';
@@ -134,7 +134,7 @@ const PodiumCard = ({ entry, rank, type, maxPoints, leaderPoints, isClinched, is
             </span>
           ) : (
             <span className="text-[11px] font-mono text-yellow-400 font-bold bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 rounded-sm flex items-center gap-1">
-              <Sparkles size={10} /> +0 GAP
+              <Crown size={10} /> +0 GAP
             </span>
           )}
         </div>
@@ -160,7 +160,7 @@ const PodiumCard = ({ entry, rank, type, maxPoints, leaderPoints, isClinched, is
               </h3>
               <div className="flex items-center gap-2 mt-1.5">
                 {entry.team && teamLogos[entry.team] && (
-                  <img src={teamLogos[entry.team]} alt={entry.team} className="h-4 w-auto object-contain" style={logoNeedsBrightening ? { filter: 'drop-shadow(0px 0px 2px rgba(255,255,255,0.8))' } : { filter: 'drop-shadow(0px 1px 3px rgba(0,0,0,0.5))' }} />
+                  <img src={teamLogos[entry.team]} alt={entry.team} width={20} height={16} className="h-4 w-auto object-contain" style={logoNeedsBrightening ? { filter: 'drop-shadow(0px 0px 2px rgba(255,255,255,0.8))' } : { filter: 'drop-shadow(0px 1px 3px rgba(0,0,0,0.5))' }} />
                 )}
                 <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">{entry.team}</span>
               </div>
@@ -168,7 +168,7 @@ const PodiumCard = ({ entry, rank, type, maxPoints, leaderPoints, isClinched, is
           ) : (
             <div className="flex items-center gap-3">
               {teamLogos[entry.name] && (
-                <img src={teamLogos[entry.name]} alt={entry.name} className="h-8 w-auto object-contain" style={logoNeedsBrightening ? { filter: 'drop-shadow(0px 0px 3px rgba(255,255,255,0.8))' } : { filter: 'drop-shadow(0px 2px 4px rgba(0,0,0,0.5))' }} />
+                <img src={teamLogos[entry.name]} alt={entry.name} width={40} height={32} className="h-8 w-auto object-contain" style={logoNeedsBrightening ? { filter: 'drop-shadow(0px 0px 3px rgba(255,255,255,0.8))' } : { filter: 'drop-shadow(0px 2px 4px rgba(0,0,0,0.5))' }} />
               )}
               <h3 className="text-xl md:text-2xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-tight md:leading-8">
                 {entry.name}
@@ -252,7 +252,7 @@ const StatsPage = () => {
 
   // The WORM chart needs real per-round session results (Race + Sprint
   // merged per round). The relational standings payload has none, so the
-  // championship cache is fetched alongside — the same ['championship']
+  // championship cache is fetched alongside - the same ['championship']
   // query the Simulator and Compare pages share, so it costs nothing extra.
   const { data: championshipData } = useQuery<ChampionshipPayload>({
     queryKey: ['championship', currentYear],
@@ -406,13 +406,9 @@ const StatsPage = () => {
 
   return (
     <div className="bg-tarmac min-h-screen text-white font-sans relative selection:bg-red-500 selection:text-white">
-      {/* Background Pit-Wall Grid & Holographic Glows */}
-      <div className="fixed inset-0 bg-[radial-gradient(#1f2937_1px,transparent_1px)] bg-size-[24px_24px] opacity-15 pointer-events-none" />
-      <div className="fixed inset-0 bg-linear-to-b from-red-950/20 via-neutral-950/90 to-neutral-950 pointer-events-none" />
-      <div className="fixed top-0 left-1/4 xl:left-[35%] w-96 h-96 bg-red-600/10 blur-[130px] rounded-full pointer-events-none" />
-      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-cyan-600/5 blur-[140px] rounded-full pointer-events-none" />
+      <div className="fixed inset-0 bg-linear-to-b from-red-950/15 via-neutral-950/90 to-neutral-950 pointer-events-none" />
 
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
         {/* Header telemetry HUD */}
         <section className="mb-8">
           <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6">
@@ -421,11 +417,11 @@ const StatsPage = () => {
               <div className="flex items-center gap-2 mb-2 font-mono text-[11px] text-neutral-400">
                 <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300">
                   <Database size={12} className="text-red-500" />
-                  SQLITE ORM RELATIONAL ENGINE
+                  FASTF1 + OPENF1 STANDINGS
                 </span>
                 <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-neutral-900/60 border border-neutral-800/80 text-emerald-400">
                   <Radio size={12} className="" />
-                  FEED LIVE
+                  {currentYear} CHAMPIONSHIP
                 </span>
               </div>
 
@@ -447,8 +443,10 @@ const StatsPage = () => {
                 <GitCompareArrows size={15} className="text-red-500" /> H2H Compare
               </Link>
 
-              <div className="flex bg-neutral-900/90 backdrop-blur-sm border border-neutral-800 p-1 rounded-md shadow-xl">
+              <div role="group" aria-label="Championship views" className="flex bg-neutral-900/90 backdrop-blur-sm border border-neutral-800 p-1 rounded-md shadow-xl">
                 <button
+                  type="button"
+                  aria-pressed={activeTab === 'drivers'}
                   onClick={() => { setActiveTab('drivers'); setSearchTerm(''); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black font-mono uppercase tracking-wider transition-ui ${
                     activeTab === 'drivers'
@@ -459,6 +457,8 @@ const StatsPage = () => {
                   <User size={14} /> Drivers
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={activeTab === 'constructors'}
                   onClick={() => { setActiveTab('constructors'); setSearchTerm(''); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black font-mono uppercase tracking-wider transition-ui ${
                     activeTab === 'constructors'
@@ -469,6 +469,8 @@ const StatsPage = () => {
                   <Factory size={14} /> Constructors
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={activeTab === 'progression'}
                   onClick={() => { setActiveTab('progression'); setSearchTerm(''); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black font-mono uppercase tracking-wider transition-ui ${
                     activeTab === 'progression'
@@ -539,6 +541,7 @@ const StatsPage = () => {
             <h3 className="font-black text-red-400 text-xl uppercase tracking-wider">Failed to load statistics</h3>
             <p className="text-neutral-300 text-sm mt-2 mb-6">{error?.message}</p>
             <button
+              type="button"
               onClick={() => { void refetch(); }}
               className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-md font-mono font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-ui shadow-lg hover:shadow-red-500/40"
             >
@@ -578,7 +581,7 @@ const StatsPage = () => {
                 {podiumEntries.length > 0 && (
                   <section>
                     <div className="flex items-center gap-2 mb-3">
-                      <Sparkles size={15} className="text-yellow-400" />
+                      <Trophy size={15} className="text-yellow-400" />
                       <h2 className="text-xs font-mono font-black text-neutral-400 tracking-normal">
                         {activeTab === 'drivers' ? 'Drivers Championship Podium' : 'Constructors Championship Podium'}
                       </h2>
@@ -617,6 +620,7 @@ const StatsPage = () => {
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500 group-focus-within:text-red-500 transition-colors" size={15} />
                     {searchTerm && (
                       <button
+                        type="button"
                         onClick={() => setSearchTerm('')}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white text-xs font-mono font-bold"
                       >
@@ -636,80 +640,104 @@ const StatsPage = () => {
                 {/* SLEEK PIT-WALL INTERACTIVE LEADERBOARD TABLE */}
                 <div className="bg-neutral-950/80 backdrop-blur-sm border border-neutral-800/90 rounded-lg overflow-hidden shadow-2xl">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse whitespace-nowrap min-w-[800px]">
+                    <table className="w-full text-left border-collapse whitespace-nowrap min-w-[720px]">
                       <thead>
                         <tr className="border-b border-neutral-800/90 bg-neutral-900/70 text-[11px] font-mono font-black uppercase tracking-wider text-neutral-400 select-none">
                           <th
-                            onClick={() => handleSort('position')}
-                            className="py-3.5 px-3 cursor-pointer hover:text-white transition-colors w-14 min-w-[56px] max-w-[56px] sticky left-0 z-20 bg-neutral-900/95 backdrop-blur-sm"
+                            aria-sort={sortField === 'position' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            className="py-2 px-2 w-14 min-w-[56px] max-w-[56px] sticky left-0 z-20 bg-neutral-900/95 backdrop-blur-sm"
                           >
-                            <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSort('position')}
+                              className="w-full py-1.5 px-1 flex items-center gap-1 uppercase font-mono font-black text-[11px] tracking-wider text-neutral-400 hover:text-white transition-colors"
+                            >
                               POS
                               {sortField === 'position' ? (
                                 sortOrder === 'asc' ? <ArrowUp size={11} className="text-red-500" /> : <ArrowDown size={11} className="text-red-500" />
                               ) : <ArrowUpDown size={11} className="text-neutral-600" />}
-                            </div>
+                            </button>
                           </th>
-                          <th className="py-3.5 px-4 sticky left-[56px] z-20 bg-neutral-900/95 backdrop-blur-sm shadow-[4px_0_8px_rgba(0,0,0,0.4)] min-w-[180px]">
+                          <th className="py-3.5 px-3 sm:px-4 sticky left-[56px] z-20 bg-neutral-900/95 backdrop-blur-sm shadow-[4px_0_8px_rgba(0,0,0,0.4)] min-w-[140px] sm:min-w-[180px]">
                             {activeTab === 'drivers' ? 'DRIVER & TEAM' : 'CONSTRUCTOR'}
                           </th>
                           <th
-                            onClick={() => handleSort('points')}
-                            className="py-3.5 px-4 cursor-pointer hover:text-white transition-colors text-right"
+                            aria-sort={sortField === 'points' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            className="py-2 px-3 text-right"
                           >
-                            <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSort('points')}
+                              className="w-full py-1.5 px-1 flex items-center justify-end gap-1 uppercase font-mono font-black text-[11px] tracking-wider text-neutral-400 hover:text-white transition-colors"
+                            >
                               PTS
                               {sortField === 'points' ? (
                                 sortOrder === 'asc' ? <ArrowUp size={11} className="text-red-500" /> : <ArrowDown size={11} className="text-red-500" />
                               ) : <ArrowUpDown size={11} className="text-neutral-600" />}
-                            </div>
+                            </button>
                           </th>
                           <th className="py-3.5 px-4 text-right hidden sm:table-cell">
                             GAP
                           </th>
                           <th
-                            onClick={() => handleSort('wins')}
-                            className="py-3.5 px-3 cursor-pointer hover:text-white transition-colors text-center hidden md:table-cell w-20"
+                            aria-sort={sortField === 'wins' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            className="py-2 px-2 text-center hidden md:table-cell w-20"
                           >
-                            <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSort('wins')}
+                              className="w-full py-1.5 px-1 flex items-center justify-center gap-1 uppercase font-mono font-black text-[11px] tracking-wider text-neutral-400 hover:text-white transition-colors"
+                            >
                               WINS
                               {sortField === 'wins' ? (
                                 sortOrder === 'asc' ? <ArrowUp size={11} className="text-red-500" /> : <ArrowDown size={11} className="text-red-500" />
                               ) : <ArrowUpDown size={11} className="text-neutral-600" />}
-                            </div>
+                            </button>
                           </th>
                           <th
-                            onClick={() => handleSort('podiums')}
-                            className="py-3.5 px-3 cursor-pointer hover:text-white transition-colors text-center hidden md:table-cell w-20"
+                            aria-sort={sortField === 'podiums' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            className="py-2 px-2 text-center hidden md:table-cell w-20"
                           >
-                            <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSort('podiums')}
+                              className="w-full py-1.5 px-1 flex items-center justify-center gap-1 uppercase font-mono font-black text-[11px] tracking-wider text-neutral-400 hover:text-white transition-colors"
+                            >
                               PODS
                               {sortField === 'podiums' ? (
                                 sortOrder === 'asc' ? <ArrowUp size={11} className="text-red-500" /> : <ArrowDown size={11} className="text-red-500" />
                               ) : <ArrowUpDown size={11} className="text-neutral-600" />}
-                            </div>
+                            </button>
                           </th>
                           <th
-                            onClick={() => handleSort('dnfs')}
-                            className="py-3.5 px-3 cursor-pointer hover:text-white transition-colors text-center hidden lg:table-cell w-20"
+                            aria-sort={sortField === 'dnfs' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            className="py-2 px-2 text-center hidden lg:table-cell w-20"
                           >
-                            <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSort('dnfs')}
+                              className="w-full py-1.5 px-1 flex items-center justify-center gap-1 uppercase font-mono font-black text-[11px] tracking-wider text-neutral-400 hover:text-white transition-colors"
+                            >
                               DNFS
                               {sortField === 'dnfs' ? (
                                 sortOrder === 'asc' ? <ArrowUp size={11} className="text-red-500" /> : <ArrowDown size={11} className="text-red-500" />
                               ) : <ArrowUpDown size={11} className="text-neutral-600" />}
-                            </div>
+                            </button>
                           </th>
                           <th
-                            onClick={() => handleSort('pointsLastRace')}
-                            className="py-3.5 px-3 cursor-pointer hover:text-white transition-colors text-center hidden lg:table-cell w-24"
+                            aria-sort={sortField === 'pointsLastRace' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            className="py-2 px-2 text-center hidden lg:table-cell w-24"
                           >
-                            <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSort('pointsLastRace')}
+                              className="w-full py-1.5 px-1 flex items-center justify-center gap-1 uppercase font-mono font-black text-[11px] tracking-wider text-neutral-400 hover:text-white transition-colors"
+                            >
                               LAST GP
                               {sortField === 'pointsLastRace' ? (
                                 sortOrder === 'asc' ? <ArrowUp size={11} className="text-red-500" /> : <ArrowDown size={11} className="text-red-500" />
                               ) : <ArrowUpDown size={11} className="text-neutral-600" />}
-                            </div>
+                            </button>
                           </th>
                           <th className="py-3.5 px-4 text-center w-12">
                             VIEW
@@ -774,7 +802,7 @@ const StatsPage = () => {
                                 </td>
 
                                 {/* Name & Team - Sticky on mobile */}
-                                <td className="py-3 px-4 sticky left-[56px] z-10 bg-neutral-950/95 backdrop-blur-sm shadow-[4px_0_8px_rgba(0,0,0,0.4)] min-w-[180px]">
+                                <td className="py-3 px-3 sm:px-4 sticky left-[56px] z-10 bg-neutral-950/95 backdrop-blur-sm shadow-[4px_0_8px_rgba(0,0,0,0.4)] min-w-[140px] sm:min-w-[180px]">
                                   <Link to={linkTo} className="flex items-center gap-3 group-hover:text-red-400 transition-colors">
                                     {activeTab === 'drivers' ? (
                                       <>
@@ -794,7 +822,7 @@ const StatsPage = () => {
                                           </span>
                                           <div className="flex items-center gap-1.5 mt-0.5">
                                             {entry.team && teamLogos[entry.team] && (
-                                              <img src={teamLogos[entry.team]} alt={entry.team} className="h-3 w-auto object-contain opacity-70" />
+                                              <img src={teamLogos[entry.team]} alt={entry.team} width={16} height={12} className="h-3 w-auto object-contain opacity-70" />
                                             )}
                                             <span className="text-[11px] text-neutral-400 uppercase tracking-wider truncate">
                                               {entry.team}
@@ -805,7 +833,7 @@ const StatsPage = () => {
                                     ) : (
                                       <div className="flex items-center gap-3">
                                         {teamLogos[entry.name] && (
-                                          <img src={teamLogos[entry.name]} alt={entry.name} className="h-6 w-auto object-contain" />
+                                          <img src={teamLogos[entry.name]} alt={entry.name} width={30} height={24} className="h-6 w-auto object-contain" />
                                         )}
                                         <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic truncate">
                                           {entry.name}
@@ -909,7 +937,8 @@ const StatsPage = () => {
                                 <td className="py-3 px-4 text-center">
                                   <Link
                                     to={linkTo}
-                                    className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700 transition-colors"
+                                    aria-label={`View ${entry.name} profile`}
+                                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700 transition-colors"
                                   >
                                     <ChevronRight size={14} />
                                   </Link>
@@ -939,7 +968,7 @@ const StatsPage = () => {
             )}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };

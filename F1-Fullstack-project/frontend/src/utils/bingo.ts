@@ -30,7 +30,7 @@ function hashSeed(input: string): number {
   return (h ^= h >>> 16) >>> 0;
 }
 
-/** mulberry32 — small, fast, deterministic PRNG in [0, 1). */
+/** mulberry32 - small, fast, deterministic PRNG in [0, 1). */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -62,7 +62,7 @@ export function cardSeed(year: number | string, round: number, variant = 0, size
  * centre square, balanced across likelihood tiers so a card is winnable
  * without being a formality.
  *
- * NOTE: user custom events are deliberately NOT mixed in here — custom cards
+ * NOTE: user custom events are deliberately NOT mixed in here - custom cards
  * are built from scratch by the user (see loadCustomCard/saveCustomCard).
  */
 export function generateCard(
@@ -140,7 +140,7 @@ export function storageKey(year: number | string, round: number, variant = 0, si
   return `${STORAGE_PREFIX}:${seed}`;
 }
 
-/** Persisted custom events pool — survives across all races and variants. */
+/** Persisted custom events pool - survives across all races and variants. */
 export function loadCustomEvents(): BingoEvent[] {
   try {
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}:custom-events`);
@@ -164,7 +164,7 @@ export function saveCustomEvents(events: BingoEvent[]): void {
   try {
     window.localStorage.setItem(`${STORAGE_PREFIX}:custom-events`, JSON.stringify(events));
   } catch {
-    // Private browsing or full quota — ignore.
+    // Private browsing or full quota - ignore.
   }
 }
 
@@ -244,7 +244,7 @@ export function saveCustomCard(
   try {
     window.localStorage.setItem(customCardKey(year, round, size), JSON.stringify(cells));
   } catch {
-    // Ignore — card still works in-session.
+    // Ignore - card still works in-session.
   }
 }
 

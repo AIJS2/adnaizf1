@@ -1,6 +1,6 @@
 import logging
-import sys
 import os
+import sys
 from loguru import logger
 
 try:
@@ -12,36 +12,43 @@ try:
 except ImportError:
     HAS_SENTRY = False
 
+_THIS_FILE = os.path.normcase(os.path.abspath(__file__))
+_LOGGING_FILE = os.path.normcase(os.path.abspath(logging.__file__))
+
 
 class InterceptHandler(logging.Handler):
-    """
-    Default handler from examples in loguru documentation.
-    It intercepts standard logging messages toward your Loguru sinks.
-    """
+    """Forward standard-library logging records to Loguru with accurate caller frames."""
 
     def emit(self, record: logging.LogRecord) -> None:
-        # Get corresponding Loguru level if it exists.
         try:
             level = logger.level(record.levelname).name
         except ValueError:
             level = record.levelno
 
-        # Find caller from where originated the logged message
-        frame, depth = logging.currentframe(), 2
-        while frame and frame.f_code.co_filename == logging.__file__:
-            frame = frame.f_back
-            depth += 1
+        frame = sys._getframe(1)
+        depth = 1
+        while frame:
+            filename = os.path.normcase(os.path.abspath(frame.f_code.co_filename))
+            if filename in (_LOGGING_FILE, _THIS_FILE):
+                frame = frame.f_back
+                depth += 1
+            else:
+                break
 
         logger.opt(depth=depth, exception=record.exc_info).log(
             level, record.getMessage()
         )
 
 
-def setup_observability():
-    # 1. Setup Loguru structured logging
-    logger.remove()  # Remove default console logger
+def setup_observability() -> None:
+    from dotenv import load_dotenv
 
-    # Format for local dev (colorful and readable)
+    load_dotenv()
+    env = os.getenv("ENVIRONMENT", "development").lower()
+    is_test = env in ("test", "testing")
+
+    logger.remove()
+
     log_format = (
         "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
         "<level>{level: <8}</level> | "
@@ -51,7 +58,6 @@ def setup_observability():
 
     logger.add(sys.stderr, format=log_format, level="INFO", colorize=True)
 
-    # Format for production (JSON file) with strict rotation and retention
     os.makedirs("logs", exist_ok=True)
     logger.add(
         "logs/app.log",
@@ -59,10 +65,10 @@ def setup_observability():
         retention=5,
         compression="zip",
         level="INFO",
-        serialize=True,  # Structured JSON logging
+        serialize=True,
+        enqueue=not is_test,
     )
 
-    # Intercept standard logging messages
     logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
 
     for _log in ["uvicorn", "uvicorn.access", "uvicorn.error", "fastapi"]:
@@ -70,40 +76,36 @@ def setup_observability():
         _logger.handlers = [InterceptHandler()]
         _logger.propagate = False
 
-    # 2. Setup Sentry
-    from dotenv import load_dotenv
-
-    load_dotenv()
-
     sentry_dsn = (os.getenv("SENTRY_DSN") or "").strip()
-    env = os.getenv("ENVIRONMENT", "development")
 
     if not HAS_SENTRY:
         logger.info("sentry-sdk is not installed. Sentry error tracking is disabled.")
         return
 
-    # In test mode or when SENTRY_DSN is empty / placeholder, skip Sentry quietly
     if (
         not sentry_dsn
         or sentry_dsn.lower() in ("none", "your_sentry_dsn_here")
-        or env in ("test", "testing")
+        or is_test
     ):
         logger.info(
             "Sentry error tracking is disabled (test mode or no SENTRY_DSN provided)."
         )
         return
 
+    traces_rate = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
+    profiles_rate = float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1"))
+
     try:
         sentry_sdk.init(
             dsn=sentry_dsn,
             integrations=[
                 FastApiIntegration(),
-                LoguruIntegration(),  # Send loguru error logs to sentry automatically
+                LoguruIntegration(),
             ],
-            traces_sample_rate=1.0,  # Capture 100% of transactions for performance monitoring
-            profiles_sample_rate=1.0,
+            traces_sample_rate=traces_rate,
+            profiles_sample_rate=profiles_rate,
             environment=env,
-            send_default_pii=True,  # Collect user request headers and IP
+            send_default_pii=False,
         )
         logger.info("Sentry initialized successfully.")
     except Exception as e:

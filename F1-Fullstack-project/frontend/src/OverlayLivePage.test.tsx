@@ -36,8 +36,8 @@ class MockWebSocket {
     MockWebSocket.instances.push(this);
   }
 
-  close() {}
-  send() {}
+  close() { }
+  send() { }
 
   emitOpen() {
     this.onopen?.();
@@ -106,7 +106,7 @@ describe('OverlayLivePage', () => {
         status: 'live',
         is_live_session: true,
         session_state: 'live',
-        session_title: 'Mexico City Grand Prix — Race',
+        session_title: 'Mexico City Grand Prix - Race',
         circuit: {
           key: 'mexico',
           name: 'Autódromo Hermanos Rodríguez',

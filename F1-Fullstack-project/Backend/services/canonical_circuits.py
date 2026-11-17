@@ -1,31 +1,40 @@
-"""Canonical circuit geometry service.
-
-Loads pre-computed, high-density canonical coordinates for all F1 circuits
-(sourced from MultiViewer API / official F1 geometry), pre-rotated to match
-the visual orientation of the CIRCUIT LAYOUT track maps in the frontend.
-"""
+"""Canonical circuit geometry service with thread-safe in-memory caching."""
 
 from __future__ import annotations
 
 import json
 import logging
-import math
 from pathlib import Path
+import threading
+import unicodedata
 from typing import Any
 
 import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# Base path for cached canonical circuit files
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "circuits"
 
-_CIRCUIT_CACHE: dict[str, dict[str, Any]] = {}
+_CACHE_LOCK = threading.Lock()
+_CIRCUIT_CACHE: dict[str, dict[str, Any] | None] = {}
+_ALL_CIRCUITS: list[dict[str, Any]] | None = None
+_ROUND_CIRCUITS: list[dict[str, Any]] | None = None
+
+_ALIAS_MAP = {
+    "interlagos": "sao paulo",
+    "abu dhabi": "yas marina",
+    "yas marina": "yas marina",
+    "catalunya": "barcelona",
+    "montmelo": "barcelona",
+    "cota": "austin",
+    "americas": "austin",
+    "usa": "united states",
+    "uae": "united arab emirates",
+    "uk": "great britain",
+}
 
 
-def _norm(value: str | None) -> str:
-    import unicodedata
-
+def _norm(value: str | int | None) -> str:
     text = unicodedata.normalize("NFKD", str(value or ""))
     text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
     return " ".join("".join(ch if ch.isalnum() else " " for ch in text).split())
@@ -40,46 +49,51 @@ def _load_json(path: Path) -> dict[str, Any] | None:
         return None
 
 
+def _load_catalog() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    global _ALL_CIRCUITS, _ROUND_CIRCUITS
+    with _CACHE_LOCK:
+        if _ALL_CIRCUITS is not None and _ROUND_CIRCUITS is not None:
+            return _ALL_CIRCUITS, _ROUND_CIRCUITS
+
+        all_items: list[dict[str, Any]] = []
+        round_items: list[dict[str, Any]] = []
+        if DATA_DIR.exists():
+            for file in sorted(DATA_DIR.glob("**/*.json")):
+                data = _load_json(file)
+                if data is not None:
+                    all_items.append(data)
+                    if file.parent == DATA_DIR and file.stem.isdigit():
+                        round_items.append(data)
+
+        _ALL_CIRCUITS = all_items
+        _ROUND_CIRCUITS = round_items
+        return all_items, round_items
+
+
 def get_canonical_circuit(
     identifier: int | str | None,
     country: str | None = None,
     location: str | None = None,
 ) -> dict[str, Any] | None:
-    """Load canonical geometry for *identifier* (round number or circuit key).
-
-    Supports fallbacks by country or location if round number is omitted or not found.
-    """
+    """Load canonical geometry by contextual location/country first, then round/key."""
     if not DATA_DIR.exists():
         return None
 
-    alias_map = {
-        "interlagos": "sao paulo",
-        "abu dhabi": "yas marina",
-        "yas marina": "yas marina",
-        "catalunya": "barcelona",
-        "montmelo": "barcelona",
-        "cota": "austin",
-        "americas": "austin",
-        "usa": "united states",
-        "uae": "united arab emirates",
-        "uk": "great britain",
-    }
-
-    # Context is more reliable than a round number: round 1 means a different
-    # circuit in different seasons.
-    loc_term = alias_map.get(_norm(location), _norm(location))
-    cty_term = alias_map.get(_norm(country), _norm(country))
+    loc_term = _ALIAS_MAP.get(_norm(location), _norm(location))
+    cty_term = _ALIAS_MAP.get(_norm(country), _norm(country))
     id_term = (
-        alias_map.get(_norm(identifier), _norm(identifier))
+        _ALIAS_MAP.get(_norm(identifier), _norm(identifier))
         if identifier is not None and not str(identifier).strip().isdigit()
         else ""
     )
+
+    context_key = f"context:{cty_term}:{loc_term}:{id_term}"
     if loc_term or cty_term or id_term:
-        candidates: list[dict[str, Any]] = []
-        for file in sorted(DATA_DIR.glob("**/*.json")):
-            data = _load_json(file)
-            if data is not None:
-                candidates.append(data)
+        with _CACHE_LOCK:
+            if context_key in _CIRCUIT_CACHE:
+                return _CIRCUIT_CACHE[context_key]
+
+        candidates, _ = _load_catalog()
 
         for term in (loc_term, id_term):
             if not term or len(term) < 3:
@@ -87,77 +101,71 @@ def get_canonical_circuit(
             for data in candidates:
                 loc = _norm(data.get("location"))
                 name = _norm(data.get("circuit_name"))
-                if term == loc or term == name or f" {term} " in f" {loc} " or f" {term} " in f" {name} ":
-                    cache_key = f"context:{cty_term}:{loc_term}:{id_term}"
-                    _CIRCUIT_CACHE[cache_key] = data
+                if (
+                    term == loc
+                    or term == name
+                    or f" {term} " in f" {loc} "
+                    or f" {term} " in f" {name} "
+                ):
+                    with _CACHE_LOCK:
+                        _CIRCUIT_CACHE[context_key] = data
                     return data
 
         if cty_term:
             country_matches = [
-                data
-                for data in candidates
-                if cty_term == _norm(data.get("country"))
+                data for data in candidates if cty_term == _norm(data.get("country"))
             ]
-            if len(country_matches) == 1:
-                cache_key = f"context:{cty_term}:{loc_term}:{id_term}"
-                _CIRCUIT_CACHE[cache_key] = country_matches[0]
+            # Deduplicate identical circuits stored under both root and by_key/
+            unique_locations = {_norm(d.get("location")) for d in country_matches}
+            if country_matches and len(unique_locations) == 1:
+                with _CACHE_LOCK:
+                    _CIRCUIT_CACHE[context_key] = country_matches[0]
                 return country_matches[0]
 
-    # Fall back to the identifier when no contextual match is available.
     if identifier is not None:
-        cache_key = str(identifier).strip()
-        if cache_key in _CIRCUIT_CACHE:
-            return _CIRCUIT_CACHE[cache_key]
+        id_key = f"id:{str(identifier).strip()}"
+        with _CACHE_LOCK:
+            if id_key in _CIRCUIT_CACHE:
+                return _CIRCUIT_CACHE[id_key]
 
-        candidate = DATA_DIR / f"{cache_key}.json"
-        if candidate.exists():
-            data = _load_json(candidate)
-            if data is not None:
-                _CIRCUIT_CACHE[cache_key] = data
-                return data
+        stem = str(identifier).strip()
+        for candidate in (DATA_DIR / f"{stem}.json", DATA_DIR / "by_key" / f"{stem}.json"):
+            if candidate.exists():
+                data = _load_json(candidate)
+                if data is not None:
+                    with _CACHE_LOCK:
+                        _CIRCUIT_CACHE[id_key] = data
+                    return data
 
-        # Try by circuit key in by_key/.
-        candidate_key = DATA_DIR / "by_key" / f"{cache_key}.json"
-        if candidate_key.exists():
-            data = _load_json(candidate_key)
-            if data is not None:
-                _CIRCUIT_CACHE[cache_key] = data
-                return data
+    _, round_candidates = _load_catalog()
 
-    # Last-resort contextual scan for partial/legacy metadata.
-    candidates: list[dict[str, Any]] = []
-    for file in sorted(DATA_DIR.glob("*.json")):
-        if not file.stem.isdigit():
-            continue
-        data = _load_json(file)
-        if data is not None:
-            candidates.append(data)
-
-    # Pass 1: Match specific location or identifier against location / circuit_name
     for term in (loc_term, id_term):
         if not term or len(term) < 3:
             continue
-        for data in candidates:
+        for data in round_candidates:
             loc = _norm(data.get("location", ""))
             nm = _norm(data.get("circuit_name", ""))
-            padded_loc = f" {loc} "
-            padded_nm = f" {nm} "
-            if term == loc or term == nm or f" {term} " in padded_loc or f" {term} " in padded_nm:
-                if identifier is not None:
-                    _CIRCUIT_CACHE[str(identifier)] = data
+            if (
+                term == loc
+                or term == nm
+                or f" {term} " in f" {loc} "
+                or f" {term} " in f" {nm} "
+            ):
                 return data
 
-    # Pass 2: Match country (only if unambiguous or fallback)
     for term in (cty_term, loc_term, id_term):
         if not term or len(term) < 3:
             continue
-        for data in candidates:
+        for data in round_candidates:
             cty = _norm(data.get("country", ""))
             loc = _norm(data.get("location", ""))
             nm = _norm(data.get("circuit_name", ""))
-            if term == cty or f" {term} " in f" {cty} " or f" {term} " in f" {loc} " or f" {term} " in f" {nm} ":
-                if identifier is not None:
-                    _CIRCUIT_CACHE[str(identifier)] = data
+            if (
+                term == cty
+                or f" {term} " in f" {cty} "
+                or f" {term} " in f" {loc} "
+                or f" {term} " in f" {nm} "
+            ):
                 return data
 
     return None
@@ -169,14 +177,7 @@ def interpolate_canonical_coords(
     country: str | None = None,
     location: str | None = None,
 ) -> tuple[np.ndarray, np.ndarray] | None:
-    """Interpolate (X, Y) coordinates along canonical circuit geometry.
-
-    *norm_distances* should be normalized cumulative arc-length distances
-    in the range [0.0, 1.0].
-
-    Returns (x_array, y_array) aligned with the orientation of CIRCUIT LAYOUT,
-    or None if canonical data is unavailable.
-    """
+    """Interpolate (X, Y) coordinates along canonical circuit geometry."""
     circuit = get_canonical_circuit(identifier, country=country, location=location)
     if not circuit:
         return None

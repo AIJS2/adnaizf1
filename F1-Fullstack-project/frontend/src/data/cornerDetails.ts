@@ -53,7 +53,7 @@ export const ICONIC_CORNERS_DATABASE: Record<string, Record<string, Partial<Corn
       speedCategory: 'High Speed',
       gear: '6th',
       speedKmh: '255 km/h',
-      description: 'Part of Melbourne\'s circuit redesign. Cars fly past Albert Park Lake at breathtaking lateral load.',
+      description: 'Part of Melbourne\'s circuit redesign. Cars sweep past Albert Park Lake under sustained lateral load.',
       funFact: 'Drivers pull up to 4.8G of lateral acceleration here.',
     },
     '10': {

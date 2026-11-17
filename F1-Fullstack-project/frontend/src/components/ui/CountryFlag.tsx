@@ -47,5 +47,5 @@ interface CountryFlagProps {
 export function CountryFlag({ code, alt = '', className }: CountryFlagProps) {
   const src = code ? FLAGS[code.toUpperCase()] : undefined;
   if (!src) return null;
-  return <img src={src} alt={alt} className={className} />;
+  return <img src={src} alt={alt} width={24} height={16} className={className} />;
 }

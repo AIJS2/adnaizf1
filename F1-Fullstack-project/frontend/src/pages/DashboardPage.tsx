@@ -74,7 +74,7 @@ function DashboardPage() {
   if (loading) {
     return (
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
-        <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 md:py-8 space-y-6">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 md:py-8 space-y-6">
           <div className="motion-safe:animate-pulse space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (
@@ -87,7 +87,7 @@ function DashboardPage() {
               <div className="h-[400px] bg-neutral-900/60 border border-neutral-800 rounded-xl w-full" />
             </div>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -197,7 +197,7 @@ function DashboardPage() {
 
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans selection:bg-red-600">
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 md:py-8 space-y-6 sm:space-y-8">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 md:py-8 space-y-6 sm:space-y-8">
 
         {/* 1. SEASON PULSE BAR */}
         <motion.section
@@ -233,7 +233,7 @@ function DashboardPage() {
             </div>
             <div className="min-w-0 relative z-10 flex-1">
               <span className="text-[11px] uppercase font-black tracking-widest text-neutral-400 block group-hover:text-yellow-400 transition-colors">
-                {wdcCalc.isClinched ? '🏆 2026 WDC Champion' : 'Drivers Leader'}
+                {wdcCalc.isClinched ? `${dashboardData?.year ?? currentYear} WDC Champion` : 'Drivers Leader'}
               </span>
               <p className="text-base font-black text-white truncate drop-shadow-sm">
                 {p1Driver ? `${p1Name || 'Unknown Driver'} (${parseInt(String(p1Driver.points), 10)} PTS)` : '-'}
@@ -257,7 +257,7 @@ function DashboardPage() {
             </div>
             <div className="min-w-0 relative z-10 flex-1">
               <span className="text-[11px] uppercase font-black tracking-widest text-neutral-400 block group-hover:text-cyan-400 transition-colors">
-                {wccCalc.isClinched ? '🏆 2026 WCC Champion' : 'Constructors Leader'}
+                {wccCalc.isClinched ? `${dashboardData?.year ?? currentYear} WCC Champion` : 'Constructors Leader'}
               </span>
               <p className="text-base font-black text-white truncate drop-shadow-sm">
                 {p1Team ? `${p1Team.name} (${parseInt(String(p1Team.points), 10)} PTS)` : '-'}
@@ -339,7 +339,7 @@ function DashboardPage() {
 
                   {heroPhase === 'race_day' && (
                     <span className="bg-amber-500/20 text-amber-300 border border-amber-500/50 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full flex items-center gap-1.5 motion-safe:animate-pulse">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> Race Day — Today
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> Race Day · Today
                     </span>
                   )}
                   {heroPhase === 'live' && (
@@ -548,7 +548,7 @@ function DashboardPage() {
                           {p1Name || 'Unknown Driver'}
                         </h3>
                         {wdcCalc.isClinched ? (
-                          <span className="text-[11px] font-black bg-yellow-500/25 text-yellow-300 px-2 py-0.5 rounded-full border border-yellow-400/50 flex items-center gap-1 animate-pulse">
+                          <span className="text-[11px] font-black bg-yellow-500/25 text-yellow-300 px-2 py-0.5 rounded-full border border-yellow-400/50 flex items-center gap-1">
                             <Crown size={10} /> WORLD CHAMPION
                           </span>
                         ) : (
@@ -558,7 +558,7 @@ function DashboardPage() {
                         )}
                       </div>
                       <div className="text-xs text-neutral-400 mt-1 flex items-center gap-2">
-                        {teamLogos[p1Driver.team ?? ''] && <img src={teamLogos[p1Driver.team ?? '']} alt={p1Driver.team ?? ''} className="h-4 w-auto drop-shadow-md" />}
+                        {teamLogos[p1Driver.team ?? ''] && <img src={teamLogos[p1Driver.team ?? '']} alt={p1Driver.team ?? ''} width={20} height={16} className="h-4 w-auto drop-shadow-md" />}
                         <span className="font-semibold uppercase tracking-wider">{p1Driver.team || 'Unknown Team'}</span>
                       </div>
                     </div>
@@ -596,7 +596,7 @@ function DashboardPage() {
                         )}
                       </div>
                       <div className="text-xs text-neutral-400 mt-1 flex items-center gap-2">
-                        {teamLogos[p2Driver.team ?? ''] && <img src={teamLogos[p2Driver.team ?? '']} alt={p2Driver.team ?? ''} className="h-4 w-auto drop-shadow-md" />}
+                        {teamLogos[p2Driver.team ?? ''] && <img src={teamLogos[p2Driver.team ?? '']} alt={p2Driver.team ?? ''} width={20} height={16} className="h-4 w-auto drop-shadow-md" />}
                         <span className="font-semibold uppercase tracking-wider">{p2Driver.team || 'Unknown Team'}</span>
                       </div>
                     </div>
@@ -625,9 +625,7 @@ function DashboardPage() {
                   <div 
                     className="h-full transition-ui duration-1000 relative" 
                     style={{ width: `${p1DuelPct}%`, backgroundColor: p1TeamColor }} 
-                  >
-                    <div className="absolute inset-0 bg-white/20 w-full animate-[shimmer_2s_infinite]" />
-                  </div>
+                  />
                   <div className="w-1 h-full bg-neutral-950 shrink-0 z-10" />
                   <div 
                     className="h-full transition-ui duration-1000 relative" 
@@ -803,7 +801,7 @@ function DashboardPage() {
               </p>
             </div>
             <div className="mt-5 flex items-center gap-1.5 text-[11px] font-black text-yellow-400 uppercase tracking-widest relative z-10">
-              Explore <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
+              View Standings <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
             </div>
           </Link>
 
@@ -829,7 +827,7 @@ function DashboardPage() {
           </Link>
         </motion.section>
 
-      </main>
+      </div>
     </div>
   );
 }

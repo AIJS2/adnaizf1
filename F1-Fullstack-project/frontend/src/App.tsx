@@ -1,13 +1,10 @@
-// src/App - Main Home / Starting Portal
-
-
 import LandingPage from './pages/LandingPage';
 
 function App() {
   return (
-    <main className="bg-tarmac min-h-screen text-white">
+    <div className="bg-tarmac min-h-screen text-white">
       <LandingPage />
-    </main>
+    </div>
   );
 }
 

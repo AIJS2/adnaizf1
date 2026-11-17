@@ -1,0 +1,38 @@
+# Dependencies & Virtual Environments
+node_modules/
+vendor/
+Backend/venv/
+Backend/.venv/
+Backend/pip-*/
+
+# Python Bytecode & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.ruff_cache/
+.pytest_cache/
+
+# Environment Secrets
+.env
+.env.*
+!.env.example
+Backend/.env
+Backend/.env.*
+!Backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Runtime Caches, Logs & Databases
+Backend/cache/
+Backend/logs/
+Backend/*.db
+Backend/*.db-journal
+Backend/*.db-wal
+logs/
+*.log
+
+# Build Outputs & Generated Analysis Artifacts
+frontend/dist/
+frontend/coverage/
+graphify-out/

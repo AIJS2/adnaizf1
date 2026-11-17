@@ -1,7 +1,7 @@
 // Regression test for the /stats WORM tab.
 //
 // The relational standings route (/api/standings, SQLite) carries only the
-// final classification — no per-round session_results — so the worm chart
+// final classification - no per-round session_results - so the worm chart
 // used to render "No progression data available." forever. The page must now
 // feed the chart from the championship payload's session_results.
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';

@@ -84,6 +84,8 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                     <img
                       src={logo}
                       alt={driver.team}
+                      width={18}
+                      height={14}
                       className={`h-3.5 w-auto object-contain shrink-0 opacity-90 group-hover:opacity-100 ${/audi/i.test(driver.team || '') ? 'brightness-0 invert' : ''}`}
                     />
                   ) : <div className="w-3.5" />}

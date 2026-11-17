@@ -25,11 +25,14 @@ REQUIRED_COLUMNS = [
 ]
 
 
-def _empty_championship_season(year: int, message: str) -> dict:
+def _empty_championship_season(
+    year: int, message: str, status: str = "pre_season"
+) -> dict:
     """The honest payload for a season with no standings to report."""
     return build_empty_season(
         year,
         message,
+        status=status,
         teams=[],
         drivers=[],
         session_results=[],
@@ -147,14 +150,14 @@ def compute_fastf1_championship(year: int):
     all_results_df = _collect_results(year, races_to_process)
     if not all_results_df:
         # Every session failed to load (upstream outage / data not yet
-        # mirrored). Report empty standings rather than an error envelope so
-        # the UI can render an explicit "no data" state.
+        # mirrored). Report unavailable so callers do not cache outage payloads.
         logging.warning(
             f"No race data could be loaded for {year}; returning empty standings."
         )
         return _empty_championship_season(
             year,
             f"No race results are currently available for the {year} season.",
+            status="unavailable",
         )
 
     df_full = pd.concat(all_results_df, ignore_index=True)
@@ -194,7 +197,10 @@ def compute_fastf1_championship(year: int):
     team_standings["dnfs"] = team_dnfs
     team_standings["dnss"] = team_dnss
     team_standings.fillna(0, inplace=True)
-    team_standings = team_standings.astype(int).reset_index()
+    team_standings = team_standings.reset_index()
+    team_standings["points"] = team_standings["points"].astype(float).round(2)
+    for count_col in ("wins", "podiums", "dnfs", "dnss"):
+        team_standings[count_col] = team_standings[count_col].astype(int)
     team_standings.rename(columns={"TeamName": "name"}, inplace=True)
 
     df_last_race = df_points_sessions[
@@ -211,11 +217,11 @@ def compute_fastf1_championship(year: int):
         team_standings, last_race_team_points, on="name", how="left"
     )
     team_standings["points_last_race"] = (
-        team_standings["points_last_race"].fillna(0).astype(int)
+        team_standings["points_last_race"].fillna(0.0).astype(float).round(2)
     )
 
     team_standings = team_standings.sort_values(
-        by="points", ascending=False
+        by=["points", "wins", "podiums"], ascending=[False, False, False]
     ).reset_index(drop=True)
     team_standings["position"] = team_standings.index + 1
     team_standings["id"] = (
@@ -259,9 +265,13 @@ def compute_fastf1_championship(year: int):
         last_race_driver_points, on="FullName", how="left"
     )
 
-    cols_to_fill = ["wins", "podiums", "dnfs", "dnss", "points_last_race"]
-    driver_standings[cols_to_fill] = (
-        driver_standings[cols_to_fill].fillna(0).astype(int)
+    int_cols = ["wins", "podiums", "dnfs", "dnss"]
+    driver_standings[int_cols] = driver_standings[int_cols].fillna(0).astype(int)
+    driver_standings["points"] = (
+        driver_standings["points"].fillna(0.0).astype(float).round(2)
+    )
+    driver_standings["points_last_race"] = (
+        driver_standings["points_last_race"].fillna(0.0).astype(float).round(2)
     )
     driver_standings["driver_number"] = (
         pd.to_numeric(driver_standings["driver_number"], errors="coerce")
@@ -270,7 +280,7 @@ def compute_fastf1_championship(year: int):
     )
 
     driver_standings = driver_standings.sort_values(
-        by="points", ascending=False
+        by=["points", "wins", "podiums"], ascending=[False, False, False]
     ).reset_index(drop=True)
     driver_standings["position"] = driver_standings.index + 1
     driver_standings.rename(columns={"FullName": "name"}, inplace=True)

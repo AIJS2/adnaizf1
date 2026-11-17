@@ -77,10 +77,10 @@ export interface NextRaceCandidate {
 export interface ResolvedNextRace extends NextRaceCandidate {
   /**
    * The resolved lifecycle phase of the winning event:
-   *  - 'future'   — a race on a later day (plain countdown).
-   *  - 'race_day' — today's race, but its start time has NOT yet arrived
+   *  - 'future'   - a race on a later day (plain countdown).
+   *  - 'race_day' - today's race, but its start time has NOT yet arrived
    *                 (show countdown + a "RACE DAY"/"TODAY" badge, never LIVE).
-   *  - 'live'     — today's race and its start time HAS passed (show LIVE).
+   *  - 'live'     - today's race and its start time HAS passed (show LIVE).
    */
   phase: RacePhase;
   /** Kept for backward compatibility: true only in the 'live' phase. */
@@ -150,7 +150,7 @@ export function resolveNextRace(
       // Same calendar day. A full timestamp (e.g. next_race_event) is strictly
       // more informative than a date-only string (race_analytics), because
       // only it lets us resolve race_day vs live. It therefore wins the
-      // tie-break BEFORE the ongoing-status check — next_race_event often
+      // tie-break BEFORE the ongoing-status check - next_race_event often
       // carries no status field at all, so the status check would otherwise
       // demote it behind a date-only "Ongoing" entry and force a 12:00Z
       // default start, mislabeling a race that has already begun.

@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 import math
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from services import openf1_service
@@ -80,7 +80,7 @@ def _as_float(value: Any) -> Optional[float]:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if math.isnan(number):
+    if not math.isfinite(number):
         return None
     return number
 
@@ -109,7 +109,8 @@ def _parse_dt(raw: Any) -> Optional[datetime]:
     if not isinstance(raw, str):
         return None
     try:
-        return datetime.fromisoformat(raw)
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
     except ValueError:
         return None
 
@@ -459,7 +460,11 @@ def _speed_and_sectors(
             continue
         position = position_by_number.get(number, 0)
         speed = round(top_speed.get(number, 0.0), 1)
-        ideal = sum(value for value in sectors if value is not None)
+        ideal = (
+            sum(value for value in sectors if value is not None)
+            if all(value is not None for value in sectors)
+            else 0.0
+        )
         actual = best_lap.get(number)
         potential_gain = 0.0
         if actual is not None and ideal > 0:

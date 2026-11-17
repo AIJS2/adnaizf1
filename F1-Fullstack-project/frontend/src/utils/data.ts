@@ -48,12 +48,12 @@ export function toNumber(value: unknown, fallback: number = 0): number {
 }
 
 /**
- * Format seconds as m:ss.mmm. Returns an em dash for 0/NaN rather than a
+ * Format seconds as m:ss.mmm. Returns a hyphen for 0/NaN rather than a
  * meaningless "0:00.000".
  */
 export function formatLapTime(seconds?: number | string | null): string {
   const value = toNumber(seconds, NaN);
-  if (!Number.isFinite(value) || value <= 0) return '—';
+  if (!Number.isFinite(value) || value <= 0) return '-';
   const m = Math.floor(value / 60);
   const s = Math.floor(value % 60);
   const ms = Math.floor((value % 1) * 1000);

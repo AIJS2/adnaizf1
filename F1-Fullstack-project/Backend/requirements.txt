@@ -60,5 +60,5 @@ url-normalize==2.2.1
 urllib3==2.8.0
 uvicorn==0.37.0
 websockets==13.1
-win32_setctime==1.2.0
+win32_setctime==1.2.0 ; sys_platform == 'win32'
 wrapt==2.5.0

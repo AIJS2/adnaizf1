@@ -62,7 +62,7 @@ export const TEAM_COLORS_2026: Record<string, string> = {
   // Williams
   "williams": "#64C4FF",
   "williams racing": "#64C4FF",
-  // Alpine — BWT Alpine Pink #FF87BC (secondary #0093CC) agar tidak bentrok
+  // Alpine - BWT Alpine Pink #FF87BC (secondary #0093CC) agar tidak bentrok
   // dengan garis biru Red Bull / Williams / Racing Bulls di Track Map
   "alpine": "#FF87BC",
   "alpine f1 team": "#FF87BC",
@@ -75,7 +75,7 @@ export const TEAM_COLORS_2026: Record<string, string> = {
   "rb f1 team": "#6692FF",
   "vcarb": "#6692FF",
   "visa cash app rb": "#6692FF",
-  // Audi / Kick Sauber — Neon Emerald / Electric Lime #00E701
+  // Audi / Kick Sauber - Neon Emerald / Electric Lime #00E701
   "audi": "#00E701",
   "audi f1 team": "#00E701",
   "sauber": "#00E701",

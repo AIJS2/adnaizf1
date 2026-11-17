@@ -1,9 +1,10 @@
 import asyncio
 from fastapi import APIRouter, Path, Request
 
-from routers.championship import get_championship_standings
-from services.profiles_service import process_driver_profile, process_team_profile
 from config.limiter import limiter
+from routers.championship import load_championship_standings
+from services.fastf1_safe import MAX_SEASON, MIN_SEASON
+from services.profiles_service import process_driver_profile, process_team_profile
 
 router = APIRouter()
 
@@ -11,13 +12,7 @@ SLUG_PATTERN = r"^[A-Za-z0-9_\-\u00C0-\u024F]+$"
 
 
 def _season_has_no_standings(champ_data) -> bool:
-    """
-    True when the championship payload carries no standings at all.
-
-    A pre-season or unavailable season still returns HTTP 200 with empty
-    `teams`/`drivers`, so the profile endpoints must answer "not found" rather
-    than trying to index into an empty list.
-    """
+    """True when the championship payload carries no standings at all."""
     if not isinstance(champ_data, dict):
         return True
     if champ_data.get("error"):
@@ -29,12 +24,11 @@ def _season_has_no_standings(champ_data) -> bool:
 @limiter.limit("200/minute")
 async def get_driver_profile(
     request: Request,
-    year: int = Path(..., ge=2018, le=2026),
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     driver_id: str = Path(..., min_length=1, max_length=64, pattern=SLUG_PATTERN),
 ):
-    champ_data = await get_championship_standings(request, year)
+    champ_data = await load_championship_standings(year)
     if _season_has_no_standings(champ_data):
-        # No standings exist for this season yet, so no driver can be found.
         return {"error": f"Driver '{driver_id}' not found in {year} season."}
 
     return await asyncio.to_thread(process_driver_profile, champ_data, year, driver_id)
@@ -44,10 +38,10 @@ async def get_driver_profile(
 @limiter.limit("200/minute")
 async def get_team_profile(
     request: Request,
-    year: int = Path(..., ge=2018, le=2026),
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     team_id: str = Path(..., min_length=1, max_length=64, pattern=SLUG_PATTERN),
 ):
-    champ_data = await get_championship_standings(request, year)
+    champ_data = await load_championship_standings(year)
     if _season_has_no_standings(champ_data):
         return {"error": f"Team '{team_id}' not found in {year} season."}
 

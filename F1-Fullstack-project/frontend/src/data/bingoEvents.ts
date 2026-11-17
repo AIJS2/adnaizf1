@@ -3,9 +3,9 @@
 // Each entry is one thing a viewer can plausibly spot during a Grand Prix
 // weekend. `weight` is the rough likelihood tier, used only to balance a card
 // so it is neither trivially completable nor impossible:
-//   'common'   — happens most races
-//   'likely'   — happens often
-//   'rare'     — a genuine talking point when it lands
+//   'common'   - happens most races
+//   'likely'   - happens often
+//   'rare'     - a genuine talking point when it lands
 //
 // The pool is deliberately larger than a card (25 cells) so two cards for
 // different rounds do not look identical.
@@ -71,6 +71,6 @@ export const BINGO_FREE_INDEX = Math.floor(BINGO_CELLS / 2);
 
 export const BINGO_FREE_CELL: BingoEvent = {
   id: 'free-lights-out',
-  label: 'Lights out — race started',
+  label: 'Lights out · race started',
   weight: 'common',
 };

@@ -285,26 +285,24 @@ export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
 export function getCircuitSpec(query?: string | null): CircuitSpec {
   if (!query) {
     return {
-      circuitName: "FIA Championship Circuit",
-      length: "5.300 km",
-      turns: 16,
-      laps: 57,
-      raceDistance: "306.00 km",
-      activeAeroZones: 2,
-      drsZones: 2,
+      circuitName: "Grand Prix Circuit",
+      length: "TBA",
+      turns: 0,
+      laps: 0,
+      raceDistance: "TBA",
+      activeAeroZones: 0,
+      drsZones: 0,
     };
   }
 
   const normalized = query.toLowerCase().trim();
 
-  // Direct key lookup
   for (const [key, spec] of Object.entries(CIRCUIT_SPECS)) {
     if (normalized.includes(key)) {
       return spec;
     }
   }
 
-  // Common aliases
   if (normalized.includes("albert park") || normalized.includes("melbourne")) return CIRCUIT_SPECS["australia"];
   if (normalized.includes("shanghai")) return CIRCUIT_SPECS["china"];
   if (normalized.includes("suzuka")) return CIRCUIT_SPECS["japan"];
@@ -329,13 +327,17 @@ export function getCircuitSpec(query?: string | null): CircuitSpec {
   if (normalized.includes("emilia romagna")) return CIRCUIT_SPECS["imola"];
   if (normalized.includes("italy") || normalized.includes("italian")) return CIRCUIT_SPECS["monza"];
 
+  const trimmedQuery = query.trim();
   return {
-    circuitName: "Grand Prix Circuit",
-    length: "5.300 km",
-    turns: 16,
-    laps: 57,
-    raceDistance: "306.00 km",
-    activeAeroZones: 2,
-    drsZones: 2,
+    circuitName:
+      trimmedQuery && trimmedQuery.toLowerCase() !== "grand prix"
+        ? trimmedQuery
+        : "Grand Prix Circuit",
+    length: "TBA",
+    turns: 0,
+    laps: 0,
+    raceDistance: "TBA",
+    activeAeroZones: 0,
+    drsZones: 0,
   };
 }

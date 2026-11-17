@@ -130,10 +130,28 @@ export function isApiError<T>(payload: ApiResult<T>): payload is ApiErrorPayload
   );
 }
 
+interface FetchJsonOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
 /** Fetch one endpoint and narrow the JSON body to `T`. */
-async function fetchJson<T>(path: string, fallbackMessage: string): Promise<T> {
+async function fetchJson<T>(
+  path: string,
+  fallbackMessage: string,
+  options: FetchJsonOptions = {},
+): Promise<T> {
+  const { timeoutMs = 45000, signal } = options;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000);
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${API_URL}${path}`, { signal: controller.signal });
     if (!response.ok) throw new Error(fallbackMessage);
@@ -142,6 +160,7 @@ async function fetchJson<T>(path: string, fallbackMessage: string): Promise<T> {
     return payload as T;
   } finally {
     clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
   }
 }
 
@@ -149,42 +168,47 @@ async function fetchJson<T>(path: string, fallbackMessage: string): Promise<T> {
 // Fetch functions
 // ---------------------------------------------------------------------------
 
-export const fetchDashboardData = async (year: number): Promise<DashboardData> =>
-  fetchJson<DashboardData>(`/api/dashboard/${year}`, 'Failed to fetch dashboard data');
+export const fetchDashboardData = async (year: number, signal?: AbortSignal): Promise<DashboardData> =>
+  fetchJson<DashboardData>(`/api/dashboard/${year}`, 'Failed to fetch dashboard data', { signal });
 
-export const fetchAllRaces = async (year: number): Promise<RacesPayload> =>
-  fetchJson<RacesPayload>(`/api/races/${year}`, 'Failed to fetch races');
+export const fetchAllRaces = async (year: number, signal?: AbortSignal): Promise<RacesPayload> =>
+  fetchJson<RacesPayload>(`/api/races/${year}`, 'Failed to fetch races', { timeoutMs: 20000, signal });
 
 export const fetchRaceDetails = async (
   year: number,
   round: number | string,
+  signal?: AbortSignal,
 ): Promise<RaceDetailsPayload> =>
-  fetchJson<RaceDetailsPayload>(`/api/race/${year}/${round}`, 'Failed to fetch race details');
+  fetchJson<RaceDetailsPayload>(`/api/race/${year}/${round}`, 'Failed to fetch race details', { timeoutMs: 60000, signal });
 
-export const fetchChampionship = async (year: number): Promise<ChampionshipPayload> =>
-  fetchJson<ChampionshipPayload>(`/api/championship/${year}`, 'Failed to fetch championship standings');
+export const fetchChampionship = async (year: number, signal?: AbortSignal): Promise<ChampionshipPayload> =>
+  fetchJson<ChampionshipPayload>(`/api/championship/${year}`, 'Failed to fetch championship standings', { signal });
 
-export const fetchStandings = async (year: number): Promise<ChampionshipPayload> =>
-  fetchJson<ChampionshipPayload>(`/api/standings/${year}`, 'Failed to fetch championship standings');
+export const fetchStandings = async (year: number, signal?: AbortSignal): Promise<ChampionshipPayload> =>
+  fetchJson<ChampionshipPayload>(`/api/standings/${year}`, 'Failed to fetch championship standings', { signal });
 
 export const fetchDriverProfile = async (
   year: number,
   id: string,
+  signal?: AbortSignal,
 ): Promise<DriverProfilePayload> =>
-  fetchJson<DriverProfilePayload>(`/api/driver/${year}/${id}`, 'Failed to fetch driver profile');
+  fetchJson<DriverProfilePayload>(`/api/driver/${year}/${id}`, 'Failed to fetch driver profile', { signal });
 
 export const fetchTeamProfile = async (
   year: number,
   id: string,
+  signal?: AbortSignal,
 ): Promise<TeamProfilePayload> =>
-  fetchJson<TeamProfilePayload>(`/api/team/${year}/${id}`, 'Failed to fetch team profile');
+  fetchJson<TeamProfilePayload>(`/api/team/${year}/${id}`, 'Failed to fetch team profile', { signal });
 
 export const fetchTelemetryCompare = async (
   year: number,
   round: number | string,
   drivers: string,
+  signal?: AbortSignal,
 ): Promise<TelemetryComparePayload> =>
   fetchJson<TelemetryComparePayload>(
     `/api/telemetry/${year}/${round}?drivers=${encodeURIComponent(drivers)}`,
     'Failed to fetch telemetry',
+    { timeoutMs: 60000, signal },
   );

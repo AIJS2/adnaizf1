@@ -5,7 +5,8 @@ import {
   Activity, RefreshCw, AlertTriangle, Zap, 
   Radio, Flag, ChevronLeft, ChevronRight, Crosshair
 } from 'lucide-react';
-import { teamColors, teamLogos, DRIVER_TEAM_COLORS_2026, getTeamColor, getDriverColor } from '../../data/teamData';
+import { teamColors, teamLogos, getDriverColor } from '../../data/teamData';
+import { buildDriverStyles } from '../../utils/teammateColors';
 
 import TrackDominationMap from './TrackDominationMap';
 import SpeedChart from '../dashboard/SpeedChart';
@@ -26,88 +27,11 @@ interface TelemetryDriverOption {
 const isDidNotStart = (status?: string): boolean =>
   typeof status === 'string' && status.toLowerCase().includes('did not start');
 
-/** Generate visually distinct colors for teammates using HSL color space rotation */
-const generateTeammateColors = (baseColor: string, teamSize: number): string[] => {
-  // Convert hex to RGB
-  const hex = baseColor.replace(/^#/, '');
-  const r = parseInt(hex.substring(0, 2), 16) / 255;
-  const g = parseInt(hex.substring(2, 4), 16) / 255;
-  const b = parseInt(hex.substring(4, 6), 16) / 255;
-
-  // Convert RGB to HSL
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let h = 0, s = 0;
-  const l = (max + min) / 2;
-
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-
-    switch (max) {
-      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-      case g: h = ((b - r) / d + 2) / 6; break;
-      case b: h = ((r - g) / d + 4) / 6; break;
-    }
-  }
-
-  const colors: string[] = [];
-
-  for (let i = 0; i < teamSize; i++) {
-    let newH = h;
-    let newS = s;
-    let newL = l;
-
-    if (i === 0) {
-      // First driver: base color
-      colors.push(baseColor);
-    } else if (i === 1) {
-      // Second driver: darker and slightly shifted hue
-      newL = Math.max(0.2, l - 0.25);
-      newH = (h + 0.05) % 1;
-      colors.push(hslToHex(newH, newS, newL));
-    } else if (i === 2) {
-      // Third driver: lighter and shifted hue opposite direction
-      newL = Math.min(0.8, l + 0.15);
-      newS = Math.min(1, s + 0.2);
-      newH = (h - 0.05 + 1) % 1;
-      colors.push(hslToHex(newH, newS, newL));
-    }
-  }
-
-  return colors;
-};
-
-/** Convert HSL to Hex */
-const hslToHex = (h: number, s: number, l: number): string => {
-  const hue2rgb = (p: number, q: number, t: number) => {
-    if (t < 0) t += 1;
-    if (t > 1) t -= 1;
-    if (t < 1/6) return p + (q - p) * 6 * t;
-    if (t < 1/2) return q;
-    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
-    return p;
-  };
-
-  let r, g, b;
-
-  if (s === 0) {
-    r = g = b = l;
-  } else {
-    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    const p = 2 * l - q;
-    r = hue2rgb(p, q, h + 1/3);
-    g = hue2rgb(p, q, h);
-    b = hue2rgb(p, q, h - 1/3);
-  }
-
-  const toHex = (x: number) => {
-    const hex = Math.round(x * 255).toString(16);
-    return hex.length === 1 ? '0' + hex : hex;
-  };
-
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-};
+const DEFAULT_DRIVERS = [
+  'VER', 'HAD', 'NOR', 'PIA', 'LEC', 'HAM', 'RUS', 'ANT', 'ALO', 'STR',
+  'ALB', 'SAI', 'GAS', 'COL', 'LAW', 'LIN', 'HUL', 'BOR', 'OCO', 'BEA',
+  'PER', 'BOT'
+];
 
 const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void }) => {
   const currentLap = lap ? parseInt(lap, 10) : null;
@@ -131,36 +55,42 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
         <Crosshair size={12} className="text-red-500" /> Lap Selector
       </div>
       
-      <div className="flex items-center justify-between w-full mb-5 px-2 h-16">
+      <div className="flex items-center justify-between w-full mb-5 px-1 h-16">
         <button 
+          type="button"
+          aria-label="Previous lap"
+          disabled={!currentLap || currentLap <= 1}
           onClick={() => { if(currentLap && currentLap > 1) setLap((currentLap - 1).toString()) }}
-          className="text-neutral-600 hover:text-white transition-colors p-1"
+          className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-neutral-800/80 disabled:opacity-30 transition-colors"
         >
-          <ChevronLeft size={24} />
+          <ChevronLeft size={22} />
         </button>
         
-        <div className="flex-1 flex justify-center items-center gap-3">
+        <div className="flex-1 flex justify-center items-center gap-2">
           {!currentLap ? (
             <div className="text-2xl font-black tracking-widest text-chalk">
               FASTEST
             </div>
           ) : (
-            <div className="flex items-end gap-3">
+            <div className="flex items-end gap-1.5">
               {visibleLaps.map(l => {
                 const isActive = l === currentLap;
                 return (
-                  <div 
+                  <button
                     key={l}
+                    type="button"
+                    aria-label={`Select lap ${l}`}
+                    aria-pressed={isActive}
                     onClick={() => handleLapClick(l)}
-                    className={`flex flex-col items-center cursor-pointer transition-ui duration-300 ${
-                      isActive ? 'scale-125 mx-2' : 'opacity-40 hover:opacity-100'
+                    className={`flex flex-col items-center justify-end px-1.5 py-1 rounded-sm transition-ui duration-200 ${
+                      isActive ? 'scale-110 mx-1' : 'opacity-60 hover:opacity-100'
                     }`}
                   >
-                    <div className={`text-[11px] mb-1.5 font-mono ${isActive ? 'text-red-400 font-black' : 'text-neutral-400 font-bold'}`}>
+                    <span className={`text-[11px] mb-1.5 font-mono tabular-nums ${isActive ? 'text-red-400 font-black' : 'text-neutral-400 font-bold'}`}>
                       {l}
-                    </div>
-                    <div className={`w-1 rounded-full transition-[height,background-color,box-shadow] ${isActive ? 'h-8 bg-red-500 ' : 'h-3 bg-neutral-600'}`}></div>
-                  </div>
+                    </span>
+                    <span className={`w-1 rounded-full transition-[height,background-color] ${isActive ? 'h-8 bg-red-500' : 'h-3 bg-neutral-600'}`} />
+                  </button>
                 );
               })}
             </div>
@@ -168,24 +98,30 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
         </div>
 
         <button 
+          type="button"
+          aria-label="Next lap"
           onClick={() => {
              const next = currentLap ? currentLap + 1 : 1;
              setLap(next.toString());
           }}
-          className="text-neutral-600 hover:text-white transition-colors p-1"
+          className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors"
         >
-          <ChevronRight size={24} />
+          <ChevronRight size={22} />
         </button>
       </div>
 
       <div className="flex bg-neutral-950 border border-neutral-800 rounded-lg overflow-hidden p-1 w-full max-w-[200px]">
         <button 
+          type="button"
+          aria-pressed={!currentLap}
           onClick={setFastest}
           className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-ui ${!currentLap ? 'bg-neutral-800 text-white shadow-md' : 'text-neutral-500 hover:text-white hover:bg-neutral-900'}`}
         >
           FASTEST
         </button>
         <button 
+          type="button"
+          aria-pressed={Boolean(currentLap)}
           onClick={() => { if(!currentLap) setLap('1') }}
           className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-ui ${currentLap ? 'bg-neutral-800 text-white shadow-md' : 'text-neutral-500 hover:text-white hover:bg-neutral-900'}`}
         >
@@ -217,12 +153,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
   const [telemetryData, setTelemetryData] = useState<TelemetryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<{ driver: string; reason: string }[] | null>(null);
-
-  const defaultDrivers = [
-    'VER', 'HAD', 'NOR', 'PIA', 'LEC', 'HAM', 'RUS', 'ANT', 'ALO', 'STR',
-    'ALB', 'SAI', 'GAS', 'COL', 'LAW', 'LIN', 'HUL', 'BOR', 'OCO', 'BEA',
-    'PER', 'BOT'
-  ];
+  const [limitNotice, setLimitNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!round || !year) return;
@@ -236,12 +167,12 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           setAvailableDrivers(data);
           setSelectedDrivers([]); // No drivers selected initially
         } else {
-          setAvailableDrivers(defaultDrivers.map(d => ({ abbreviation: d, full_name: d, team_name: '' })));
+          setAvailableDrivers(DEFAULT_DRIVERS.map(d => ({ abbreviation: d, full_name: d, team_name: '' })));
         }
       })
       .catch((err) => {
         if (!isMounted || err?.name === 'AbortError') return;
-        setAvailableDrivers(defaultDrivers.map(d => ({ abbreviation: d, full_name: d, team_name: '' })));
+        setAvailableDrivers(DEFAULT_DRIVERS.map(d => ({ abbreviation: d, full_name: d, team_name: '' })));
       });
     return () => {
       isMounted = false;
@@ -250,11 +181,12 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
   }, [year, round]);
 
   const toggleDriver = (drv: string) => {
+    setLimitNotice(null);
     if (selectedDrivers.includes(drv)) {
       setSelectedDrivers(selectedDrivers.filter(d => d !== drv));
     } else {
       if (selectedDrivers.length >= MAX_COMPARISON_DRIVERS) {
-        alert(`Maximum ${MAX_COMPARISON_DRIVERS} drivers can be compared at once for optimal telemetry clarity.`);
+        setLimitNotice(`Maximum ${MAX_COMPARISON_DRIVERS} drivers can be compared at once.`);
         return;
       }
       setSelectedDrivers([...selectedDrivers, drv]);
@@ -371,9 +303,9 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           <div className="inline-flex items-center gap-2 bg-red-600/10 border border-red-500/20 text-red-500 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-2">
             <Activity size={14} /> Telemetry Pro
           </div>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white flex items-center gap-3">
+          <h2 className="text-3xl md:text-4xl font-black tracking-tight text-white flex items-center gap-3">
             Lap Telemetry <span className=" text-chalk">Analysis</span>
-          </h1>
+          </h2>
           <p className="text-neutral-400 mt-2 text-sm">
             Synchronized throttle, braking, corner speed, and delta time comparison for up to {MAX_COMPARISON_DRIVERS} drivers.
           </p>
@@ -398,14 +330,16 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
               return (
                 <button
                   key={d.abbreviation}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => toggleDriver(d.abbreviation)}
                   disabled={isDisabled}
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${
                     isSelected 
                       ? 'bg-neutral-800 text-white border-neutral-500 shadow-md' 
                       : isDisabled
-                        ? 'bg-transparent text-neutral-700 border-neutral-800/50 opacity-30 cursor-not-allowed'
-                        : 'bg-transparent text-neutral-500 border-neutral-800 opacity-60 hover:opacity-100 hover:bg-neutral-900'
+                        ? 'bg-transparent text-neutral-500 border-neutral-800/50 opacity-40 cursor-not-allowed'
+                        : 'bg-transparent text-neutral-400 border-neutral-800 opacity-75 hover:opacity-100 hover:bg-neutral-900'
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
@@ -423,18 +357,21 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
             })}
           </div>
 
-          {/* Selection hint: warn when a selected driver has no telemetry (DNS).
-              Kept inside the drivers card — as a direct child of the
-              xl:flex-row section it became an auto-width column that squeezed
-              the driver grid into a sliver. */}
+          {limitNotice && (
+            <div role="status" className="mt-3 p-2 rounded-lg bg-amber-950/30 border border-amber-500/30 text-xs font-bold text-amber-300">
+              {limitNotice}
+            </div>
+          )}
+
+          {/* Selection hint: warn when a selected driver has no telemetry (DNS). */}
           {selectedDrivers.length > 0 && !telemetryData && (
             <div className="mt-3 p-2 rounded-lg bg-amber-950/30 border border-amber-500/30 flex items-start gap-2 text-xs font-bold text-amber-400">
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <span className="block">{selectedDrivers.length} driver(s) selected — click <b>Run Analysis</b> to load telemetry.</span>
+                <span className="block">{selectedDrivers.length} driver(s) selected: click <b>Run Analysis</b> to load telemetry.</span>
                 {selectedWithoutData.length > 0 && (
                   <span className="block text-amber-300/90">
-                    No data: {selectedWithoutData.join(', ')} — did not start (no lap telemetry).
+                    No data: {selectedWithoutData.join(', ')} - did not start (no lap telemetry).
                   </span>
                 )}
               </div>
@@ -446,6 +383,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
 
         <div className="flex flex-col justify-end shrink-0">
           <button 
+            type="button"
             onClick={fetchTelemetry}
             disabled={loading || selectedDrivers.length === 0}
             className="w-full xl:w-auto bg-linear-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-bold px-8 rounded-lg transition-ui shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 disabled:opacity-50 text-sm h-[48px] xl:h-full xl:min-h-[140px]"
@@ -459,9 +397,18 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       </section>
 
       {error && (
-        <div className="bg-red-950/40 border border-red-500/50 text-red-400 p-5 rounded-lg mb-8 flex items-center gap-3">
-          <AlertTriangle size={24} className="shrink-0" />
-          <span className="font-semibold text-sm">{error}</span>
+        <div className="bg-red-950/40 border border-red-500/50 text-red-400 p-5 rounded-lg mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <AlertTriangle size={24} className="shrink-0" />
+            <span className="font-semibold text-sm">{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={fetchTelemetry}
+            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-md text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-ui"
+          >
+            <RefreshCw size={14} /> Retry
+          </button>
         </div>
       )}
 
@@ -527,6 +474,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
             )}
             <div className="flex-1 flex justify-end">
               <button 
+                type="button"
                 onClick={handleExportPNG}
                 className="bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-bold py-2 px-4 rounded-md transition-ui shadow-md hover:shadow-lg border border-neutral-700 flex items-center gap-2"
               >
@@ -567,14 +515,16 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                     </div>
                     <div className="flex justify-between items-start mb-4">
                       <div>
-                        <h4 className="text-2xl font-black text-white">{drv}</h4>
+                        <h3 className="text-2xl font-black text-white">{drv}</h3>
                         <p className="text-xs text-neutral-400 font-bold">{info.name}</p>
                       </div>
                       {logo && (
                         <img
                           src={logo}
                           alt={info.team}
-                          className={`h-6 object-contain drop-shadow-md ${/audi/i.test(info.team || '') ? 'brightness-0 invert' : ''}`}
+                          width={30}
+                          height={24}
+                          className={`h-6 w-auto object-contain drop-shadow-md ${/audi/i.test(info.team || '') ? 'brightness-0 invert' : ''}`}
                         />
                       )}
                     </div>
@@ -604,46 +554,9 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
               })}
             </div>
 
-            {/* Custom Tooltip */}
+            {/* Synchronized Telemetry Traces */}
             {(() => {
-              const driverStyles: Record<string, { color: string; strokeDasharray?: string }> = {};
-              const teamCounts: Record<string, number> = {};
-              const teamDrivers: Record<string, string[]> = {};
-
-              // First pass: group drivers by team
-              telemetryData.drivers.forEach(drv => {
-                const team = telemetryData.driver_info[drv]?.team || '';
-                if (!teamDrivers[team]) {
-                  teamDrivers[team] = [];
-                }
-                teamDrivers[team].push(drv);
-              });
-
-              // Second pass: assign colors with smart differentiation
-              telemetryData.drivers.forEach(drv => {
-                const team = telemetryData.driver_info[drv]?.team || '';
-                if (!teamCounts[team]) teamCounts[team] = 0;
-
-                const index = teamCounts[team];
-                const teamSize = teamDrivers[team]?.length || 1;
-                teamCounts[team]++;
-
-                const drvConfig = DRIVER_TEAM_COLORS_2026[drv];
-                let color = drvConfig?.primary ?? getTeamColor(team);
-                let strokeDasharray: string | undefined = undefined;
-
-                if (teamSize > 1) {
-                  if (drvConfig?.isTeammate2 || index > 0) {
-                    color = drvConfig?.secondary ?? generateTeammateColors(color, teamSize)[index] ?? color;
-                    strokeDasharray = index === 1 ? "5 5" : "3 3";
-                  }
-                }
-
-                driverStyles[drv] = {
-                  color,
-                  strokeDasharray
-                };
-              });
+              const driverStyles = buildDriverStyles(telemetryData.drivers, telemetryData.driver_info);
 
               return (
                 <div className="space-y-6">

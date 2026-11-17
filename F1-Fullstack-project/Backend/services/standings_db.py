@@ -1,25 +1,26 @@
-import os
-import sqlite3
 import logging
+import os
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+import sqlite3
+from typing import Any, Dict, List, Optional
 
 
 def get_sqlite_conn() -> Optional[sqlite3.Connection]:
-    """Resolves SQLite connection to f1_stats.db or DATABASE_URL."""
-    env_db = os.environ.get("DATABASE_URL")
-    if env_db and env_db.startswith("file:"):
-        db_path = Path(env_db.replace("file:", "").strip()).resolve()
+    """Resolve SQLite connection to DATABASE_URL (with or without `file:`) or f1_stats.db."""
+    backend_dir = Path(__file__).resolve().parent.parent
+    env_db = (os.environ.get("DATABASE_URL") or "").strip()
+    if env_db:
+        raw_path = env_db[5:].strip() if env_db.startswith("file:") else env_db
+        candidate = Path(raw_path)
+        db_path = (
+            candidate.resolve()
+            if candidate.is_absolute()
+            else (backend_dir / candidate).resolve()
+        )
     else:
-        # Check standard locations: Backend/f1_stats.db or prisma/dev.db
-        backend_dir = Path(__file__).resolve().parent.parent
         db_path = backend_dir / "f1_stats.db"
-        if not db_path.exists():
-            root_prisma_db = backend_dir.parent / "prisma" / "dev.db"
-            if root_prisma_db.exists():
-                db_path = root_prisma_db
 
-    if not db_path.exists():
+    if not db_path.exists() or db_path.stat().st_size == 0:
         return None
 
     try:
@@ -40,7 +41,7 @@ def get_driver_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT 
+            SELECT
                 s.position,
                 s.points,
                 s.wins,
@@ -104,7 +105,7 @@ def get_constructor_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT 
+            SELECT
                 s.position,
                 s.points,
                 s.wins,
@@ -159,10 +160,9 @@ def get_championship_from_db(year: int = 2026) -> Optional[Dict[str, Any]]:
         return None
     return {
         "year": year,
-        # No round metadata lives in the seed tables; compute the real value
-        # in championship_service instead of hardcoding "18" for one season.
         "total_completed_rounds": None,
         "drivers": drivers,
         "teams": teams,
+        "session_results": [],
         "source": "sqlite_database",
     }

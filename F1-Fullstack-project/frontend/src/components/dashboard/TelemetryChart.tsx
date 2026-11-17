@@ -35,7 +35,7 @@ interface CustomTooltipProps {
 const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, driverStyles }) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-neutral-955/95 backdrop-blur-md border border-neutral-700 p-4 rounded-md shadow-2xl min-w-[200px]">
+      <div className="bg-neutral-950/95 backdrop-blur-md border border-neutral-700 p-4 rounded-md shadow-2xl min-w-[200px]">
         <p className="text-neutral-400 text-xs font-bold mb-3 border-b border-neutral-800 pb-2">Distance: {label}m</p>
         {payload.map((entry, index: number) => {
           const drv = entry.name;
@@ -79,7 +79,7 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
         </h3>
         {activeDistance !== null && activeDistance !== undefined && (
           <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-red-950/50 text-red-400 border border-red-500/30 flex items-center gap-1.5 shadow-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-red-500 motion-safe:animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500" aria-hidden="true" />
             TRACK {activeDistance.toLocaleString()} m
           </span>
         )}
@@ -97,8 +97,8 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
             onMouseLeave={() => setActiveDistance(null)}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
-            <XAxis dataKey="distance" stroke="#666" tick={{fill: '#888', fontSize: 11}} tickLine={false} axisLine={false} minTickGap={50} />
-            <YAxis domain={domain} stroke="#666" tick={{fill: '#888', fontSize: 11}} tickLine={false} axisLine={false} width={40} />
+            <XAxis dataKey="distance" stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 11}} tickLine={false} axisLine={false} minTickGap={50} />
+            <YAxis domain={domain} stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 11}} tickLine={false} axisLine={false} width={40} />
             <RechartsTooltip content={<CustomTooltip driverStyles={driverStyles} />} />
             <Legend verticalAlign="top" height={36} iconType="plainline" wrapperStyle={{ fontSize: '12px', fontWeight: 'bold' }} />
             

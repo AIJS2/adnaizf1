@@ -1,8 +1,8 @@
 import pandas as pd
 import logging
 from typing import Optional, Any
-from datetime import timedelta
-from config.cache import set_advanced_cache
+from datetime import datetime, timedelta, timezone
+from config.cache import _read_cache, set_advanced_cache
 
 from services.fastf1_safe import (
     clean_nans,
@@ -237,26 +237,26 @@ def _empty_race_payload(event: Any, status: str, message: str, round_number: Opt
 
 
 def _get_fallback_upcoming_race(year: int, round_number: int):
-    import json
-    from pathlib import Path
-
-    cache_path = (
-        Path(__file__).resolve().parent.parent / "cache" / f"all_races_cache_{year}.json"
-    )
-    if cache_path.exists():
-        try:
-            races = json.loads(cache_path.read_text(encoding="utf-8"))
-            if isinstance(races, list):
-                for r in races:
-                    if isinstance(r, dict) and r.get("round") == round_number:
-                        return _empty_race_payload(
-                            r,
-                            status="Upcoming",
-                            message="This race weekend has not started yet. Session data will be available once sessions conclude.",
-                            round_number=round_number,
-                        )
-        except Exception as e:
-            logging.warning(f"Could not load fallback race from {cache_path}: {e}")
+    try:
+        races = _read_cache(f"all_races_cache_{year}.json")
+        if isinstance(races, list):
+            for r in races:
+                if isinstance(r, dict) and r.get("round") == round_number:
+                    meta = _extract_race_metadata(r, round_number)
+                    derived_status = _race_status(meta, None, [])
+                    msg = (
+                        "This race weekend has not started yet. Session data will be available once sessions conclude."
+                        if derived_status == "Upcoming"
+                        else "Session timing data is not currently available from the upstream archive."
+                    )
+                    return _empty_race_payload(
+                        r,
+                        status=derived_status,
+                        message=msg,
+                        round_number=round_number,
+                    )
+    except Exception as e:
+        logging.warning(f"Could not load fallback race for {year}/{round_number}: {e}")
     return None
 
 
@@ -439,11 +439,11 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
     event = event_df.iloc[0]
 
     # --- FAST EXIT UNTUK BALAPAN MASA DEPAN (Mencegah timeout FastF1) ---
-    today = pd.to_datetime("today").normalize()
-    event_date = pd.to_datetime(event["EventDate"]).normalize()
-    if today < (event_date - timedelta(days=3)):
+    today = pd.Timestamp.now(tz="UTC").normalize()
+    event_date = pd.to_datetime(event["EventDate"], utc=True, errors="coerce").normalize()
+    if pd.notna(event_date) and today < (event_date - timedelta(days=3)):
         logging.info(
-            f"  Balapan {event['EventName']} masih di masa depan ({event['EventDate'].strftime('%Y-%m-%d')}). Returning instant response."
+            f"  Balapan {event['EventName']} masih di masa depan ({event_date.strftime('%Y-%m-%d')}). Returning instant response."
         )
         final_data = _empty_race_payload(
             event,
@@ -683,7 +683,9 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             max_laps = int(leader_laps) if pd.notna(leader_laps) else 0
             # Index results by Position once; the interval math below looked up
             # the row one place ahead with a full-frame boolean scan per driver.
-            results_by_position = sprint_session.results.set_index("Position")
+            results_by_position = sprint_session.results[
+                ~sprint_session.results["Position"].duplicated()
+            ].set_index("Position")
             for index, (_, res) in enumerate(sprint_session.results.iterrows()):
                 position = index + 1
                 driver_number = (
@@ -814,8 +816,12 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             }
             grid_df = race_session.results.sort_values(by="GridPosition")
             # Index results by Position once (same reason as the sprint block).
-            results_by_position = race_session.results.set_index("Position")
-            results_by_abbr = race_session.results.set_index("Abbreviation")
+            results_by_position = race_session.results[
+                ~race_session.results["Position"].duplicated()
+            ].set_index("Position")
+            results_by_abbr = race_session.results[
+                ~race_session.results["Abbreviation"].duplicated()
+            ].set_index("Abbreviation")
             for _, res in grid_df.iterrows():
                 grid_position = (
                     int(res["GridPosition"]) if pd.notna(res["GridPosition"]) else 0
@@ -914,6 +920,16 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             if fallback_rows:
                 available_tabs.append("Race")
                 results = fallback_rows
+                if race_winner_info is None:
+                    p1_row = next(
+                        (r for r in fallback_rows if r.get("position") == 1),
+                        fallback_rows[0],
+                    )
+                    if p1_row and p1_row.get("full_name"):
+                        race_winner_info = {
+                            "full_name": p1_row["full_name"],
+                            "time": p1_row.get("time", ""),
+                        }
                 logging.info(
                     f"  -> OpenF1 fallback menyediakan {len(fallback_rows)} baris klasifikasi Race."
                 )
@@ -939,7 +955,9 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                     + race_session.results["LastName"]
                 )
         if "Abbreviation" in race_session.results.columns:
-            results_by_abbr = race_session.results.set_index("Abbreviation")
+            results_by_abbr = race_session.results[
+                ~race_session.results["Abbreviation"].duplicated()
+            ].set_index("Abbreviation")
         else:
             results_by_abbr = pd.DataFrame()  # empty fallback
 
@@ -1300,13 +1318,28 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
         # Fallback: if laps were empty but we have sector_matrix or results,
         # derive fastest_lap_info so it is never None for a completed race.
         if fastest_lap_info is None and sector_matrix:
+            def _lap_str_to_seconds(lap_str: Any) -> float:
+                raw = str(lap_str or "").strip()
+                if not raw or raw == "-":
+                    return float("inf")
+                try:
+                    if ":" in raw:
+                        parts = raw.split(":")
+                        return float(parts[0]) * 60.0 + float(parts[1])
+                    return float(raw)
+                except ValueError:
+                    return float("inf")
+
             valid_sectors = [
                 s
                 for s in sector_matrix
-                if s.get("actual_lap") and s["actual_lap"] != "-"
+                if _lap_str_to_seconds(s.get("actual_lap")) < float("inf")
             ]
             if valid_sectors:
-                best = min(valid_sectors, key=lambda s: s["actual_lap"])
+                best = min(
+                    valid_sectors,
+                    key=lambda s: _lap_str_to_seconds(s.get("actual_lap")),
+                )
                 fastest_lap_info = {
                     "full_name": best["full_name"],
                     "team_name": best["team_name"],
@@ -1645,7 +1678,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             "circuit_path": meta["circuit_path"],
         },
         "status": race_status,
-        "last_updated": pd.Timestamp.utcnow().isoformat(),
+        "last_updated": datetime.now(timezone.utc).isoformat(),
         "available_tabs": available_tabs,
         "race_winner": race_winner_info,
         "pole_position": pole_sitter_info,

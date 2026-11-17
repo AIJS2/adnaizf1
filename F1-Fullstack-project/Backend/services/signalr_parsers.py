@@ -1,39 +1,36 @@
-"""Pure stateless parsers and transformers for F1 SignalR payloads.
-
-Extracted from ``livetiming_service.py`` so topic parsing, gap/sector maths,
-tyre compound normalisation, and team-radio URL construction can be tested and
-maintained independently of the stateful ``LiveTimingState`` lock container.
-"""
+"""Pure stateless parsers and transformers for F1 SignalR payloads."""
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
-# 2026 grid – kept in sync with the frontend teamColors map
 TEAM_LOOKUP: dict[str, str] = {
-    "1": "Red Bull Racing",
-    "61": "Red Bull Racing",  # VER, HAD
+    "1": "McLaren",
     "4": "McLaren",
-    "81": "McLaren",  # NOR, PIA
+    "81": "McLaren",
+    "3": "Red Bull Racing",
+    "33": "Red Bull Racing",
+    "61": "Red Bull Racing",
     "16": "Ferrari",
-    "44": "Ferrari",  # LEC, HAM
+    "44": "Ferrari",
     "63": "Mercedes",
-    "12": "Mercedes",  # RUS, ANT
+    "12": "Mercedes",
     "14": "Aston Martin",
-    "18": "Aston Martin",  # ALO, STR
+    "18": "Aston Martin",
     "31": "Haas F1 Team",
-    "87": "Haas F1 Team",  # OCO, BEA
+    "87": "Haas F1 Team",
     "55": "Williams",
-    "23": "Williams",  # SAI, ALB
+    "23": "Williams",
     "10": "Alpine",
-    "27": "Alpine",  # GAS, COL (placeholder)
-    "20": "Audi",
-    "5": "Audi",  # HUL, BOR (placeholder)
+    "43": "Alpine",
+    "27": "Audi",
+    "5": "Audi",
     "22": "Racing Bulls",
-    "30": "Racing Bulls",  # TSU, LAW
+    "30": "Racing Bulls",
     "77": "Cadillac",
-    "11": "Cadillac",  # BOT, PER
+    "11": "Cadillac",
 }
 
 TYRE_COMPOUND_MAP: dict[int, str] = {
@@ -42,6 +39,40 @@ TYRE_COMPOUND_MAP: dict[int, str] = {
     3: "H",
     4: "I",
     5: "W",
+}
+
+TYRE_COMPOUND_NAME_MAP: dict[int, str] = {
+    1: "SOFT",
+    2: "MEDIUM",
+    3: "HARD",
+    4: "INTERMEDIATE",
+    5: "WET",
+}
+
+COMPOUND_ALIAS_TO_CODE: dict[str, str] = {
+    "S": "S",
+    "SOFT": "S",
+    "SUPERSOFT": "S",
+    "ULTRASOFT": "S",
+    "HYPERSOFT": "S",
+    "C4": "S",
+    "C5": "S",
+    "C6": "S",
+    "M": "M",
+    "MEDIUM": "M",
+    "C3": "M",
+    "H": "H",
+    "HARD": "H",
+    "SUPERHARD": "H",
+    "C1": "H",
+    "C2": "H",
+    "I": "I",
+    "INTER": "I",
+    "INTERMEDIATE": "I",
+    "W": "W",
+    "WET": "W",
+    "FULL WET": "W",
+    "EXTREME WET": "W",
 }
 
 TRACK_STATUS_MAP: dict[str, str] = {
@@ -62,29 +93,73 @@ FINISHED_SESSION_STATUSES = {
     "finished",
 }
 
+COMPASS_POINTS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
 AVERAGE_LAP_SECONDS = 98.0
 
 
+def parse_bool_flag(value: Any, default: bool = False) -> bool:
+    """Normalize SignalR string/int/bool flags ('true', '1', True) to bool."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in {"true", "1", "yes"}:
+        return True
+    if text in {"false", "0", "no", ""}:
+        return False
+    return default
+
+
 def parse_compound(comp: Any) -> str:
-    """Normalize numeric or string tyre compound to standard single-letter code."""
+    """Normalize numeric or string tyre compound to standard Pirelli letter code."""
     if comp is None:
-        return "M"
-    if isinstance(comp, int):
-        return TYRE_COMPOUND_MAP.get(comp, "M")
-    if isinstance(comp, str) and comp:
-        if comp.isdigit():
-            return TYRE_COMPOUND_MAP.get(int(comp), "M")
-        return comp[0].upper()
-    return "M"
+        return "?"
+    if isinstance(comp, int) and not isinstance(comp, bool):
+        return TYRE_COMPOUND_MAP.get(comp, "?")
+    if isinstance(comp, str):
+        stripped = comp.strip().upper()
+        if not stripped or "UNKNOWN" in stripped:
+            return "?"
+        if stripped.isdigit():
+            return TYRE_COMPOUND_MAP.get(int(stripped), "?")
+        if stripped in COMPOUND_ALIAS_TO_CODE:
+            return COMPOUND_ALIAS_TO_CODE[stripped]
+        first = stripped[0]
+        return first if first in {"S", "M", "H", "I", "W"} else "?"
+    return "?"
+
+
+def format_compound_name(comp: Any) -> str:
+    """Return full uppercase compound label (e.g. SOFT, INTERMEDIATE, C3)."""
+    if comp is None:
+        return "UNKNOWN"
+    if isinstance(comp, int) and not isinstance(comp, bool):
+        return TYRE_COMPOUND_NAME_MAP.get(comp, "UNKNOWN")
+    if isinstance(comp, str):
+        stripped = comp.strip().upper()
+        if not stripped or "UNKNOWN" in stripped:
+            return "UNKNOWN"
+        if stripped.isdigit():
+            return TYRE_COMPOUND_NAME_MAP.get(int(stripped), "UNKNOWN")
+        if len(stripped) == 1 and stripped in COMPOUND_ALIAS_TO_CODE:
+            reverse_single = {
+                "S": "SOFT",
+                "M": "MEDIUM",
+                "H": "HARD",
+                "I": "INTERMEDIATE",
+                "W": "WET",
+            }
+            return reverse_single.get(stripped, stripped)
+        return stripped
+    return "UNKNOWN"
 
 
 def deep_merge(base: dict, update: dict) -> dict:
-    """Recursively merge *update* into *base*, mutating base in place.
-
-    Handles F1 SignalR's convention where initial snapshots send collections
-    (``Stints``, ``Sectors``, ``Stats``, ``BestLapTimes``) as a ``list`` and
-    subsequent delta frames send index-keyed ``dict``s (``{"0": {...}}``).
-    """
+    """Recursively merge *update* into *base*, mutating base in place."""
     if not isinstance(update, dict):
         return base
     for k, v in update.items():
@@ -116,14 +191,16 @@ def classify_rc_msg(m: dict) -> str:
 
 def to_int(value: Any) -> int | None:
     """Safely convert a value to int, returning None when conversion fails."""
+    if value is None or isinstance(value, bool):
+        return None
     try:
-        return int(str(value))
+        return int(str(value).strip())
     except (TypeError, ValueError):
         return None
 
 
 def parse_gap_seconds(value: Any) -> float | None:
-    """Parse ``+12.345`` / ``1 LAP`` / ``1L`` into seconds, or None for leader rows."""
+    """Parse `+12.345` / `1 LAP` / `1L` into finite seconds, or None."""
     if value is None:
         return None
     text = str(value).strip().upper()
@@ -138,9 +215,10 @@ def parse_gap_seconds(value: Any) -> float | None:
 
     cleaned = text.replace("+", "").replace("S", "").strip()
     try:
-        return float(cleaned)
+        parsed = float(cleaned)
     except ValueError:
         return None
+    return parsed if math.isfinite(parsed) else None
 
 
 def segment_color(segment: dict) -> str:
@@ -152,6 +230,40 @@ def segment_color(segment: dict) -> str:
     if segment.get("PersonalFastest", False):
         return "green"
     return "yellow"
+
+
+def extract_mini_sectors(sector: dict) -> list[str]:
+    """Decode FIA mini-sector Status bitmask (2051=purple, 2049=green, 2048=yellow, 2064=pit)."""
+    if not isinstance(sector, dict):
+        return []
+    raw_segments = sector.get("Segments")
+    if isinstance(raw_segments, list):
+        items = raw_segments
+    elif isinstance(raw_segments, dict):
+        items = [
+            raw_segments[k]
+            for k in sorted(
+                raw_segments,
+                key=lambda x: int(x) if str(x).isdigit() else 0,
+            )
+        ]
+    else:
+        return []
+
+    colors: list[str] = []
+    for seg in items[:10]:
+        status = to_int(seg.get("Status")) if isinstance(seg, dict) else to_int(seg)
+        if not status:
+            colors.append("none")
+        elif status == 2064 or (status & 2064 == 2064 and status != 2051):
+            colors.append("pit")
+        elif status == 2051 or (status & 2051) == 2051:
+            colors.append("purple")
+        elif status == 2049 or (status & 2049) == 2049:
+            colors.append("green")
+        else:
+            colors.append("yellow")
+    return colors
 
 
 def resolve_track_status(payload: dict) -> str:
@@ -286,11 +398,10 @@ def extract_driver_lap_time(td: dict) -> tuple[dict, str]:
     return last_lap_dict, "-"
 
 
-def extract_driver_stints(ta: dict) -> tuple[str, int, list[dict], int]:
-    """Extract current compound, tyre age, stint list, and raw stint count."""
+def _normalize_stints_raw(ta: dict) -> list[dict]:
     stints_raw = ta.get("Stints", [])
     if isinstance(stints_raw, dict):
-        stints = [
+        return [
             stints_raw[k]
             for k in sorted(
                 stints_raw,
@@ -298,36 +409,194 @@ def extract_driver_stints(ta: dict) -> tuple[str, int, list[dict], int]:
             )
             if isinstance(stints_raw[k], dict)
         ]
-    elif isinstance(stints_raw, list):
-        stints = [s for s in stints_raw if isinstance(s, dict)]
-    else:
-        stints = []
+    if isinstance(stints_raw, list):
+        return [s for s in stints_raw if isinstance(s, dict)]
+    return []
 
-    current_compound = "M"
+
+def extract_driver_stints(ta: dict) -> tuple[str, int, list[dict], int]:
+    """Extract current compound, tyre age, compact stint list, and raw stint count."""
+    stints = _normalize_stints_raw(ta)
+    if not stints:
+        return "M", 0, [], 0
+
+    current_compound = "?"
     tyre_age = 0
     stints_list: list[dict] = []
     for stint in stints:
-        raw_comp = stint.get("Compound")
-        if raw_comp is not None and str(raw_comp).strip() and str(raw_comp).strip().upper() != "UNKNOWN":
-            current_compound = parse_compound(raw_comp)
-        stint_laps = stint.get("TotalLaps", stint.get("LapNumber", 0))
-        try:
-            stint_laps = int(stint_laps)
-        except (TypeError, ValueError):
-            stint_laps = 0
+        stint_compound = parse_compound(stint.get("Compound"))
+        if stint_compound == "?" and current_compound != "?" and "Compound" not in stint:
+            stint_compound = current_compound
+        current_compound = stint_compound
+        stint_laps = to_int(stint.get("TotalLaps", stint.get("LapNumber", 0))) or 0
         tyre_age = stint_laps
-        stints_list.append({"tyre": current_compound, "laps": stint_laps})
+        stints_list.append({"tyre": stint_compound, "laps": stint_laps})
 
     return current_compound, tyre_age, stints_list, len(stints)
 
 
-def format_weather(wd: dict) -> dict[str, str]:
-    """Format SignalR WeatherData into display strings."""
+def extract_driver_tyre_details(ta: dict, position_int: int) -> dict[str, Any]:
+    """Extract full Pirelli tyre metadata, stint history, and grid position delta."""
+    grid_pos = to_int(ta.get("GridPos"))
+    pos_change = (
+        grid_pos - position_int
+        if grid_pos is not None and 1 <= grid_pos < 99 and 1 <= position_int < 99
+        else None
+    )
+
+    stints = _normalize_stints_raw(ta)
+    if not stints:
+        return {
+            "tyre": "?",
+            "tyre_compound": "UNKNOWN",
+            "tyre_age": 0,
+            "tyre_new": None,
+            "start_laps": 0,
+            "grid_pos": grid_pos,
+            "pos_change": pos_change,
+            "stints": [],
+            "stints_count": 0,
+        }
+
+    current_code = "?"
+    current_full = "UNKNOWN"
+    tyre_age = 0
+    tyre_new: bool | None = None
+    start_laps = 0
+    rich_stints: list[dict[str, Any]] = []
+
+    for stint in stints:
+        raw_comp = stint.get("Compound")
+        stint_code = parse_compound(raw_comp)
+        stint_full = format_compound_name(raw_comp)
+        if stint_code == "?" and current_code != "?" and "Compound" not in stint:
+            stint_code = current_code
+            stint_full = current_full
+        current_code = stint_code
+        current_full = stint_full
+
+        stint_laps = to_int(stint.get("TotalLaps", stint.get("LapNumber", 0))) or 0
+        stint_start = to_int(stint.get("StartLaps")) or 0
+        stint_new = (
+            parse_bool_flag(stint.get("New"), True)
+            if "New" in stint
+            else (stint_start == 0)
+        )
+        tyre_age = stint_laps
+        tyre_new = stint_new
+        start_laps = stint_start
+        rich_stints.append(
+            {
+                "tyre": stint_code,
+                "compound": stint_full,
+                "laps": stint_laps,
+                "new": stint_new,
+                "start_laps": stint_start,
+            }
+        )
+
     return {
-        "air": f"{wd.get('AirTemp', '--')}°C",
-        "track": f"{wd.get('TrackTemp', '--')}°C",
-        "humidity": f"{wd.get('Humidity', '--')}%",
-        "rain": f"{wd.get('Rainfall', '0')}%",
+        "tyre": current_code,
+        "tyre_compound": current_full,
+        "tyre_age": tyre_age,
+        "tyre_new": tyre_new,
+        "start_laps": start_laps,
+        "grid_pos": grid_pos,
+        "pos_change": pos_change,
+        "stints": rich_stints,
+        "stints_count": len(stints),
+    }
+
+
+def format_wind_direction(degrees: Any) -> str:
+    """Format WindDirection degrees (0-360) with 8-point cardinal compass."""
+    if degrees is None or str(degrees).strip() in {"", "--"}:
+        return "--"
+    try:
+        deg_float = float(str(degrees).strip())
+    except ValueError:
+        return "--"
+    if not math.isfinite(deg_float):
+        return "--"
+    normalized = deg_float % 360.0
+    idx = int((normalized + 22.5) // 45.0) % 8
+    return f"{int(round(normalized))}° {COMPASS_POINTS[idx]}"
+
+
+def format_weather(wd: dict) -> dict[str, Any]:
+    """Format SignalR WeatherData into official FIA display strings and flags."""
+    if not isinstance(wd, dict) or not wd:
+        return {
+            "air": "--",
+            "track": "--",
+            "humidity": "--",
+            "rain": "--",
+            "rainfall": False,
+            "wind_speed": "--",
+            "wind_kph": "--",
+            "wind_direction": "--",
+            "pressure": "--",
+        }
+
+    air_raw = str(wd.get("AirTemp") or "").strip()
+    track_raw = str(wd.get("TrackTemp") or "").strip()
+    hum_raw = str(wd.get("Humidity") or "").strip()
+    rain_raw = wd.get("Rainfall")
+    wind_raw = wd.get("WindSpeed")
+    pressure_raw = wd.get("Pressure")
+
+    rainfall = False
+    if rain_raw is not None:
+        rain_str = str(rain_raw).strip().lower()
+        if rain_str in {"true", "wet"}:
+            rainfall = True
+        else:
+            try:
+                rainfall = float(rain_str) > 0.0
+            except ValueError:
+                rainfall = False
+
+    wind_speed_str = "--"
+    wind_kph_str = "--"
+    if wind_raw is not None and str(wind_raw).strip() not in {"", "--"}:
+        try:
+            ws = float(str(wind_raw).strip())
+            if math.isfinite(ws):
+                wind_speed_str = f"{ws:.1f} m/s"
+                wind_kph_str = f"{ws * 3.6:.1f} km/h"
+        except ValueError:
+            pass
+
+    pressure_str = "--"
+    if pressure_raw is not None and str(pressure_raw).strip() not in {"", "--"}:
+        try:
+            pr = float(str(pressure_raw).strip())
+            if math.isfinite(pr):
+                pressure_str = f"{pr:.1f} hPa"
+        except ValueError:
+            pass
+
+    return {
+        "air": f"{air_raw}°C" if air_raw and air_raw != "--" else "--",
+        "track": f"{track_raw}°C" if track_raw and track_raw != "--" else "--",
+        "humidity": f"{hum_raw}%" if hum_raw and hum_raw != "--" else "--",
+        "rain": "WET" if rainfall else "DRY",
+        "rainfall": rainfall,
+        "wind_speed": wind_speed_str,
+        "wind_kph": wind_kph_str,
+        "wind_direction": format_wind_direction(wd.get("WindDirection")),
+        "pressure": pressure_str,
+    }
+
+
+def format_extrapolated_clock(clock: dict) -> dict[str, Any]:
+    """Normalize SignalR ExtrapolatedClock topic for live countdown rendering."""
+    if not isinstance(clock, dict) or not clock:
+        return {"utc": "", "remaining": "", "extrapolating": False}
+    return {
+        "utc": str(clock.get("Utc") or "").strip(),
+        "remaining": str(clock.get("Remaining") or "").strip(),
+        "extrapolating": parse_bool_flag(clock.get("Extrapolating"), False),
     }
 
 

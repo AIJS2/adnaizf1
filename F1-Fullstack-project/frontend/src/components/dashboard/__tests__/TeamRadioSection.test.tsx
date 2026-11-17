@@ -197,7 +197,7 @@ describe('TeamRadioSection component', () => {
         status: 'success',
         source: 'signalr_cache',
         fallback: true,
-        session_title: 'United States Grand Prix — Race',
+        session_title: 'United States Grand Prix - Race',
         data: [
           {
             session_key: 11396,

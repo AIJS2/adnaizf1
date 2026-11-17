@@ -41,7 +41,7 @@ const TeamCell: React.FC<{ teamName?: string }> = ({ teamName }) => {
   if (!slug) return <span>{label}</span>;
   return (
     <Link to={`/team/${slug}`} className="flex items-center gap-2 hover:text-white transition-colors">
-      {teamLogos[label] && <img src={teamLogos[label]} alt={label} className="h-4 w-auto" />}
+      {teamLogos[label] && <img src={teamLogos[label]} alt={label} width={20} height={16} className="h-4 w-auto" />}
       <span>{label}</span>
     </Link>
   );
@@ -72,7 +72,7 @@ const TableBody: React.FC<{ data?: unknown[]; children: React.ReactNode }> = ({ 
  * Shown in the Time/Gap/Interval/Points/Laps cells when the classification has
  * not been published upstream yet. F1's own archive keeps these fields empty
  * while stewards are still reviewing post-race incidents, and the backend
- * serialises that as 0 / "" — which used to render as a confident "0" beside a
+ * serialises that as 0 / "" - which used to render as a confident "0" beside a
  * driver who actually won the race.
  *
  * `reason` is currently always the same string; it stays a prop so a caller
@@ -99,7 +99,7 @@ const PendingResultsBadge: React.FC<{ reason?: string }> = ({
  */
 const isPendingClassification = (row: SessionResultRow): boolean => {
   // toNumber coerces null/undefined/garbage to 0, so "missing" and "zero"
-  // are indistinguishable here — which is fine, because a real classification
+  // are indistinguishable here, which is fine because a real classification
   // never has a 0-lap finisher at the front of a sprint.
   const laps = toNumber(row.laps);
   const points = toNumber(row.points);
@@ -144,7 +144,7 @@ const PositionCell: React.FC<{ row: SessionResultRow }> = ({ row }) => {
   const position = toNumber(row.position);
   return (
     <td className="p-3 font-bold text-center text-base">
-      {position > 0 ? position : (row.status || '—')}
+      {position > 0 ? position : (row.status || '-')}
     </td>
   );
 };
@@ -380,11 +380,11 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
       </div>
 
       <div className="space-y-3">
-        {Array.isArray(tyreData) ? tyreData.map((data: TyreStrategyEntry) => (
+        {hasItems(tyreData) ? tyreData.map((data: TyreStrategyEntry) => (
           <div key={data.driver} className="flex items-center gap-4 group">
             <div className="w-16 font-bold text-lg text-neutral-400 group-hover:text-white transition-colors flex items-center justify-between">
               <span className="text-xs opacity-50 font-mono">
-                {toNumber(data.position) > 0 ? `P${data.position}` : (data.status || '—')}
+                {toNumber(data.position) > 0 ? `P${data.position}` : (data.status || '-')}
               </span>
               <span>{data.driver}</span>
             </div>
@@ -427,7 +427,12 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
             </div>
           </div>
         )) : (
-          <div className="text-neutral-500 italic text-sm">No tyre strategy data available for this session.</div>
+          <EmptyState
+            icon={Table2}
+            title="No tyre strategy data"
+            description="Stint and compound breakdowns have not been published for this session."
+            compact
+          />
         )}
       </div>
     </div>
@@ -566,7 +571,7 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
                     </td>
                     <td className="p-4 text-right">
                       <span className="inline-block px-2 py-0.5 rounded-sm bg-red-900/20 text-red-400 border border-red-900/30 font-mono text-xs font-bold">
-                        {d.potential_gain != null ? `+${d.potential_gain}s` : '—'}
+                        {d.potential_gain != null ? `+${d.potential_gain}s` : '-'}
                       </span>
                     </td>
                   </tr>
@@ -583,7 +588,16 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
 
 const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
   if (!weatherData || weatherData.length === 0) {
-    return <div className="p-6 text-neutral-500 italic">No weather data available</div>;
+    return (
+      <div className="p-6">
+        <EmptyState
+          icon={Timer}
+          title="No weather data"
+          description="Track and ambient weather samples have not been published for this session."
+          compact
+        />
+      </div>
+    );
   }
 
   const maxTrackTemp = safeMax(weatherData.map(d => toNumber(d.track_temp)));
@@ -626,11 +640,11 @@ const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
               </filter>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" vertical={false} />
-            <XAxis dataKey="time_offset" stroke="#666" tick={{fill: '#666', fontSize: 12}} tickLine={false} axisLine={false} label={{ value: 'Race Time (minutes)', position: 'bottom', fill: '#666', fontSize: 12, offset: 10 }} />
+            <XAxis dataKey="time_offset" stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 12}} tickLine={false} axisLine={false} label={{ value: 'Race Time (minutes)', position: 'bottom', fill: '#8b939f', fontSize: 12, offset: 10 }} />
             
             {/* Split Y-Axes */}
-            <YAxis yAxisId="left" stroke="#666" tick={{fill: '#666', fontSize: 12}} tickLine={false} axisLine={false} label={{ value: 'Temp (°C)', angle: -90, position: 'insideLeft', fill: '#666', fontSize: 12, offset: 25 }} domain={['auto', 'auto']} />
-            <YAxis yAxisId="right" orientation="right" stroke="#666" tick={{fill: '#666', fontSize: 12}} tickLine={false} axisLine={false} label={{ value: 'Humidity (%)', angle: 90, position: 'insideRight', fill: '#666', fontSize: 12, offset: 15 }} domain={[0, 100]} />
+            <YAxis yAxisId="left" stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 12}} tickLine={false} axisLine={false} label={{ value: 'Temp (°C)', angle: -90, position: 'insideLeft', fill: '#8b939f', fontSize: 12, offset: 25 }} domain={['auto', 'auto']} />
+            <YAxis yAxisId="right" orientation="right" stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 12}} tickLine={false} axisLine={false} label={{ value: 'Humidity (%)', angle: 90, position: 'insideRight', fill: '#8b939f', fontSize: 12, offset: 15 }} domain={[0, 100]} />
             
             <RechartsTooltip 
               contentStyle={{ backgroundColor: 'rgba(10,10,10,0.95)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)' }} 

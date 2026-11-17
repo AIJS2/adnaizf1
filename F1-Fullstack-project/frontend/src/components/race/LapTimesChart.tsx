@@ -1,16 +1,10 @@
-import React, { useState } from 'react';
-import { teamColors, DRIVER_TEAM_COLORS_2026 } from '../../data/teamData';
+import React, { useEffect, useMemo, useState } from 'react';
 import { RaceResultEntry, RaceSeriesPoint } from '../../types/f1';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
-import { LineChart as LineChartIcon } from 'lucide-react';
+import { BarChart2, LineChart as LineChartIcon, ZoomIn } from 'lucide-react';
 import EmptyState, { EMPTY_TABLE_MESSAGES } from '../ui/EmptyState';
 import { formatLapTime, hasItems, toNumber } from '../../utils/data';
-
-interface DriverMeta {
-  name: string;
-  team: string;
-  color: string;
-}
+import { buildRaceDriverMeta } from '../../utils/raceChartMeta';
 
 interface LapTimesChartProps {
   lapTimesChart?: RaceSeriesPoint[];
@@ -18,32 +12,26 @@ interface LapTimesChartProps {
 }
 
 const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, results }) => {
-  const sample: RaceSeriesPoint | Record<string, unknown> = lapTimesChart && lapTimesChart[0] ? lapTimesChart[0] : {};
-  const activeKeys = Object.keys(sample).filter(k => k !== 'lap');
+  const activeKeys = useMemo(() => {
+    const sample: RaceSeriesPoint | Record<string, unknown> =
+      lapTimesChart && lapTimesChart[0] ? lapTimesChart[0] : {};
+    return Object.keys(sample).filter((k) => k !== 'lap');
+  }, [lapTimesChart]);
 
-  const driverMeta: Record<string, DriverMeta> = {};
-  if (results) {
-    results.forEach((r: RaceResultEntry) => {
-      const parts = String(r.full_name || '').split(' ');
-      const last = parts[parts.length - 1] || '';
-      const fallbackAbbr = last.slice(0, 3).toUpperCase();
-      const abbr = String(r.abbreviation || fallbackAbbr);
-      const team = String(r.team_name || '');
-      driverMeta[abbr] = {
-        name: String(r.full_name || abbr),
-        team,
-        color: DRIVER_TEAM_COLORS_2026[abbr]?.primary ?? teamColors[team] ?? '#888888'
-      };
-    });
-  }
+  const activeKeysSignature = activeKeys.join(',');
+  const driverMeta = useMemo(() => buildRaceDriverMeta(results), [results]);
 
-  const [selectedDrivers, setSelectedDrivers] = useState(activeKeys);
+  const [selectedDrivers, setSelectedDrivers] = useState<string[]>(activeKeys);
   const [filterOutliers, setFilterOutliers] = useState(true);
+
+  useEffect(() => {
+    setSelectedDrivers(activeKeysSignature ? activeKeysSignature.split(',') : []);
+  }, [activeKeysSignature]);
 
   const toggleDriver = (drv: string) => {
     if (selectedDrivers.includes(drv)) {
       if (selectedDrivers.length > 1) {
-        setSelectedDrivers(selectedDrivers.filter(d => d !== drv));
+        setSelectedDrivers(selectedDrivers.filter((d) => d !== drv));
       }
     } else {
       setSelectedDrivers([...selectedDrivers, drv]);
@@ -53,15 +41,11 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
   const selectTop5 = () => setSelectedDrivers(activeKeys.slice(0, 5));
   const selectAll = () => setSelectedDrivers(activeKeys);
 
-
-  // Calculate domain manually to avoid Recharts domain function crash.
-  // safeMax/safeMin never return Infinity, which would silently break the
-  // axis when the payload is empty or every value is non-numeric.
   let yDomain: [number | string, number | string] = ['dataMin', 'dataMax'];
   if (filterOutliers && hasItems(lapTimesChart)) {
     const values: number[] = [];
     lapTimesChart.forEach((row: RaceSeriesPoint) => {
-      selectedDrivers.forEach(drv => {
+      selectedDrivers.forEach((drv) => {
         const v = toNumber(row[drv], NaN);
         if (Number.isFinite(v)) values.push(v);
       });
@@ -72,7 +56,6 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
     }
   }
 
-  // No lap times recorded yet -> empty state instead of an empty chart frame.
   if (!hasItems(lapTimesChart) || activeKeys.length === 0) {
     return (
       <div className="p-6">
@@ -98,47 +81,66 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button 
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={filterOutliers}
             onClick={() => setFilterOutliers(!filterOutliers)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 border ${filterOutliers ? 'bg-blue-900/40 text-blue-400 border-blue-500/30' : 'bg-neutral-800 text-neutral-400 border-neutral-700'}`}
+            className={`min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 border ${
+              filterOutliers
+                ? 'bg-blue-900/40 text-blue-300 border-blue-500/30'
+                : 'bg-neutral-800 text-neutral-300 border-neutral-700'
+            }`}
             title="Filter out slow laps (e.g. pit stops) to zoom in on normal race pace"
           >
-            {filterOutliers ? '🔍 Zoomed In (Race Pace)' : '📉 Show All (Inc. Pit Stops)'}
+            {filterOutliers ? (
+              <>
+                <ZoomIn size={14} aria-hidden="true" />
+                <span>Zoomed In (Race Pace)</span>
+              </>
+            ) : (
+              <>
+                <BarChart2 size={14} aria-hidden="true" />
+                <span>Show All (Inc. Pit Stops)</span>
+              </>
+            )}
           </button>
-          <div className="w-px h-6 bg-neutral-800 mx-1"></div>
-          <button 
+          <div className="w-px h-6 bg-neutral-800 mx-1 hidden sm:block" aria-hidden="true" />
+          <button
+            type="button"
             onClick={selectTop5}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-300 transition-colors"
+            className="min-h-9 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-200 transition-colors"
           >
             Top 5
           </button>
-          <button 
+          <button
+            type="button"
             onClick={selectAll}
-            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-300 transition-colors"
+            className="min-h-9 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-200 transition-colors"
           >
             All Drivers
           </button>
         </div>
       </div>
 
-      {/* Driver Toggle Pills */}
-      <div className="flex flex-wrap gap-2 mb-6 max-h-28 overflow-y-auto p-2 bg-neutral-950/60 rounded-md border border-neutral-800">
-        {activeKeys.map(drv => {
+      <div className="flex flex-wrap gap-2 mb-6 max-h-32 overflow-y-auto p-2 bg-neutral-950/60 rounded-md border border-neutral-800">
+        {activeKeys.map((drv) => {
           const isSelected = selectedDrivers.includes(drv);
           const meta = driverMeta[drv];
           const color = meta?.color || '#888888';
           return (
             <button
               key={drv}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => toggleDriver(drv)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${
-                isSelected 
+              className={`min-h-9 px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${
+                isSelected
                   ? 'bg-neutral-900 text-white border-neutral-600 shadow-sm'
-                  : 'bg-transparent text-neutral-500 border-neutral-800 opacity-50 hover:opacity-100'
+                  : 'bg-transparent text-neutral-400 border-neutral-800 opacity-65 hover:opacity-100'
               }`}
             >
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
               {drv}
             </button>
           );
@@ -149,29 +151,29 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={lapTimesChart ?? []} margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
-            <XAxis 
-              dataKey="lap" 
-              stroke="#666" 
-              tick={{ fill: '#888', fontSize: 11 }} 
-              tickLine={false} 
-              axisLine={false} 
-              label={{ value: 'Race Lap Number', position: 'insideBottom', fill: '#666', fontSize: 11, offset: -10 }}
+            <XAxis
+              dataKey="lap"
+              stroke="#8b939f"
+              tick={{ fill: '#8b939f', fontSize: 11 }}
+              tickLine={false}
+              axisLine={false}
+              label={{ value: 'Race Lap Number', position: 'insideBottom', fill: '#8b939f', fontSize: 11, offset: -10 }}
             />
-            <YAxis 
+            <YAxis
               domain={yDomain}
               allowDataOverflow={true}
               tickFormatter={formatLapTime}
-              stroke="#666" 
-              tick={{ fill: '#888', fontSize: 11 }} 
-              tickLine={false} 
-              axisLine={false} 
+              stroke="#8b939f"
+              tick={{ fill: '#8b939f', fontSize: 11 }}
+              tickLine={false}
+              axisLine={false}
             />
-            <RechartsTooltip 
+            <RechartsTooltip
               contentStyle={{ backgroundColor: 'rgba(15,15,15,0.95)', border: '1px solid #333', borderRadius: '12px', color: '#fff' }}
               labelFormatter={(lbl) => `Lap ${lbl}`}
-              formatter={(val) => [formatLapTime(val as number | string), String(name)]}
+              formatter={(val, seriesName) => [formatLapTime(val as number | string), String(seriesName ?? '')]}
             />
-            {selectedDrivers.map(drv => {
+            {selectedDrivers.map((drv) => {
               const meta = driverMeta[drv];
               const color = meta?.color || '#EF4444';
               return (
@@ -194,4 +196,5 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
     </div>
   );
 };
+
 export default LapTimesChartComponent;

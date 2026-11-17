@@ -73,13 +73,13 @@ describe('formatLapTime', () => {
     expect(formatLapTime(60)).toBe('1:00.000');
   });
 
-  it('renders an em dash for absent/zero lap times', () => {
+  it('renders a hyphen for absent/zero lap times', () => {
     // The old formatter returned '' for 0, which collapsed the column width.
-    expect(formatLapTime(0)).toBe('—');
-    expect(formatLapTime(undefined)).toBe('—');
-    expect(formatLapTime(null)).toBe('—');
-    expect(formatLapTime('n/a')).toBe('—');
-    expect(formatLapTime(-5)).toBe('—');
+    expect(formatLapTime(0)).toBe('-');
+    expect(formatLapTime(undefined)).toBe('-');
+    expect(formatLapTime(null)).toBe('-');
+    expect(formatLapTime('n/a')).toBe('-');
+    expect(formatLapTime(-5)).toBe('-');
   });
 });
 

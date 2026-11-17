@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  Sparkles,
   CheckCircle2,
   Award,
   Flame,
@@ -109,7 +108,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 relative z-10">
           {isClinched ? (
             <div className="inline-flex items-center gap-1.5 rounded-md border border-yellow-400/50 bg-yellow-500/20 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-yellow-300 shadow-xs">
-              {isWdc ? <Sparkles size={11} className="text-yellow-400" /> : <CheckCircle2 size={11} className="text-yellow-400" />}
+              {isWdc ? <Award size={11} className="text-yellow-400" /> : <CheckCircle2 size={11} className="text-yellow-400" />}
               <span>{isWdc ? 'WDC Champion Clinched' : 'WCC Champion Clinched'}</span>
             </div>
           ) : (

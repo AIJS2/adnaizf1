@@ -1,19 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 
 export interface AnimatedNumberProps {
   value: number;
-  duration?: number; // duration in ms, default 500
+  duration?: number;
   decimals?: number;
   prefix?: string;
   suffix?: string;
   className?: string;
 }
 
-/**
- * AnimatedNumber: Smoothly rolls numbers up or down with a motorsport
- * ease-out cubic curve. Respects prefers-reduced-motion and test environments.
- */
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   value,
   duration = 500,
@@ -24,21 +20,21 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
 }) => {
   const shouldReduceMotion = useReducedMotion();
   const [displayValue, setDisplayValue] = useState<number>(value);
+  const currentRef = useRef<number>(value);
 
   useEffect(() => {
-    if (shouldReduceMotion || typeof window === 'undefined') {
-      setDisplayValue(value);
-      return;
-    }
-
-    // In test environment, update synchronously for deterministic assertions
-    if (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') {
+    if (
+      shouldReduceMotion ||
+      typeof window === 'undefined' ||
+      (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test')
+    ) {
+      currentRef.current = value;
       setDisplayValue(value);
       return;
     }
 
     let startTimestamp: number | null = null;
-    const startValue = displayValue;
+    const startValue = currentRef.current;
     const diff = value - startValue;
 
     if (diff === 0) return;
@@ -49,15 +45,16 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
       if (!startTimestamp) startTimestamp = timestamp;
       const elapsed = timestamp - startTimestamp;
       const progress = Math.min(elapsed / duration, 1);
-      // Ease out cubic
       const easeOut = 1 - Math.pow(1 - progress, 3);
       const current = startValue + diff * easeOut;
 
+      currentRef.current = current;
       setDisplayValue(current);
 
       if (progress < 1) {
         frameId = window.requestAnimationFrame(step);
       } else {
+        currentRef.current = value;
         setDisplayValue(value);
       }
     };

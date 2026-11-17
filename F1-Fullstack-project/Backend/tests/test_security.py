@@ -12,13 +12,14 @@ os.environ["SENTRY_DSN"] = ""
 os.environ["API_KEY"] = "test-api-key"
 os.environ.setdefault("ENVIRONMENT", "test")
 
-from fastapi import Request  # noqa: E402
+from fastapi import HTTPException, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
 import main  # noqa: E402
 import routers.livetiming as livetiming  # noqa: E402
 from config.limiter import get_real_client_ip  # noqa: E402
+from utils.auth import require_api_key  # noqa: E402
 
 RACE_DETAILS = {
     "race_info": {"name": "Test Grand Prix", "location": "Test City"},
@@ -169,13 +170,26 @@ class SecurityHardeningTests(unittest.TestCase):
 
             no_key_resp = self.client.get("/api/race/2026/1?refresh=true")
             self.assertEqual(no_key_resp.status_code, 401)
-            self.assertEqual(no_key_resp.json(), {"error": "Invalid API Key"})
+            self.assertEqual(no_key_resp.json(), {"error": "Missing API Key"})
 
             wrong_key_resp = self.client.get(
                 "/api/race/2026/1?refresh=true",
                 headers={"X-API-Key": "wrong-key"},
             )
             self.assertEqual(wrong_key_resp.status_code, 401)
+
+            with self.assertRaises(HTTPException) as unicode_exc:
+                require_api_key("kunci-ñ-é-🔑")
+            self.assertEqual(unicode_exc.exception.status_code, 401)
+
+            with patch.dict(
+                os.environ, {"API_KEY": "your_admin_api_key_here"}, clear=False
+            ):
+                placeholder_resp = self.client.get(
+                    "/api/race/2026/1?refresh=true",
+                    headers={"X-API-Key": "your_admin_api_key_here"},
+                )
+                self.assertEqual(placeholder_resp.status_code, 503)
 
             valid_key_resp = self.client.get(
                 "/api/race/2026/1?refresh=true",
@@ -202,28 +216,32 @@ class SecurityHardeningTests(unittest.TestCase):
             "geolocation=(), microphone=(), camera=()",
         )
         csp = response.headers.get("content-security-policy", "")
+        self.assertIn("script-src 'self';", csp)
+        self.assertIn("object-src 'none';", csp)
         self.assertIn(
-            "media-src 'self' https://livetiming.formula1.com https: data: blob:;",
+            "media-src 'self' https://livetiming.formula1.com data: blob:;",
             csp,
         )
-        self.assertIn("connect-src 'self' ws: wss: http: https:;", csp)
-        self.assertIn("img-src 'self' data: blob: https:;", csp)
         self.assertIn(
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;",
+            "connect-src 'self' ws: wss: https://api.openf1.org https://livetiming.formula1.com",
             csp,
         )
+        self.assertIn("img-src 'self' data: blob:;", csp)
+        self.assertIn("style-src 'self' 'unsafe-inline';", csp)
+        self.assertIn("font-src 'self' data:;", csp)
 
     def test_rate_limiter_extracts_real_ip_and_forwarded_for(self):
         class DummyClient:
-            host = "127.0.0.1"
+            def __init__(self, host: str = "127.0.0.1"):
+                self.host = host
 
         class DummyRequest:
-            def __init__(self, headers: dict[str, str]):
+            def __init__(self, headers: dict[str, str], host: str = "127.0.0.1"):
                 self.headers = headers
-                self.client = DummyClient()
+                self.client = DummyClient(host)
 
-        def make_req(headers: dict[str, str]) -> Request:
-            return cast(Request, DummyRequest(headers))
+        def make_req(headers: dict[str, str], host: str = "127.0.0.1") -> Request:
+            return cast(Request, DummyRequest(headers, host))
 
         self.assertEqual(
             get_real_client_ip(make_req({"X-Real-IP": "203.0.113.10"})),
@@ -241,6 +259,13 @@ class SecurityHardeningTests(unittest.TestCase):
             get_real_client_ip(make_req({})),
             "127.0.0.1",
         )
+        with patch.dict(os.environ, {"ENVIRONMENT": "production"}, clear=False):
+            self.assertEqual(
+                get_real_client_ip(
+                    make_req({"X-Forwarded-For": "1.2.3.4"}, host="203.0.113.99")
+                ),
+                "203.0.113.99",
+            )
 
     def test_websocket_connection_limit_and_origin_validation(self):
         # 1. Rejects when MAX_WS_CLIENTS is reached with 1013 Try Again Later

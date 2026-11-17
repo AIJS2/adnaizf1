@@ -36,8 +36,8 @@ class MockWebSocket {
     MockWebSocket.instances.push(this);
   }
 
-  close() {}
-  send() {}
+  close() { }
+  send() { }
 
   emitOpen() {
     this.onopen?.();
@@ -96,7 +96,8 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     expect(screen.getByText(/LIGHTS OUT COUNTDOWN/i)).toBeInTheDocument();
   });
 
-  it('shows the paywall message when the backend reports unavailable_subscription', () => {    renderLiveTiming();
+  it('shows the paywall message when the backend reports unavailable_subscription', () => {
+    renderLiveTiming();
     const socket = MockWebSocket.instances[0];
     expect(socket).toBeDefined();
 
@@ -143,7 +144,7 @@ describe('LiveTimingPage empty state & countdown integration', () => {
         status: 'live',
         is_live_session: true,
         session_state: 'finished',
-        session_title: 'United States Grand Prix — Race',
+        session_title: 'United States Grand Prix - Race',
         circuit: {
           key: 'austin',
           name: 'Circuit of the Americas',
@@ -206,14 +207,14 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     });
 
     expect(
-      screen.getByText('🏁 SESSION FINISHED — FINAL CLASSIFICATION'),
+      screen.getByText('SESSION FINISHED · FINAL CLASSIFICATION'),
     ).toBeInTheDocument();
     expect(screen.getByText('United States Grand Prix • Race')).toBeInTheDocument();
     expect(
-      screen.getByText('🏁 CHEQUERED FLAG (SESSION ENDED)'),
+      screen.getByText('CHEQUERED FLAG (SESSION ENDED)'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/CIRCUIT OF THE AMERICAS — TRACK MAP/i),
+      screen.getByText(/CIRCUIT OF THE AMERICAS · TRACK MAP/i),
     ).toBeInTheDocument();
     expect(screen.getByTestId('circuit-track-map')).toBeInTheDocument();
     expect(screen.queryByText(/TRACK MAP SIMULATION/i)).not.toBeInTheDocument();
@@ -232,7 +233,7 @@ describe('LiveTimingPage empty state & countdown integration', () => {
         session_state: 'no_session',
         is_live_session: false,
         last_session: {
-          session_title: 'Singapore Grand Prix — Race',
+          session_title: 'Singapore Grand Prix - Race',
           circuit: {
             key: 'marina-bay',
             name: 'Marina Bay Street Circuit',
@@ -254,7 +255,7 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     });
 
     expect(screen.getByText('Last Completed Session')).toBeInTheDocument();
-    expect(screen.getByText('Singapore Grand Prix — Race')).toBeInTheDocument();
+    expect(screen.getByText('Singapore Grand Prix - Race')).toBeInTheDocument();
     expect(screen.getByText('NO SESSION')).toBeInTheDocument();
     expect(screen.queryByText('GREEN')).not.toBeInTheDocument();
     expect(
@@ -275,7 +276,7 @@ describe('LiveTimingPage empty state & countdown integration', () => {
       socket.emitOpen();
       socket.emitMessage({
         type: 'TimingData',
-        session_title: 'Australian Grand Prix — Free Practice 1',
+        session_title: 'Australian Grand Prix - Free Practice 1',
         session_state: 'no_session',
         status: 'live',
         is_live_session: false,
@@ -283,7 +284,7 @@ describe('LiveTimingPage empty state & countdown integration', () => {
         lap: null,
         total_laps: null,
         last_session: {
-          session_title: 'United States Grand Prix — Race',
+          session_title: 'United States Grand Prix - Race',
           session_state: 'finished',
           circuit: {
             key: 'cota',
@@ -432,5 +433,97 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     renderLiveTiming('/live-timing?sim=1');
     expect(screen.getByText(/PIT WALL LIVE SIMULATOR/i)).toBeInTheDocument();
     expect(screen.getByText(/LIVE SIMULATION ENGINE/i)).toBeInTheDocument();
+  });
+
+  it('renders full official F1 live parity: session clock, wind/pressure weather, best lap, speed trap, mini-sectors, and real stint history', () => {
+    renderLiveTiming();
+    const socket = MockWebSocket.instances[0];
+    expect(socket).toBeDefined();
+
+    act(() => {
+      socket.emitOpen();
+      socket.emitMessage({
+        type: 'TimingData',
+        status: 'live',
+        is_live_session: true,
+        session_state: 'live',
+        session_title: 'São Paulo Grand Prix - Race',
+        lap: 24,
+        total_laps: 71,
+        clock: {
+          utc: new Date().toISOString(),
+          remaining: '01:12:45',
+          extrapolating: false,
+        },
+        lines: [
+          {
+            position: 1,
+            driver: 'NOR',
+            full_name: 'Lando NORRIS',
+            racing_number: '1',
+            team: 'McLaren',
+            team_color: '#F47600',
+            grid_pos: 3,
+            pos_change: 2,
+            status: 'TRACK',
+            gap: 'LEADER',
+            interval: '-',
+            best_lap: '1:12.104',
+            best_lap_color: 'purple',
+            lastLap: '1:12.104',
+            lap_color: 'purple',
+            speed_trap: 328,
+            sector1: '18.412',
+            s1_color: 'purple',
+            s1_segments: ['purple', 'green'],
+            sector2: '35.190',
+            s2_color: 'green',
+            s2_segments: ['green', 'yellow'],
+            sector3: '18.502',
+            s3_color: 'yellow',
+            s3_segments: ['yellow'],
+            pits: 1,
+            tyre: 'S',
+            tyre_compound: 'SOFT',
+            tyre_age: 8,
+            tyre_new: true,
+            stints: [
+              { tyre: 'I', compound: 'INTERMEDIATE', laps: 16, new: true },
+              { tyre: 'S', compound: 'SOFT', laps: 8, new: true },
+            ],
+          },
+        ],
+        trackStatus: 'GREEN',
+        weather: {
+          air: '15.6°C',
+          track: '22.2°C',
+          humidity: '90.1%',
+          rain: 'DRY',
+          rainfall: false,
+          wind_speed: '3.0 m/s',
+          wind_kph: '10.8 km/h',
+          wind_direction: '181° S',
+          pressure: '930.0 hPa',
+        },
+        messages: [
+          { time: '2026-11-08T18:10:00Z', msg: 'DRS ENABLED', type: 'system' },
+        ],
+        radio: [],
+      });
+    });
+
+    expect(screen.getByText('01:12:45')).toBeInTheDocument();
+    expect(screen.getByText('15.6°C')).toBeInTheDocument();
+    expect(screen.getByText('22.2°C')).toBeInTheDocument();
+    expect(screen.getByText('90.1%')).toBeInTheDocument();
+    expect(screen.getByText('DRY')).toBeInTheDocument();
+    expect(screen.getByText(/3\.0 m\/s/i)).toBeInTheDocument();
+    expect(screen.getByText(/181° S/i)).toBeInTheDocument();
+    expect(screen.getByText('930.0 hPa')).toBeInTheDocument();
+    expect(screen.getByText('328')).toBeInTheDocument();
+    expect(screen.getAllByText('1:12.104').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('NEW').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByTestId('stint-history-NOR')).toBeInTheDocument();
+    expect(screen.getAllByTestId('mini-sector-bar').length).toBeGreaterThanOrEqual(2);
   });
 });

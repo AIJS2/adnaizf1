@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DriverProfilePage from '../DriverProfilePage';
 import TeamProfilePage from '../TeamProfilePage';
-import DriverComparePage from '../DriverComparePage';
+import ComparePage from '../ComparePage';
 import * as api from '../../services/api';
 
 vi.mock('../../services/api', async () => {
@@ -197,13 +197,13 @@ describe('DriverProfilePage, TeamProfilePage, and DriverComparePage', () => {
     expect(screen.getAllByText('Max Verstappen').length).toBeGreaterThan(0);
   });
 
-  it('renders DriverComparePage and compares two drivers', async () => {
+  it('renders ComparePage and compares two drivers', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={['/compare?d1=max_verstappen&d2=lando_norris']}>
           <Routes>
-            <Route path="/compare" element={<DriverComparePage />} />
+            <Route path="/compare" element={<ComparePage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,

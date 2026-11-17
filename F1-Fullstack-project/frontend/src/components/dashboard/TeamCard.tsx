@@ -89,6 +89,8 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
             <img
               src={logo}
               alt={team.name}
+              width={25}
+              height={20}
               className={`h-5 w-auto object-contain opacity-90 shrink-0 ml-2 ${/audi/i.test(team.name || '') ? 'brightness-0 invert' : ''}`}
             />
           )}

@@ -2,53 +2,60 @@ import asyncio
 
 from fastapi import APIRouter, Depends, Path, Request
 
-from config.cache import clear_advanced_cache, clear_cache_by_prefix
+from config.cache import (
+    clear_advanced_cache,
+    clear_cache_by_prefix,
+    get_championship_cache_filename,
+    get_dashboard_cache_filename,
+    get_races_cache_filename,
+)
 from config.limiter import limiter
+from services.fastf1_safe import MAX_ROUND, MAX_SEASON, MIN_SEASON
 from utils.auth import require_api_key
 
 router = APIRouter()
 
 
-def get_dashboard_cache_filename(year: int):
-    return f"dashboard_cache_{year}.json"
-
-
-def get_championship_cache_filename(year: int):
-    return f"championship_cache_{year}.json"
-
-
-@router.get("/api/clear_cache/{year}", dependencies=[Depends(require_api_key)])
+@router.api_route(
+    "/api/clear_cache/{year}",
+    methods=["GET", "POST", "DELETE"],
+    dependencies=[Depends(require_api_key)],
+)
 @limiter.limit("50/minute")
 async def clear_cache(
     request: Request,
-    year: int = Path(..., ge=2018, le=2026),
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     include_telemetry: bool = False,
 ):
-    championship_cache = get_championship_cache_filename(year)
-    dashboard_cache = get_dashboard_cache_filename(year)
-    all_races_cache = f"all_races_cache_{year}.json"
-
-    keys_to_delete = [championship_cache, dashboard_cache, all_races_cache]
-    # 1..25 inclusive: a season has up to 25 rounds (range(1, 25) skipped 25).
-    for i in range(1, 26):
+    keys_to_delete = [
+        get_championship_cache_filename(year),
+        get_dashboard_cache_filename(year),
+        get_races_cache_filename(year),
+        f"standings_all_{year}.json",
+        f"standings_drivers_{year}.json",
+        f"standings_constructors_{year}.json",
+        f"f1_official_standings_{year}.json",
+    ]
+    for i in range(1, MAX_ROUND + 1):
         keys_to_delete.append(f"race_detail_cache_{year}_{i}.json")
 
     await asyncio.to_thread(clear_advanced_cache, keys_to_delete)
 
     messages = [
-        f"Cache klasemen, dashboard, semua balapan, dan detail balapan untuk {year} dihapus dari Redis dan disk."
+        f"Cleared championship, dashboard, standings, race schedule, and round details caches for {year}."
     ]
 
-    # Opt-in purge of the variable-named telemetry caches and the 24h
-    # fastf1_no_laps_* negative markers; off by default to avoid accidental
-    # data loss.
     if include_telemetry:
         removed = await asyncio.to_thread(
             clear_cache_by_prefix,
-            [f"telemetry_v2_{year}_", f"fastf1_no_laps_{year}_"],
+            [
+                f"telemetry_v2_{year}_",
+                f"telemetry_drivers_{year}_",
+                f"fastf1_no_laps_{year}_",
+            ],
         )
         messages.append(
-            f"Cache telemetry dan penanda no-laps untuk {year} dihapus ({removed} file)."
+            f"Cleared telemetry and negative-marker caches for {year} ({removed} files)."
         )
 
     return {"messages": messages}

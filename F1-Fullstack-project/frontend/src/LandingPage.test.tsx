@@ -69,7 +69,7 @@ describe('LandingPage next-race badge', () => {
     // No LIVE badge for a race that has not begun.
     expect(screen.queryByText(/RACE IS LIVE/i)).not.toBeInTheDocument();
 
-    // The HARI:JAM:MENIT:DETIK countdown is present and ticking — four tiles.
+    // The HARI:JAM:MENIT:DETIK countdown is present and ticking - four tiles.
     expect(screen.getAllByText(/^\d{2}$/).length).toBeGreaterThanOrEqual(4);
   });
 

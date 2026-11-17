@@ -92,10 +92,20 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
         self.assertEqual(payload["status"], "Upcoming")
         self.assertIsNone(payload["results"])
 
-        # Fallback from calendar/cache for round 3
-        fb = _get_fallback_upcoming_race(2026, 3)
-        if fb is not None:
-            self.assertEqual(fb["status"], "Upcoming")
+        with patch(
+            "services.race_details_service._read_cache",
+            return_value=[
+                {"round": 3, "name": "Japanese Grand Prix", "date": "2099-03-29"},
+                {"round": 1, "name": "Australian Grand Prix", "date": "2020-03-08"},
+            ],
+        ):
+            fb_future = _get_fallback_upcoming_race(2026, 3)
+            self.assertIsNotNone(fb_future)
+            self.assertEqual(fb_future["status"], "Upcoming")
+
+            fb_past = _get_fallback_upcoming_race(2026, 1)
+            self.assertIsNotNone(fb_past)
+            self.assertEqual(fb_past["status"], "Completed")
 
     def test_race_status_uses_calendar_when_upstream_has_no_results(self):
         with patch(
@@ -149,6 +159,10 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
         no_drv = process_telemetry_compare(2026, 99, ["VER", "NOR"])
         self.assertEqual(no_drv["drivers"], [])
         self.assertEqual(no_drv["telemetry"], [])
+
+        # Duplicate driver codes are deduplicated at entry
+        dup_drv = process_telemetry_compare(1940, 1, ["VER", "VER", "nor"])
+        self.assertEqual(dup_drv["unavailable_drivers"], ["VER", "NOR"])
 
     def test_telemetry_single_flight_shares_concurrent_computation(self):
         calls = 0

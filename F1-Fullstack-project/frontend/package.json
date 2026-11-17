@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -32,8 +35,6 @@
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
-    "@typescript-eslint/eslint-plugin": "^8.71.1",
-    "@typescript-eslint/parser": "^8.71.1",
     "@vitejs/plugin-react": "^5.0.4",
     "baseline-browser-mapping": "^2.9.17",
     "eslint": "^9.36.0",

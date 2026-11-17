@@ -1,11 +1,12 @@
-import  { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Search, X, User, Users, Flag, Trophy, Activity, 
-  LayoutDashboard, MapPin, CornerDownLeft, Sparkles, type LucideIcon
+import {
+  Search, X, User, Users, Flag, Trophy, Activity,
+  LayoutDashboard, MapPin, CornerDownLeft, Calculator, Radio, Grid3X3, Zap, BookOpen, type LucideIcon
 } from 'lucide-react';
 import { teamLogos, getTeamColor, getDriverColor } from '../../data/teamData';
 import { API_URL } from '../../config';
+import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
 
 const year = new Date().getFullYear();
 
@@ -71,11 +72,74 @@ const defaultSearchItems: SearchItem[] = [
   {
     id: 'page-telemetry',
     type: 'Pages',
-    title: 'Race Telemetry Pro',
-    subtitle: 'Pick a race weekend, then dive into speed, throttle & delta analysis',
+    title: 'Race Telemetry',
+    subtitle: 'Pick a race weekend, then inspect speed, throttle & delta traces',
     link: '/races',
     icon: Activity,
     keywords: ['telemetry', 'data', 'speed', 'delta', 'throttle', 'brake', 'gear', 'grafik']
+  },
+  {
+    id: 'page-live',
+    type: 'Pages',
+    title: 'Live Timing Tower',
+    subtitle: 'Real-time car positions, gaps, intervals, sectors & race control',
+    link: '/live',
+    icon: Radio,
+    keywords: ['live', 'timing', 'signalr', 'tower', 'gaps', 'sectors', 'radio']
+  },
+  {
+    id: 'page-simulator',
+    type: 'Pages',
+    title: 'Championship Simulator',
+    subtitle: 'Model podium outcomes across remaining rounds and sprints',
+    link: '/simulator',
+    icon: Calculator,
+    keywords: ['simulator', 'what if', 'math', 'clinch', 'title', 'calculator']
+  },
+  {
+    id: 'page-ghost',
+    type: 'Pages',
+    title: 'Ghost Race Duel',
+    subtitle: 'Replay two cars head-to-head around the circuit lap trace',
+    link: '/ghost',
+    icon: Zap,
+    keywords: ['ghost', 'replay', 'duel', 'lap', 'animation']
+  },
+  {
+    id: 'page-bingo',
+    type: 'Pages',
+    title: 'Race Weekend Bingo',
+    subtitle: 'Interactive 5x5 race-day bingo card with custom seed sharing',
+    link: '/bingo',
+    icon: Grid3X3,
+    keywords: ['bingo', 'game', 'card', 'watchalong']
+  },
+  {
+    id: 'page-guide',
+    type: 'Pages',
+    title: 'Field Guide',
+    subtitle: 'How to read lap progression, telemetry traces & tyre strategy',
+    link: '/guide',
+    icon: BookOpen,
+    keywords: ['guide', 'docs', 'help', 'how to', 'panduan']
+  },
+  {
+    id: 'page-drivers',
+    type: 'Pages',
+    title: 'Driver Standings Grid',
+    subtitle: 'Full driver championship cards with points gaps and team colours',
+    link: '/drivers',
+    icon: User,
+    keywords: ['drivers', 'grid', 'roster', 'pembalap']
+  },
+  {
+    id: 'page-teams',
+    type: 'Pages',
+    title: 'Constructor Standings Grid',
+    subtitle: 'Full constructor championship cards with wins and podiums',
+    link: '/teams',
+    icon: Users,
+    keywords: ['teams', 'constructors', 'tim', 'konstruktor']
   },
 
   // Teams
@@ -363,11 +427,11 @@ const defaultSearchItems: SearchItem[] = [
     title: 'Nico Hulkenberg',
     code: 'HUL',
     number: 27,
-    team: 'Kick Sauber',
-    subtitle: '#27 · Kick Sauber',
+    team: 'Audi',
+    subtitle: '#27 · Audi',
     link: '/driver/nico_hulkenberg',
     icon: User,
-    keywords: ['nico', 'hulkenberg', 'hul', 'sauber', 'hulk', '27']
+    keywords: ['nico', 'hulkenberg', 'hul', 'audi', 'sauber', 'hulk', '27']
   },
   {
     id: 'driver-gabriel_bortoleto',
@@ -375,11 +439,11 @@ const defaultSearchItems: SearchItem[] = [
     title: 'Gabriel Bortoleto',
     code: 'BOR',
     number: 5,
-    team: 'Kick Sauber',
-    subtitle: '#5 · Kick Sauber',
+    team: 'Audi',
+    subtitle: '#5 · Audi',
     link: '/driver/gabriel_bortoleto',
     icon: User,
-    keywords: ['gabriel', 'bortoleto', 'bor', 'sauber', 'brazil', '5']
+    keywords: ['gabriel', 'bortoleto', 'bor', 'audi', 'sauber', 'brazil', '5']
   },
   {
     id: 'driver-yuki_tsunoda',
@@ -387,11 +451,11 @@ const defaultSearchItems: SearchItem[] = [
     title: 'Yuki Tsunoda',
     code: 'TSU',
     number: 22,
-    team: 'RB',
-    subtitle: '#22 · RB',
+    team: 'Racing Bulls',
+    subtitle: '#22 · Racing Bulls',
     link: '/driver/yuki_tsunoda',
     icon: User,
-    keywords: ['yuki', 'tsunoda', 'tsu', 'rb', 'japan', '22']
+    keywords: ['yuki', 'tsunoda', 'tsu', 'rb', 'racing bulls', 'japan', '22']
   },
   {
     id: 'driver-liam_lawson',
@@ -399,11 +463,11 @@ const defaultSearchItems: SearchItem[] = [
     title: 'Liam Lawson',
     code: 'LAW',
     number: 30,
-    team: 'RB',
-    subtitle: '#30 · RB',
+    team: 'Racing Bulls',
+    subtitle: '#30 · Racing Bulls',
     link: '/driver/liam_lawson',
     icon: User,
-    keywords: ['liam', 'lawson', 'law', 'rb', 'red bull', '30']
+    keywords: ['liam', 'lawson', 'law', 'rb', 'racing bulls', 'red bull', '30']
   },
   {
     id: 'driver-oliver_bearman',
@@ -616,63 +680,67 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [items, setItems] = useState<SearchItem[]>(defaultSearchItems);
-  
+
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  // Focus input whenever opened
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 50);
-    }
+    if (!isOpen) return;
+    const prevActive = document.activeElement as HTMLElement | null;
+    setQuery('');
+    setSelectedIndex(0);
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 30);
+    return () => {
+      window.clearTimeout(timer);
+      prevActive?.focus?.();
+    };
   }, [isOpen]);
 
-  // Optional background fetch from API to ensure dynamic races or new drivers are incorporated
   useEffect(() => {
+    const controller = new AbortController();
     const fetchDynamicItems = async () => {
       try {
-        const year = new Date().getFullYear();
-        const res = await fetch(`${API_URL}/api/races/${year}`);
+        const currentYr = new Date().getFullYear();
+        const res = await fetch(`${API_URL}/api/races/${currentYr}`, { signal: controller.signal });
         if (!res.ok) return;
         const racesData = await res.json();
         if (Array.isArray(racesData) && racesData.length > 0) {
-          const dynamicRaces = racesData.map(r => {
+          const dynamicRaces = racesData.map((r) => {
             const round = r.round ?? r.round_number;
             const name = r.name ?? r.event_name;
-
             return {
-            id: `race-${round}`,
-            type: 'Circuits',
-            title: name || `Round ${round}`,
-            subtitle: `${r.location || 'F1 Circuit'} · Round ${round}`,
-            round,
-            link: `/race/${year}/${round}`,
-            icon: MapPin,
-            keywords: [name, r.location, `round ${round}`].filter(Boolean)
+              id: `race-${round}`,
+              type: 'Circuits',
+              title: name || `Round ${round}`,
+              subtitle: `${r.location || 'F1 Circuit'} · Round ${round}`,
+              round,
+              link: `/race/${currentYr}/${round}`,
+              icon: MapPin,
+              keywords: [name, r.location, `round ${round}`].filter(Boolean),
             };
           });
-          
-          setItems(prev => {
-            const staticNonRaces = prev.filter(i => i.type !== 'Circuits');
+
+          setItems((prev) => {
+            const staticNonRaces = prev.filter((i) => i.type !== 'Circuits');
             return [...staticNonRaces, ...dynamicRaces];
           });
         }
       } catch {
-        // Silent fallback to defaultSearchItems
+        // Ignore abort or offline errors; static fallback entries remain active
       }
     };
-    fetchDynamicItems();
+    void fetchDynamicItems();
+    return () => controller.abort();
   }, []);
 
   // Filtered results
   const filteredItems = useMemo(() => {
     const cleanQuery = query.trim().toLowerCase();
-    
+
     return items.filter(item => {
       // Category filter
       if (selectedCategory !== 'All' && item.type !== selectedCategory) {
@@ -706,8 +774,28 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
     }
   }, [selectedIndex]);
 
-  // Handle keyboard events (ArrowUp, ArrowDown, Enter, Esc)
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Tab' && dialogRef.current) {
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'input:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (focusable.length > 0) {
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+          return;
+        }
+        if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+          return;
+        }
+      }
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex(prev => (prev < filteredItems.length - 1 ? prev + 1 : 0));
@@ -728,18 +816,22 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
   const handleSelect = (item: SearchItem) => {
     setIsOpen(false);
     if (item.link) {
-      navigate(item.link);
+      if (typeof window !== 'undefined') {
+        applyNavigationDirection(window.location.pathname, item.link);
+      }
+      navigate(item.link, { viewTransition: true });
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-start justify-center pt-16 md:pt-24 px-4 bg-tarmac/80 backdrop-blur-md animate-route-in overscroll-contain"
       onClick={() => setIsOpen(false)}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Search"
@@ -774,7 +866,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="text-neutral-400 hover:text-white p-1 rounded-md transition-colors mr-2"
+              className="h-9 w-9 inline-flex items-center justify-center text-neutral-300 hover:text-white rounded-md transition-colors mr-2 shrink-0"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -792,11 +884,10 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
               type="button"
               onClick={() => setSelectedCategory(cat)}
               aria-pressed={selectedCategory === cat}
-              className={`px-3 py-1 rounded-full font-medium transition-ui duration-150 shrink-0 ${
-                selectedCategory === cat 
-                  ? 'bg-red-600 text-white shadow-xs shadow-red-600/30 font-semibold'
-                  : 'bg-neutral-800/70 text-neutral-400 hover:text-white hover:bg-neutral-700/60'
-              }`}
+              className={`px-3 py-1 rounded-full font-medium transition-ui duration-150 shrink-0 ${selectedCategory === cat
+                ? 'bg-red-600 text-white shadow-xs shadow-red-600/30 font-semibold'
+                : 'bg-neutral-800/70 text-neutral-400 hover:text-white hover:bg-neutral-700/60'
+                }`}
             >
               {cat}
             </button>
@@ -807,7 +898,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
         </div>
 
         {/* Results List */}
-        <div 
+        <div
           ref={listRef}
           id="command-palette-results"
           role="listbox"
@@ -823,8 +914,8 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
           ) : (
             filteredItems.map((item, idx) => {
               const isSelected = idx === selectedIndex;
-              const Icon = item.icon || Sparkles;
-              const accentColor = item.team 
+              const Icon = item.icon || Flag;
+              const accentColor = item.team
                 ? ((item.type === 'Drivers' || item.type === 'driver') ? getDriverColor(item.title, item.team) : getTeamColor(item.team))
                 : '#EF4444';
 
@@ -836,35 +927,39 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                   aria-selected={isSelected}
                   data-index={idx}
                   onClick={() => handleSelect(item)}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-ui duration-150 group ${
-                    isSelected 
-                      ? 'bg-neutral-800/90 text-white shadow-md border border-neutral-700/70' 
-                      : 'hover:bg-neutral-800/50 text-neutral-300 border border-transparent'
-                  }`}
+                  onMouseEnter={() => {
+                    setSelectedIndex(idx);
+                    if (item.link) preloadRouteChunk(item.link);
+                  }}
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-ui duration-150 group ${isSelected
+                    ? 'bg-neutral-800/90 text-white shadow-md border border-neutral-700/70'
+                    : 'hover:bg-neutral-800/50 text-neutral-300 border border-transparent'
+                    }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {/* Item Avatar / Icon with team accent */}
-                    <div 
+                    <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border relative overflow-hidden"
-                      style={{ 
+                      style={{
                         borderColor: item.team ? `${accentColor}55` : '#374151',
                         backgroundColor: isSelected ? '#18181b' : '#111827'
                       }}
                     >
                       {item.team && teamLogos[item.team] ? (
-                        <img 
-                          src={teamLogos[item.team]} 
-                          alt={item.team} 
+                        <img
+                          src={teamLogos[item.team]}
+                          alt={item.team}
+                          width={20}
+                          height={20}
                           className="w-5 h-5 object-contain"
                         />
                       ) : (
                         <Icon size={18} style={{ color: item.team ? accentColor : '#EF4444' }} />
                       )}
                       {item.team && (
-                        <div 
-                          className="absolute bottom-0 left-0 right-0 h-0.5" 
-                          style={{ backgroundColor: accentColor }} 
+                        <div
+                          className="absolute bottom-0 left-0 right-0 h-0.5"
+                          style={{ backgroundColor: accentColor }}
                         />
                       )}
                     </div>
@@ -881,12 +976,12 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                           </span>
                         )}
                         {item.number !== undefined && (
-                          <span 
+                          <span
                             className="px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-sm"
-                            style={{ 
-                              backgroundColor: `${accentColor}25`, 
+                            style={{
+                              backgroundColor: `${accentColor}25`,
                               color: accentColor,
-                              border: `1px solid ${accentColor}50` 
+                              border: `1px solid ${accentColor}50`
                             }}
                           >
                             #{item.number}

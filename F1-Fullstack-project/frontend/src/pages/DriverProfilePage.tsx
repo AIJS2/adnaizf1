@@ -9,6 +9,7 @@ import type { DriverProfilePayload } from '../services/api';
 import IncidentBreakdownModal from '../components/ui/IncidentBreakdownModal';
 import { incidentBreakdownLabel, incidentTooltip } from '../utils/incidents';
 import type { DriverProgressionEntry } from '../types/f1';
+import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 
 /** Total H2H count for one session, or null when the payload omits that split. */
 const h2hTotal = (
@@ -19,7 +20,7 @@ const h2hTotal = (
 /** Positions at or above this value are legacy "missing position" sentinels. */
 const INVALID_POSITION_THRESHOLD = 90;
 
-/** Never render the legacy 99 sentinel as "P99" — show "-" instead. */
+/** Never render the legacy 99 sentinel as "P99" - show "-" instead. */
 const positionLabel = (position: number | string): string =>
   typeof position === 'number'
     ? position >= INVALID_POSITION_THRESHOLD
@@ -73,8 +74,7 @@ const DriverProfilePage = () => {
   if (loading) {
     return (
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
-        
-        <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
           <div className="motion-safe:animate-pulse space-y-8 w-full">
             <div className="h-64 md:h-80 bg-neutral-900/60 border border-neutral-800 rounded-lg w-full"></div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -85,7 +85,7 @@ const DriverProfilePage = () => {
             </div>
             <div className="h-96 bg-neutral-900/60 border border-neutral-800 rounded-lg w-full"></div>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -93,15 +93,14 @@ const DriverProfilePage = () => {
   if (error || !profile) {
     return (
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
-        
-        <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 text-center">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 text-center">
           <AlertTriangle className="text-red-500 mx-auto mb-4" size={48} />
-          <h2 className="text-3xl font-black mb-2">Driver Not Found</h2>
+          <h1 className="text-3xl font-black mb-2">Driver Not Found</h1>
           <p className="text-neutral-400 mb-6">{error?.message || "Could not load data for this driver."}</p>
           <Link to="/stats" state={{ tab: 'drivers' }} className="inline-flex items-center gap-2 px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-full font-bold text-sm transition-colors">
             <ArrowLeft size={16} /> Back to Standings
           </Link>
-        </main>
+        </div>
       </div>
     );
   }
@@ -150,11 +149,17 @@ const DriverProfilePage = () => {
 
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans">
-      
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
         
         {/* Back Link */}
-        <Link to="/stats" state={{ tab: 'drivers' }} className="inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white transition-colors mb-6">
+        <Link
+          to="/stats"
+          state={{ tab: 'drivers' }}
+          viewTransition
+          onMouseEnter={() => preloadRouteChunk('/stats')}
+          onClick={() => applyNavigationDirection(`/driver/${id}`, '/stats')}
+          className="inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white transition-colors mb-6"
+        >
           <ArrowLeft size={16} /> Back to Championship Stats
         </Link>
 
@@ -187,14 +192,14 @@ const DriverProfilePage = () => {
           <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
             <div className="flex-1">
               <div className="flex items-center gap-4 mb-4">
-                {teamLogo && <img src={teamLogo} alt={profile.team} className="h-10 w-auto drop-shadow-xl" />}
+                {teamLogo && <img src={teamLogo} alt={profile.team} width={50} height={40} className="h-10 w-auto drop-shadow-xl" />}
                 <div className="h-6 w-px bg-neutral-700"></div>
                 <span className="text-sm font-black uppercase tracking-[0.3em] text-neutral-400">{profile.team}</span>
               </div>
               
               <h1 className="text-5xl md:text-7xl font-black tracking-tight text-white italic flex flex-wrap items-baseline gap-4">
                 {profile.name}
-                <span className="text-3xl md:text-5xl text-neutral-700">#{profile.driver_number}</span>
+                <span className="text-3xl md:text-5xl text-neutral-500">#{profile.driver_number}</span>
               </h1>
               
               <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -219,7 +224,7 @@ const DriverProfilePage = () => {
               <div className="relative flex flex-col items-center justify-center w-36 h-36 bg-neutral-900 border border-neutral-700 rounded-full shadow-2xl">
                 <span className="text-[11px] uppercase font-bold text-neutral-500 tracking-[0.2em] mb-1">Position</span>
                 <div className="text-5xl font-black text-white font-mono leading-none tracking-tighter">
-                  P{profile.position ?? '—'}
+                  P{profile.position ?? '-'}
                 </div>
                 {profile.position === 1 && (
                   <Trophy size={16} className="text-yellow-500 mt-2 absolute bottom-4" />
@@ -342,8 +347,8 @@ const DriverProfilePage = () => {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#262626" vertical={false} />
-                <XAxis dataKey="location" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickLine={false} axisLine={false} />
-                <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickLine={false} axisLine={false} />
+                <XAxis dataKey="location" stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 12 }} tickLine={false} axisLine={false} />
+                <YAxis stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 12 }} tickLine={false} axisLine={false} />
                 <RechartsTooltip 
                   contentStyle={{ backgroundColor: 'rgba(15,15,15,0.95)', border: '1px solid #333', borderRadius: '12px', color: '#fff' }}
                   formatter={(val) => [`${val} PTS`, 'Cumulative Points']}
@@ -433,7 +438,7 @@ const DriverProfilePage = () => {
                     </td>
                     {tm && (
                       <td className="p-4 text-center font-mono text-neutral-400 text-xs">
-                        {positionLabel(row.teammate_position ?? '—')}
+                        {positionLabel(row.teammate_position ?? '-')}
                       </td>
                     )}
                   </tr>
@@ -454,7 +459,7 @@ const DriverProfilePage = () => {
           />
         )}
 
-      </main>
+      </div>
     </div>
   );
 };

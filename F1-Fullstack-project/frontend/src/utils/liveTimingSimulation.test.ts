@@ -11,14 +11,14 @@ describe('liveTimingSimulation utility', () => {
   it('formats lap times and sector times cleanly', () => {
     expect(formatLapTime(72.435)).toBe('1:12.435');
     expect(formatLapTime(60.0)).toBe('1:00.000');
-    expect(formatLapTime(0)).toBe('—');
-    expect(formatLapTime(-5)).toBe('—');
+    expect(formatLapTime(0)).toBe('-');
+    expect(formatLapTime(-5)).toBe('-');
 
     expect(formatSector(18.234)).toBe('18.234');
-    expect(formatSector(0)).toBe('—');
+    expect(formatSector(0)).toBe('-');
   });
 
-  it('initializes 20 drivers grid with full telemetry metadata', () => {
+  it('initializes 20 drivers grid with full official F1 telemetry metadata', () => {
     const sim = createInitialSimulation({ startingLap: 40, totalLaps: 70 });
 
     expect(sim.lines).toHaveLength(20);
@@ -27,12 +27,16 @@ describe('liveTimingSimulation utility', () => {
     expect(sim.trackStatus).toBe('1');
     expect(sim.status).toBe('live');
     expect(sim.isLiveSession).toBe(true);
+    expect(sim.weather.rain).toBe('DRY');
+    expect(sim.weather.pressure).toContain('hPa');
 
     const leader = sim.lines[0];
     expect(leader.position).toBe(1);
     expect(leader.gap).toBe('LEADER');
-    expect(leader.interval).toBe('—');
+    expect(leader.interval).toBe('-');
     expect(leader.driver).toBe(SIMULATION_DRIVERS_GRID[0].code);
+    expect(['S', 'M', 'H', 'I', 'W']).toContain(leader.tyre);
+    expect((leader.stints ?? []).length).toBeGreaterThanOrEqual(2);
 
     const p2 = sim.lines[1];
     expect(p2.position).toBe(2);
@@ -41,7 +45,6 @@ describe('liveTimingSimulation utility', () => {
 
   it('advances car progress and increments lap upon crossing line', () => {
     const sim = createInitialSimulation({ startingLap: 10, totalLaps: 50 });
-    // Force leader close to finish line
     sim.lines[0].progress = 0.999;
 
     const next = tickSimulation(sim, 1.0, { speedMultiplier: 1 });
@@ -62,11 +65,12 @@ describe('liveTimingSimulation utility', () => {
     expect(greenState.messages[0].msg).toContain('SAFETY CAR IN THIS LAP');
   });
 
-  it('handles rain conditions by adjusting weather and sector pace', () => {
+  it('handles rain conditions by adjusting weather to WET and sector pace', () => {
     const sim = createInitialSimulation();
     const wetState = tickSimulation(sim, 1.0, { rain: true });
 
-    expect(wetState.weather.rain).toBe('72%');
+    expect(wetState.weather.rain).toBe('WET');
+    expect(wetState.weather.rainfall).toBe(true);
     expect(Number(wetState.weather.track.replace('°C', ''))).toBeLessThan(30);
   });
 });

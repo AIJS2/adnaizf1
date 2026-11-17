@@ -10,6 +10,7 @@ import { fetchTeamProfile } from '../services/api';
 import type { TeamProfilePayload } from '../services/api';
 import IncidentBreakdownModal from '../components/ui/IncidentBreakdownModal';
 import { incidentBreakdownLabel } from '../utils/incidents';
+import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 
 /** One card of the team Key Stats grid; DNF/DNS cards become clickable above zero. */
 interface TeamStatCard {
@@ -44,8 +45,7 @@ const TeamProfilePage = () => {
   if (loading) {
     return (
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
-        
-        <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
           <div className="motion-safe:animate-pulse space-y-8 w-full">
             <div className="h-64 md:h-80 bg-neutral-900/60 border border-neutral-800 rounded-lg w-full"></div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -56,7 +56,7 @@ const TeamProfilePage = () => {
             </div>
             <div className="h-96 bg-neutral-900/60 border border-neutral-800 rounded-lg w-full"></div>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -64,15 +64,14 @@ const TeamProfilePage = () => {
   if (error || !profile) {
     return (
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
-        
-        <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 text-center">
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 text-center">
           <AlertTriangle className="text-red-500 mx-auto mb-4" size={48} />
-          <h2 className="text-3xl font-black mb-2">Team Not Found</h2>
+          <h1 className="text-3xl font-black mb-2">Team Not Found</h1>
           <p className="text-neutral-400 mb-6">{error?.message || "Could not load data for this team."}</p>
           <Link to="/stats" state={{ tab: 'constructors' }} className="inline-flex items-center gap-2 px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-full font-bold text-sm transition-colors">
             <ArrowLeft size={16} /> Back to Standings
           </Link>
-        </main>
+        </div>
       </div>
     );
   }
@@ -83,7 +82,7 @@ const TeamProfilePage = () => {
   const dnfTotal = Number(profile.dnfs) || 0;
   const dnsTotal = Number(profile.dnss) || 0;
   const stats: TeamStatCard[] = [
-    { label: 'Championship Rank', value: `P${profile.position ?? '—'}`, icon: Trophy, color: profile.position === 1 ? 'text-yellow-500' : 'text-white' },
+    { label: 'Championship Rank', value: `P${profile.position ?? '-'}`, icon: Trophy, color: profile.position === 1 ? 'text-yellow-500' : 'text-white' },
     { label: 'Total Points', value: profile.points, icon: PieChart, color: 'text-white' },
     { label: 'Race Wins', value: profile.wins, icon: Flag, color: 'text-yellow-400' },
     { label: 'Podium Finishes', value: profile.podiums, icon: Award, color: 'text-slate-300' },
@@ -109,33 +108,39 @@ const TeamProfilePage = () => {
 
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans">
-      
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-        
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
+
         {/* Back Link */}
-        <Link to="/stats" state={{ tab: 'constructors' }} className="inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white transition-colors mb-6">
+        <Link
+          to="/stats"
+          state={{ tab: 'constructors' }}
+          viewTransition
+          onMouseEnter={() => preloadRouteChunk('/stats')}
+          onClick={() => applyNavigationDirection(`/team/${id}`, '/stats')}
+          className="inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white transition-colors mb-6"
+        >
           <ArrowLeft size={16} /> Back to Championship Stats
         </Link>
 
         {/* Aggressive Hero Card */}
         <section className="relative rounded-lg p-8 md:p-12 mb-10 overflow-hidden bg-neutral-900/40 border border-neutral-800 backdrop-blur-md">
           {/* Neon Glow Effects based on Team Color */}
-          <div 
+          <div
             className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] rounded-full blur-[100px] opacity-20 pointer-events-none"
             style={{ backgroundColor: teamColor }}
           />
-          <div 
+          <div
             className="absolute bottom-[-20%] left-[-10%] w-[400px] h-[400px] rounded-full blur-[100px] opacity-10 pointer-events-none"
             style={{ backgroundColor: teamColor }}
           />
-          
+
           {/* Watermark Team Initial */}
           <div className="absolute right-4 bottom-[-10%] text-[10rem] md:text-[18rem] font-black text-white/2 leading-none select-none pointer-events-none italic transform -skew-x-12 whitespace-nowrap">
             {profile.name?.substring(0, 3).toUpperCase()}
           </div>
-          
+
           {/* Techy background pattern */}
-          <div 
+          <div
             className="absolute inset-0 opacity-[0.03] pointer-events-none"
             style={{
               backgroundImage: 'linear-gradient(45deg, #ffffff 1px, transparent 1px)',
@@ -146,20 +151,20 @@ const TeamProfilePage = () => {
           <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
             <div className="flex-1">
               <div className="flex items-center gap-4 mb-4">
-                {teamLogo && <img src={teamLogo} alt={profile.name} className="h-12 w-auto drop-shadow-xl" />}
+                {teamLogo && <img src={teamLogo} alt={profile.name} width={60} height={48} className="h-12 w-auto drop-shadow-xl" />}
                 <div className="h-6 w-px bg-neutral-700"></div>
                 <span className="text-sm font-black uppercase tracking-[0.3em] text-neutral-400">Constructor</span>
               </div>
-              
+
               <h1 className="text-5xl md:text-7xl font-black tracking-tight text-white italic flex flex-wrap items-baseline gap-4">
                 {profile.name}
               </h1>
-              
+
               <div className="mt-6 flex flex-wrap items-center gap-4">
                 <span className="px-4 py-1.5 bg-neutral-800 text-neutral-200 text-xs font-bold tracking-normal rounded-full border border-neutral-700">
                   {currentYear} FIA F1 World Championship
                 </span>
-                <span 
+                <span
                   className="px-4 py-1.5 text-xs font-bold tracking-normal rounded-full border"
                   style={{ borderColor: `${teamColor}40`, color: teamColor, backgroundColor: `${teamColor}10` }}
                 >
@@ -170,7 +175,7 @@ const TeamProfilePage = () => {
 
             {/* Championship Position Badge */}
             <div className="relative group shrink-0 mt-6 xl:mt-0">
-              <div 
+              <div
                 className="absolute inset-0 blur-xl opacity-30 group-hover:opacity-60 transition-opacity duration-500 rounded-full"
                 style={{ backgroundColor: profile.position === 1 ? '#eab308' : teamColor }}
               />
@@ -190,9 +195,8 @@ const TeamProfilePage = () => {
         {/* Key Stats Grid */}
         <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-10">
           {stats.map((stat, i) => {
-            const cardClass = `group relative bg-neutral-900/40 border border-neutral-800 rounded-2xl p-6 overflow-hidden w-full text-left transition-colors hover:bg-neutral-900/80 ${
-              stat.onOpen ? `cursor-pointer ${stat.hoverClass ?? ''}` : ''
-            }`;
+            const cardClass = `group relative bg-neutral-900/40 border border-neutral-800 rounded-2xl p-6 overflow-hidden w-full text-left transition-colors hover:bg-neutral-900/80 ${stat.onOpen ? `cursor-pointer ${stat.hoverClass ?? ''}` : ''
+              }`;
             const cardBody = (
               <>
                 <div className="absolute -right-4 -top-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -250,12 +254,12 @@ const TeamProfilePage = () => {
                   <span>{profile.drivers[1].name} ({profile.drivers[1].points_share}%)</span>
                 </div>
                 <div className="w-full bg-neutral-800 rounded-full h-3 overflow-hidden flex">
-                  <div 
-                    className="h-full transition-ui duration-500" 
+                  <div
+                    className="h-full transition-ui duration-500"
                     style={{ width: `${profile.drivers[0].points_share}%`, backgroundColor: teamColor }}
                   />
-                  <div 
-                    className="h-full bg-neutral-600 transition-ui duration-500" 
+                  <div
+                    className="h-full bg-neutral-600 transition-ui duration-500"
                     style={{ width: `${profile.drivers[1].points_share}%` }}
                   />
                 </div>
@@ -270,7 +274,7 @@ const TeamProfilePage = () => {
                   className="group bg-neutral-950/60 hover:bg-neutral-900 border border-neutral-800/80 hover:border-neutral-700 rounded-lg p-5 transition-ui flex items-center justify-between"
                 >
                   <div className="flex items-center gap-4">
-                    <div 
+                    <div
                       className="w-12 h-12 rounded-md flex items-center justify-center font-mono font-black text-lg text-white"
                       style={{ backgroundColor: `${teamColor}33`, border: `1px solid ${teamColor}66` }}
                     >
@@ -322,15 +326,15 @@ const TeamProfilePage = () => {
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={profile.progression} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
                 <defs>
-                    <linearGradient id="colorPts" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={teamColor} stopOpacity={0.6}/>
-                      <stop offset="95%" stopColor={teamColor} stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#262626" vertical={false} />
-                <XAxis dataKey="location" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickLine={false} axisLine={false} />
-                <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickLine={false} axisLine={false} />
-                <RechartsTooltip 
+                  <linearGradient id="colorPts" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={teamColor} stopOpacity={0.6} />
+                    <stop offset="95%" stopColor={teamColor} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#262626" vertical={false} />
+                <XAxis dataKey="location" stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 12 }} tickLine={false} axisLine={false} />
+                <YAxis stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 12 }} tickLine={false} axisLine={false} />
+                <RechartsTooltip
                   contentStyle={{ backgroundColor: 'rgba(15,15,15,0.95)', border: '1px solid #333', borderRadius: '12px', color: '#fff' }}
                   formatter={(val) => [`${val} PTS`, 'Cumulative Points']}
                   labelFormatter={(loc, items) => {
@@ -338,16 +342,16 @@ const TeamProfilePage = () => {
                     return row ? `${row.race_name} (+${row.points} pts)` : loc;
                   }}
                 />
-                <Area 
-                    type="monotone" 
-                    dataKey="cumulative_points" 
-                    stroke={teamColor} 
-                    strokeWidth={4} 
-                    fillOpacity={1}
-                    fill="url(#colorPts)"
-                    activeDot={{ r: 8, stroke: '#111', strokeWidth: 2, fill: teamColor }} 
-                  />
-                </AreaChart>
+                <Area
+                  type="monotone"
+                  dataKey="cumulative_points"
+                  stroke={teamColor}
+                  strokeWidth={4}
+                  fillOpacity={1}
+                  fill="url(#colorPts)"
+                  activeDot={{ r: 8, stroke: '#111', strokeWidth: 2, fill: teamColor }}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </section>
@@ -404,7 +408,7 @@ const TeamProfilePage = () => {
           />
         )}
 
-      </main>
+      </div>
     </div>
   );
 };

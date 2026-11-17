@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Trophy, Medal, AlertTriangle, ArrowLeftRight, Crown,
-  Database, Sparkles, ChevronDown,
+  Database, ChevronDown,
   Search, Zap, Swords, Flame, TrendingUp, Star,
   Download, Hash, Gauge, Scale, CircleDot, Flag, Users,
-  BarChart3, Shield, Minus, Crosshair, Ban
+  BarChart3, Shield, Minus, Crosshair, Ban, RefreshCw
 } from 'lucide-react';
+import EmptyState from '../components/ui/EmptyState';
 import { teamLogos, getDriverColor } from '../data/teamData';
 import { fetchChampionship, fetchDriverProfile } from '../services/api';
 import type { ChampionshipPayload, DriverProfilePayload } from '../services/api';
@@ -76,7 +77,7 @@ const incidentCount = (
  * Sprint-aware session rows identify drivers by FullName, while the
  * championship table can carry a shorter display name (e.g. FastF1's
  * "Andrea Kimi Antonelli" vs the table's "Kimi Antonelli"). Match on the FIA
- * abbreviation first — unique per driver — then fall back to a normalized
+ * abbreviation first - unique per driver - then fall back to a normalized
  * name comparison so every round maps to both drivers 100% of the time.
  */
 const normalizeDriverName = (value: unknown): string =>
@@ -127,9 +128,16 @@ const DriverSelector = ({
         setIsOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    if (isOpen) document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen]);
 
   const filteredDrivers = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -207,7 +215,7 @@ const DriverSelector = ({
       </button>
 
       {isOpen && (
-        <div 
+        <div
           id={listboxId}
           role="listbox"
           aria-labelledby={labelId}
@@ -249,11 +257,10 @@ const DriverSelector = ({
                     setIsOpen(false);
                     setFilter('');
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-ui ${
-                    isSelected
-                      ? 'bg-neutral-800/90 text-white border border-neutral-700'
-                      : 'hover:bg-neutral-900/80 text-neutral-300'
-                  }`}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-ui ${isSelected
+                    ? 'bg-neutral-800/90 text-white border border-neutral-700'
+                    : 'hover:bg-neutral-900/80 text-neutral-300'
+                    }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
@@ -386,7 +393,7 @@ const ComparePage = () => {
   const currentYear = new Date().getFullYear();
   const [activeTab, setActiveTab] = useState('overview');
 
-  const { data, isLoading, error } = useQuery<ChampionshipPayload>({
+  const { data, isLoading, error, refetch } = useQuery<ChampionshipPayload>({
     // Dedicated championship key: StatsPage caches the SQLite standings
     // (no session_results) under ['standings', year], and with the global
     // 5-minute staleTime that payload used to satisfy this query without a
@@ -679,9 +686,8 @@ const ComparePage = () => {
   }, [driver1, driver2, data?.session_results]);
 
   // The centre badge is the race-by-race head-to-head record (R1..R17
-  // winners from the battle log), not a count of the metric bars above —
-  // that is what "Race H2H" promises, and it stays consistent with WINS and
-  // the DriverProfilePage results.
+  // winners from the battle log), not a count of the metric bars above,
+  // so it stays consistent with WINS and DriverProfilePage results.
   const h2hScore = useMemo(() => {
     let score1 = 0;
     let score2 = 0;
@@ -737,26 +743,26 @@ const ComparePage = () => {
         />
       )}
 
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
         <header className="mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800/80 pb-6">
             <div>
               <div className="flex items-center gap-2 mb-2 font-mono text-[11px] text-neutral-400">
                 <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300">
-                  <Database size={12} className="text-red-500" />
-                  SQLITE TELEMETRY COMPARATOR
+                  <Database size={12} className="text-red-500" aria-hidden="true" />
+                  FASTF1 + OPENF1 STANDINGS
                 </span>
                 <span className="flex items-center gap-1 px-2 py-1 rounded-md bg-neutral-900/60 border border-neutral-800/80 text-cyan-400">
-                  <Zap size={12} className="" />
+                  <Zap size={12} aria-hidden="true" />
                   HEAD-TO-HEAD DUEL
                 </span>
               </div>
               <h1 className="text-3xl md:text-5xl font-black tracking-tight italic flex items-center gap-3">
-                <Swords className="text-red-500 " size={38} />
-                Driver <span className=" text-chalk">Comparison</span>
+                <Swords className="text-red-500" size={38} aria-hidden="true" />
+                Driver <span className="text-chalk">Comparison</span>
               </h1>
-              <p className="text-neutral-400 mt-1 text-xs md:text-sm font-medium">
-                Direct head-to-head performance telemetry & championship statistics comparison.
+              <p className="text-neutral-300 mt-1 text-xs md:text-sm font-medium">
+                Direct head-to-head performance telemetry &amp; championship statistics comparison.
               </p>
             </div>
 
@@ -764,23 +770,23 @@ const ComparePage = () => {
               <button
                 type="button"
                 onClick={handleSwapDrivers}
-                className="flex items-center gap-2 px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-800 hover:border-neutral-700 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-ui shadow-lg"
+                className="min-h-10 flex items-center gap-2 px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-800 hover:border-neutral-700 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-ui shadow-lg"
                 title="Swap Drivers"
               >
-                <ArrowLeftRight size={14} className="text-red-400" /> Swap Positions
+                <ArrowLeftRight size={14} className="text-red-400" aria-hidden="true" /> Swap Positions
               </button>
               <Link
                 to="/stats"
-                className="flex items-center gap-2 px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-800 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-ui"
+                className="min-h-10 flex items-center gap-2 px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-800 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-ui"
               >
-                <Trophy size={14} className="text-yellow-500" /> Full Standings
+                <Trophy size={14} className="text-yellow-400" aria-hidden="true" /> Full Standings
               </Link>
             </div>
           </div>
         </header>
 
         {isLoading && (
-          <div className="space-y-6 motion-safe:animate-pulse">
+          <div className="space-y-6 motion-safe:animate-pulse" role="status" aria-label="Loading comparison data">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="h-64 bg-neutral-900/40 border border-neutral-800 rounded-lg" />
               <div className="h-64 bg-neutral-900/40 border border-neutral-800 rounded-lg" />
@@ -791,12 +797,30 @@ const ComparePage = () => {
 
         {error && (
           <div className="bg-red-950/40 border border-red-500/50 rounded-lg p-8 text-center max-w-lg mx-auto mb-8 shadow-xl">
-            <AlertTriangle className="text-red-500 mx-auto mb-4" size={36} />
-            <h3 className="font-bold text-red-400 text-lg uppercase tracking-wider">
+            <AlertTriangle className="text-red-400 mx-auto mb-4" size={36} aria-hidden="true" />
+            <h2 className="font-bold text-red-300 text-lg uppercase tracking-wider">
               Failed to load comparison data
-            </h3>
-            <p className="text-neutral-400 text-xs mt-2">{error.message}</p>
+            </h2>
+            <p className="text-neutral-300 text-xs mt-2">{error.message}</p>
+            <button
+              type="button"
+              onClick={() => {
+                void refetch();
+              }}
+              className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-md bg-red-600 hover:bg-red-500 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white transition-colors"
+            >
+              <RefreshCw size={14} aria-hidden="true" /> Retry
+            </button>
           </div>
+        )}
+
+        {!isLoading && !error && drivers.length < 2 && (
+          <EmptyState
+            icon={Users}
+            title="Comparison Awaiting Standings"
+            description="At least two classified drivers are required to compare season head-to-head metrics."
+            className="min-h-[320px] rounded-lg border border-neutral-800 bg-neutral-900/40"
+          />
         )}
 
         {!isLoading && driver1 && driver2 && (
@@ -854,8 +878,8 @@ const ComparePage = () => {
                 <div className="absolute -right-10 -top-10 w-32 h-32 rounded-full blur-[60px] opacity-10 pointer-events-none" style={{ backgroundColor: d1Color }} />
 
                 <div className="flex items-center gap-3 mb-3">
-                  {teamLogos[driver1.team] && <img src={teamLogos[driver1.team]} alt={driver1.team} className="h-5 w-auto object-contain opacity-70" />}
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">{driver1.team}</span>
+                  {teamLogos[driver1.team] && <img src={teamLogos[driver1.team]} alt={driver1.team} width={20} height={20} className="h-5 w-auto object-contain opacity-70" />}
+                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-300">{driver1.team}</span>
                   <span className="font-mono text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-sm text-neutral-300 flex items-center gap-1">
                     <Hash size={10} />{driver1.driverNumber}
                   </span>
@@ -881,8 +905,7 @@ const ComparePage = () => {
 
               <div className="xl:col-span-1 flex flex-col items-center justify-center text-center py-2">
                 <div className="w-14 h-14 rounded-full bg-linear-to-tr from-red-600 to-orange-500 font-black text-white flex items-center justify-center shadow-lg shadow-red-600/30 text-base font-mono tracking-tighter relative">
-                  <Swords size={22} />
-                  <div className="absolute inset-0 rounded-full bg-red-500/20 motion-safe:animate-ping" />
+                  <Swords size={22} aria-hidden="true" />
                 </div>
                 <div className="mt-3 text-center">
                   <span className="text-[11px] uppercase font-bold text-neutral-500 tracking-wider block">Race H2H</span>
@@ -907,8 +930,8 @@ const ComparePage = () => {
                 <div className="absolute -left-10 -top-10 w-32 h-32 rounded-full blur-[60px] opacity-10 pointer-events-none" style={{ backgroundColor: d2Color }} />
 
                 <div className="flex items-center gap-3 mb-3 justify-end xl:justify-start">
-                  {teamLogos[driver2.team] && <img src={teamLogos[driver2.team]} alt={driver2.team} className="h-5 w-auto object-contain opacity-70" />}
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">{driver2.team}</span>
+                  {teamLogos[driver2.team] && <img src={teamLogos[driver2.team]} alt={driver2.team} width={20} height={20} className="h-5 w-auto object-contain opacity-70" />}
+                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-300">{driver2.team}</span>
                   <span className="font-mono text-xs font-bold bg-neutral-800 px-2 py-0.5 rounded-sm text-neutral-300 flex items-center gap-1">
                     <Hash size={10} />{driver2.driverNumber}
                   </span>
@@ -934,27 +957,29 @@ const ComparePage = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex flex-wrap gap-2">
+              <div role="group" aria-label="Comparison views" className="flex flex-wrap gap-2">
                 {tabs.map((t) => (
                   <button
                     key={t.key}
+                    type="button"
+                    aria-pressed={activeTab === t.key}
                     onClick={() => setActiveTab(t.key)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-ui duration-200 ${
-                      activeTab === t.key
-                        ? 'bg-red-600/90 text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] border border-red-500'
-                        : 'bg-neutral-900/60 text-neutral-400 hover:text-white hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-600'
-                    }`}
+                    className={`min-h-10 flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-ui duration-200 ${activeTab === t.key
+                      ? 'bg-red-600/90 text-white shadow-[0_0_15px_rgba(220,38,38,0.3)] border border-red-500'
+                      : 'bg-neutral-900/60 text-neutral-300 hover:text-white hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-600'
+                      }`}
                   >
-                    <t.icon size={14} />
+                    <t.icon size={14} aria-hidden="true" />
                     {t.label}
                   </button>
                 ))}
               </div>
               <button
+                type="button"
                 onClick={handleExportPNG}
-                className="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold py-2.5 px-4 rounded-md transition-ui shadow-md hover:shadow-lg border border-neutral-700 hover:border-neutral-600 uppercase tracking-wider"
+                className="min-h-10 flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold py-2.5 px-4 rounded-md transition-ui shadow-md hover:shadow-lg border border-neutral-700 hover:border-neutral-600 uppercase tracking-wider"
               >
-                <Download size={14} /> Export PNG
+                <Download size={14} aria-hidden="true" /> Export PNG
               </button>
             </div>
 
@@ -1020,7 +1045,7 @@ const ComparePage = () => {
                         Points Trajectory Duel
                       </h3>
                       <p className="text-xs text-neutral-400 mt-1 flex items-center gap-1.5">
-                        <Sparkles size={12} className="text-neutral-500" /> Round-by-round cumulative championship points
+                        <TrendingUp size={12} className="text-neutral-500" aria-hidden="true" /> Round-by-round cumulative championship points
                       </p>
                     </div>
                     <div className="flex items-center gap-4 text-xs font-bold">
@@ -1043,8 +1068,8 @@ const ComparePage = () => {
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#262626" vertical={false} />
-                        <XAxis dataKey="location" stroke="#666" tick={{ fill: '#888', fontSize: 11 }} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 11 }} tickLine={false} axisLine={false} />
+                        <XAxis dataKey="location" stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 11 }} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 11 }} tickLine={false} axisLine={false} />
                         <RechartsTooltip
                           contentStyle={{ backgroundColor: 'rgba(15,15,15,0.95)', border: '1px solid #333', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
                           formatter={(val) => [`${val} PTS`, 'Points']}
@@ -1201,7 +1226,7 @@ const ComparePage = () => {
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };

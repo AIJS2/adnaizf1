@@ -325,11 +325,12 @@ const GhostRacePage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-neutral-900/50 backdrop-blur-xl border border-white/5 rounded-2xl p-4">
           {/* Race Round Picker */}
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
+            <label htmlFor="ghost-round-select" className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
               Circuit / Grand Prix
             </label>
             <div className="relative">
               <select
+                id="ghost-round-select"
                 value={selectedRound}
                 onChange={(e) => {
                   setSelectedRound(Number(e.target.value));
@@ -353,11 +354,12 @@ const GhostRacePage: React.FC = () => {
 
           {/* Driver A Picker */}
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
+            <label htmlFor="ghost-driver-a" className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
               Driver 1 (Car A)
             </label>
             <div className="relative">
               <select
+                id="ghost-driver-a"
                 value={driverA}
                 onChange={(e) => {
                   setDriverA(e.target.value);
@@ -368,12 +370,12 @@ const GhostRacePage: React.FC = () => {
                 {availableDrivers.length > 0
                   ? availableDrivers.map((d) => (
                       <option key={d.abbreviation} value={d.abbreviation}>
-                        {d.abbreviation} — {d.full_name}
+                        {d.abbreviation} - {d.full_name}
                       </option>
                     ))
                   : Object.keys(DRIVER_TEAM_COLORS_2026).map((code) => (
                       <option key={code} value={code}>
-                        {code} — {DRIVER_TEAM_COLORS_2026[code].team}
+                        {code} - {DRIVER_TEAM_COLORS_2026[code].team}
                       </option>
                     ))}
               </select>
@@ -386,11 +388,12 @@ const GhostRacePage: React.FC = () => {
 
           {/* Driver B Picker */}
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
+            <label htmlFor="ghost-driver-b" className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
               Driver 2 (Car B)
             </label>
             <div className="relative">
               <select
+                id="ghost-driver-b"
                 value={driverB}
                 onChange={(e) => {
                   setDriverB(e.target.value);
@@ -401,12 +404,12 @@ const GhostRacePage: React.FC = () => {
                 {availableDrivers.length > 0
                   ? availableDrivers.map((d) => (
                       <option key={d.abbreviation} value={d.abbreviation}>
-                        {d.abbreviation} — {d.full_name}
+                        {d.abbreviation} - {d.full_name}
                       </option>
                     ))
                   : Object.keys(DRIVER_TEAM_COLORS_2026).map((code) => (
                       <option key={code} value={code}>
-                        {code} — {DRIVER_TEAM_COLORS_2026[code].team}
+                        {code} - {DRIVER_TEAM_COLORS_2026[code].team}
                       </option>
                     ))}
               </select>
@@ -419,14 +422,14 @@ const GhostRacePage: React.FC = () => {
         </div>
 
         {/* Telemetry Status Banner */}
-        <div className="flex items-center justify-between px-4 py-2.5 mb-6 rounded-xl border border-white/5 bg-neutral-900/30 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 mb-6 rounded-xl border border-white/5 bg-neutral-900/30 text-xs">
           <div className="flex items-center gap-2">
             <Radio
               size={14}
-              className={isSimulated ? 'text-amber-400 animate-pulse' : 'text-emerald-400 animate-pulse'}
+              className={`${isSimulated ? 'text-amber-400' : 'text-emerald-400'} ${isPlaying ? 'motion-safe:animate-pulse' : ''}`}
             />
             <span className="font-bold text-white">
-              {isSimulated ? 'Synthesized High-Fidelity Physics Duel' : 'FastF1 Official Session Telemetry'}
+              {isSimulated ? 'Synthesized Physics Demo (official telemetry pending)' : 'FastF1 Official Session Telemetry'}
             </span>
             <span className="text-neutral-500 hidden sm:inline">
               · {circuitGeom?.name || activeRace?.circuit || 'Circuit'} ({telemetryPoints.length} points)
@@ -600,7 +603,7 @@ const GhostRacePage: React.FC = () => {
                     r={Math.max(14, trackDimensions.width * 0.024)}
                     fill={colorB}
                     opacity={0.25}
-                    className="animate-pulse"
+                    className={isPlaying ? 'motion-safe:animate-pulse' : undefined}
                   />
                   {/* Solid core */}
                   <circle
@@ -630,7 +633,7 @@ const GhostRacePage: React.FC = () => {
                     r={Math.max(16, trackDimensions.width * 0.026)}
                     fill={colorA}
                     opacity={0.35}
-                    className="animate-pulse"
+                    className={isPlaying ? 'motion-safe:animate-pulse' : undefined}
                   />
                   {/* Solid core */}
                   <circle
@@ -747,12 +750,13 @@ const GhostRacePage: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="Replay lap progress"
               min={0}
               max={1}
               step={0.001}
               value={progress}
               onChange={handleScrubberChange}
-              className="w-full h-2.5 bg-neutral-950 rounded-lg appearance-none cursor-pointer accent-red-600 border border-neutral-800 focus:outline-none"
+              className="w-full h-2.5 bg-neutral-950 rounded-lg appearance-none cursor-pointer accent-red-600 border border-neutral-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
             />
           </div>
 

@@ -169,8 +169,8 @@ def process_driver_profile(champ_data: dict, year: int, driver_id: str):
                     "poles": _safe_int(driver.get("poles", 0)),
                     "best_finish": None,
                     "avg_finish": None,
-                    "dnfs": 0,
-                    "dnss": 0,
+                    "dnfs": _safe_int(driver.get("dnfs", 0)),
+                    "dnss": _safe_int(driver.get("dnss", 0)),
                     "race_dnfs": 0,
                     "sprint_dnfs": 0,
                     "race_dnss": 0,
@@ -285,7 +285,7 @@ def process_driver_profile(champ_data: dict, year: int, driver_id: str):
 
         def _teammate_position(tm_row):
             if not tm_row:
-                return "—"
+                return "-"
             if is_dns_status(tm_row.get("Status")):
                 return "DNS"
             if is_dnf_classified(
@@ -488,28 +488,49 @@ def process_team_profile(champ_data: dict, year: int, team_id: str):
         drivers = [
             d for d in champ_data.get("drivers", []) if d.get("team") == team_name
         ]
+        session_results = champ_data.get("session_results", [])
+
+        team_points_by_driver: dict[str, float] = {}
+        if session_results:
+            for r in session_results:
+                if r.get("TeamName") == team_name and r.get("SessionType") in (
+                    "R",
+                    "Sprint",
+                ):
+                    fname = str(r.get("FullName") or "")
+                    if fname:
+                        team_points_by_driver[fname] = team_points_by_driver.get(
+                            fname, 0.0
+                        ) + _safe_float(r.get("Points", 0))
 
         # A team on 0 points must not divide by zero; the share is simply 0%.
-        total_team_points = max(_safe_float(team.get("points", 0)), 1.0)
+        raw_team_points = _safe_float(team.get("points", 0))
+        total_team_points = max(raw_team_points, 1.0)
 
         team_drivers = []
         for d in drivers:
-            share = round(
-                (_safe_float(d.get("points", 0)) / total_team_points) * 100, 1
+            d_name = d.get("name", "")
+            drv_team_pts = (
+                team_points_by_driver.get(d_name, 0.0)
+                if session_results
+                else _safe_float(d.get("points", 0))
+            )
+            share = (
+                round(min((drv_team_pts / total_team_points) * 100.0, 100.0), 1)
+                if raw_team_points > 0
+                else 0.0
             )
             team_drivers.append(
                 {
-                    "name": d.get("name", ""),
+                    "name": d_name,
                     "id": d.get("id", ""),
                     "abbreviation": d.get("abbreviation", ""),
                     "driver_number": _safe_int(d.get("driver_number", 0)),
-                    "points": _safe_float(d.get("points", 0)),
+                    "points": drv_team_pts if session_results else _safe_float(d.get("points", 0)),
                     "position": _safe_int(d.get("position", 0)),
                     "points_share": share,
                 }
             )
-
-        session_results = champ_data.get("session_results", [])
 
         if not session_results or len(session_results) == 0:
             return clean_nans(
@@ -520,8 +541,8 @@ def process_team_profile(champ_data: dict, year: int, team_id: str):
                     "points": _safe_float(team.get("points", 0)),
                     "wins": _safe_int(team.get("wins", 0)),
                     "podiums": _safe_int(team.get("podiums", 0)),
-                    "dnfs": 0,
-                    "dnss": 0,
+                    "dnfs": _safe_int(team.get("dnfs", 0)),
+                    "dnss": _safe_int(team.get("dnss", 0)),
                     "race_dnfs": 0,
                     "sprint_dnfs": 0,
                     "race_dnss": 0,

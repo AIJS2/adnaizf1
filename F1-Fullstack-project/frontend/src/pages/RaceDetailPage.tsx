@@ -7,6 +7,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Trophy, Calendar, Activity, TrendingUp, Wrench, Route, Gauge, Sun, List, LayoutGrid, Timer, Flag, Clock, ChevronDown } from 'lucide-react';
 import { API_URL } from '../config';
 import { TrackMap } from '../components/ui/TrackMap';
+import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 
 // Lazy loaded heavy chart and telemetry components
 const TelemetryTab = lazy(() => import('../components/ui/TelemetryTab'));
@@ -53,6 +54,12 @@ const ALL_POSSIBLE_TABS = [
   'Qualifying', 'Starting Grid', 'Race', 'Lap Chart',
   'Race Progression', 'Lap Times', 'Tyre Strategy', 'Speed & Sectors', 'Weather Data', 'Live Feed',
   'Lap Telemetry'
+];
+
+const SESSION_TAB_NAMES = [
+  'Practice 1', 'Practice 2', 'Practice 3',
+  'Sprint Qualifying', 'Sprint Grid', 'Sprint',
+  'Qualifying', 'Starting Grid', 'Race'
 ];
 
 interface ResultWithFastestLap extends SessionResultRow {
@@ -163,11 +170,6 @@ function RaceDetailPage() {
     return () => window.removeEventListener('keydown', handler);
   }, [activeTab, availableTabs]);
 
-  const SESSION_TAB_NAMES = [
-    'Practice 1', 'Practice 2', 'Practice 3',
-    'Sprint Qualifying', 'Sprint Grid', 'Sprint',
-    'Qualifying', 'Starting Grid', 'Race'
-  ];
   const sessionTabs = useMemo(
     () => availableTabs.filter(t => SESSION_TAB_NAMES.includes(t)),
     [availableTabs]
@@ -179,8 +181,7 @@ function RaceDetailPage() {
 
   const SkeletonLoader = () => (
     <div className="bg-neutral-950 min-h-screen text-white font-sans motion-safe:animate-pulse">
-      
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
         <div className="flex flex-col sm:flex-row justify-between sm:items-end mb-8 gap-4">
           <div>
             <div className="h-4 w-40 bg-neutral-800 rounded-sm mb-4"></div>
@@ -205,7 +206,7 @@ function RaceDetailPage() {
         <div className="mt-4 text-center text-neutral-500">
           Fetching comprehensive F1 data… this might take 1-2 minutes if cache is cold.
         </div>
-      </main>
+      </div>
     </div>
   );
 
@@ -317,23 +318,26 @@ function RaceDetailPage() {
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans relative">
       {/* Backgrounds */}
-      <div className="fixed inset-0 bg-[url('https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center bg-no-repeat opacity-[0.08] pointer-events-none mix-blend-luminosity"></div>
-      <div className="fixed inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10 pointer-events-none mix-blend-overlay"></div>
       <div className="fixed inset-0 bg-linear-to-b from-red-900/10 via-neutral-950/80 to-neutral-950 pointer-events-none"></div>
 
-      
-      <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10 relative z-10">
 
         {/* Header */}
         <section className="flex flex-col xl:flex-row justify-between xl:items-end mb-10 gap-6 relative">
           <div className="absolute -left-10 -top-10 w-32 h-32 bg-red-500/20 blur-[60px] rounded-full pointer-events-none"></div>
           <div>
-            <Link to="/races" className="inline-flex items-center gap-1.5 text-sm text-red-500 hover:text-red-400 mb-3 font-bold uppercase tracking-wider transition-colors">
-              ← Back to Calendar
+            <Link
+              to="/races"
+              viewTransition
+              onMouseEnter={() => preloadRouteChunk('/races')}
+              onClick={() => applyNavigationDirection(`/race/${year}/${round}`, '/races')}
+              className="inline-flex items-center gap-1.5 text-sm text-red-500 hover:text-red-400 mb-3 font-bold uppercase tracking-wider transition-colors"
+            >
+              Back to Calendar
             </Link>
-            <h2 className="text-4xl md:text-6xl font-black tracking-tighter italic transform -skew-x-6">
+            <h1 className="text-4xl md:text-6xl font-black tracking-tighter italic transform -skew-x-6">
               {raceData?.race_info.name}
-            </h2>
+            </h1>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm shrink-0">
             {((isFetching && Boolean(data)) || raceData?._cache_state === 'revalidating') && (
@@ -419,7 +423,7 @@ function RaceDetailPage() {
                   <span className="text-xs font-black text-neutral-400 uppercase tracking-wider">Round</span>
                 </div>
                 <div className="text-2xl font-black text-white mb-1">
-                  R{String(round ?? '—').padStart(2, '0')}
+                  R{String(round ?? '-').padStart(2, '0')}
                 </div>
                 <div className="text-sm text-neutral-400">
                   <span className={
@@ -455,13 +459,15 @@ function RaceDetailPage() {
 
           {sessionTabs.length > 0 && (
             <div>
-              <h3 className="text-[11px] font-black text-neutral-500 uppercase tracking-[0.2em] mb-2 ml-2">Official Sessions</h3>
-              <div className="flex items-center gap-2 py-1.5 overflow-x-auto no-scrollbar">
+              <h2 className="text-[11px] font-black text-neutral-500 uppercase tracking-[0.2em] mb-2 ml-2">Official Sessions</h2>
+              <div role="group" aria-label="Official Sessions" className="flex items-center gap-2 py-1.5 overflow-x-auto no-scrollbar">
                 {sessionTabs.map(tab => {
                   const isActive = activeTab === tab;
                   return (
                     <button
                       key={tab}
+                      type="button"
+                      aria-pressed={isActive}
                       onClick={() => setActiveTab(tab)}
                       className={`group flex items-center gap-2 py-2 px-4 text-xs font-bold uppercase tracking-wider whitespace-nowrap rounded-lg ${
                         isActive
@@ -480,13 +486,15 @@ function RaceDetailPage() {
 
           {telemetryTabs.length > 0 && (
             <div>
-              <h3 className="text-[11px] font-black text-neutral-500 uppercase tracking-[0.2em] mb-2 ml-2">Data & Telemetry</h3>
-              <div className="flex flex-wrap items-center gap-2 py-1.5">
+              <h2 className="text-[11px] font-black text-neutral-500 uppercase tracking-[0.2em] mb-2 ml-2">Data & Telemetry</h2>
+              <div role="group" aria-label="Data and Telemetry" className="flex flex-wrap items-center gap-2 py-1.5">
                 {telemetryTabs.map(tab => {
                   const isActive = activeTab === tab;
                   return (
                     <button
                       key={tab}
+                      type="button"
+                      aria-pressed={isActive}
                       onClick={() => setActiveTab(tab)}
                       className={`group flex items-center gap-2 py-2 px-4 text-xs font-bold uppercase tracking-wider whitespace-nowrap rounded-lg ${
                         isActive
@@ -507,12 +515,12 @@ function RaceDetailPage() {
         {/* Main Content Area */}
         <section className="mb-12">
           <div className="bg-neutral-900/40 backdrop-blur-xl border border-neutral-800/80 shadow-2xl rounded-lg overflow-hidden">
-            <Suspense fallback={<div className="p-12 text-center text-neutral-400 font-mono animate-pulse">Loading session view…</div>}>
+            <Suspense fallback={<div className="p-12 text-center text-neutral-400 font-mono motion-safe:animate-pulse">Loading session view…</div>}>
               {renderActiveContent()}
             </Suspense>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

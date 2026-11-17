@@ -1,13 +1,8 @@
-version: '3.8'
-
 services:
   redis:
     image: redis:7-alpine
     container_name: f1-redis
-    # Redis tidak diexpose ke host.
-    # Untuk debug lokal sementara, bisa tambah mapping ports berikut:
-    # ports:
-    #   - "6379:6379"
+    # Redis is kept internal to the Docker network by default.
     volumes:
       - redis_data:/data
     restart: unless-stopped
@@ -27,17 +22,17 @@ services:
       context: ./Backend
       dockerfile: Dockerfile
     container_name: f1-backend
-    # Port 8000 hanya dipakai internal oleh Docker network.
-    # Akses publik lewat nginx (frontend container) di port 80.
     expose:
       - "8000"
     env_file:
-      - ./Backend/.env
+      - path: ./Backend/.env
+        required: false
     environment:
       - REDIS_URL=redis://redis:6379/0
       - ENVIRONMENT=production
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://localhost,https://analyziz.my.id}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost,https://analyziz.my.id}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,10.0.0.0/8}
       - API_KEY=${API_KEY:-}
     volumes:
       - backend_logs:/app/logs
@@ -45,6 +40,12 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     logging:
       driver: "json-file"
@@ -57,16 +58,20 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        # Empty = relative. The browser then calls the same origin and nginx
-        # proxies /api/ + /ws/ to the backend. Baking an absolute localhost URL
-        # here (the old `http://localhost:5173`) made every remote/deployed client
-        # call its OWN 127.0.0.1 and fail.
+        # Empty = relative origin; nginx proxies /api/ and /ws/ to backend.
         VITE_API_URL: ${VITE_API_URL:-}
     container_name: f1-frontend
     ports:
       - "5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
     volumes:
       - nginx_cache:/var/cache/nginx/f1_api_cache

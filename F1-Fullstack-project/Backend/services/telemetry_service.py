@@ -10,8 +10,11 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from config.cache import _CACHE_DIR
 from services import openf1_telemetry
 from services.fastf1_safe import (
+    MAX_ROUND,
+    clean_nans,
     has_rows,
     is_valid_year,
     load_event_schedule,
@@ -23,13 +26,8 @@ from services.canonical_circuits import interpolate_canonical_coords
 
 TELEMETRY_LOAD_KWARGS = dict(telemetry=True, laps=True, weather=False, messages=False)
 
-# F1's archive has no lap timing for most 2026 rounds, and every FastF1
-# session.load() pays the failed network requests again (FastF1 does not cache
-# negative results). Remember that verdict for a day so a second driver
-# comparison for the same round goes straight to OpenF1 instead of waiting out
-# the same timeouts.
 _FASTF1_GAP_TTL_SECONDS = 24 * 60 * 60
-_FASTF1_GAP_DIR = "cache"
+_FASTF1_GAP_DIR = _CACHE_DIR
 
 
 @dataclass
@@ -438,13 +436,15 @@ def _assemble_payload(
         c_idx = pt["distance"] // chunk_size
         pt["dominant_driver"] = chunk_winners.get(c_idx, valid_drivers[0])
 
-    return {
-        "drivers": valid_drivers,
-        "driver_info": driver_data,
-        "telemetry": data_points,
-        "unavailable_drivers": list(unavailable.keys()),
-        "unavailable_reasons": unavailable,
-    }
+    return clean_nans(
+        {
+            "drivers": valid_drivers,
+            "driver_info": driver_data,
+            "telemetry": data_points,
+            "unavailable_drivers": list(unavailable.keys()),
+            "unavailable_reasons": unavailable,
+        }
+    )
 
 
 def _ingest_openf1_frames(
@@ -560,7 +560,12 @@ def _process_telemetry_compare(
     year: int, round_number: int, driver_list: list, lap: Optional[int] = None
 ):
     # Validate before spending a network round-trip on an impossible request.
-    if not is_valid_year(year) or not isinstance(round_number, int) or round_number < 1:
+    if (
+        not is_valid_year(year)
+        or not isinstance(round_number, int)
+        or round_number < 1
+        or round_number > MAX_ROUND
+    ):
         return _build_empty_payload(
             f"Round {round_number} is not a valid race round for {year}.",
             driver_list,
@@ -814,6 +819,9 @@ def process_telemetry_compare(
     year: int, round_number: int, driver_list: list, lap: Optional[int] = None
 ):
     """Share one in-flight telemetry computation between concurrent callers."""
+    driver_list = list(
+        dict.fromkeys(str(d).strip().upper() for d in driver_list if str(d).strip())
+    )
     key = _telemetry_flight_key(year, round_number, driver_list, lap)
     with _telemetry_flights_guard:
         flight = _telemetry_flights.get(key)
@@ -846,7 +854,12 @@ def process_telemetry_compare(
 
 def get_telemetry_drivers_list(year: int, round_number: int):
     """Drivers who contested a race. Returns [] when the session has no data."""
-    if not is_valid_year(year) or not isinstance(round_number, int) or round_number < 1:
+    if (
+        not is_valid_year(year)
+        or not isinstance(round_number, int)
+        or round_number < 1
+        or round_number > MAX_ROUND
+    ):
         return []
 
     lock = _get_session_lock(year, round_number)

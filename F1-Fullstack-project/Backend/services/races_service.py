@@ -2,6 +2,7 @@ import logging
 import pandas as pd
 
 from services.fastf1_safe import (
+    clean_nans,
     has_rows,
     is_valid_year,
     load_event_schedule,
@@ -146,4 +147,4 @@ def compute_fastf1_all_races(year: int):
 
         all_races_data.append(race_info)
 
-    return all_races_data
+    return clean_nans(all_races_data)

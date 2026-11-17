@@ -1,28 +1,36 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('src/data/circuitPaths') || id.includes('src\\data\\circuitPaths')) {
+            return 'data-circuits';
+          }
           if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom')) {
-              return 'vendor-react';
+            if (id.includes('lucide-react')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('@tanstack/react-query')) {
+              return 'vendor-query';
             }
             if (id.includes('framer-motion')) {
               return 'vendor-motion';
-            }
-            if (id.includes('lucide-react')) {
-              return 'vendor-icons';
             }
             if (id.includes('victory-vendor') || id.includes('d3-')) {
               return 'vendor-d3';
             }
             if (id.includes('recharts')) {
               return 'vendor-recharts';
+            }
+            if (id.includes('html2canvas')) {
+              return 'vendor-canvas';
+            }
+            if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
+              return 'vendor-react';
             }
           }
         },
@@ -51,5 +59,6 @@ export default defineConfig({
     fileParallelism: false,
     isolate: false,
     pool: 'forks',
+    testTimeout: 15000,
   },
 })

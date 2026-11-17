@@ -56,10 +56,16 @@ def _find_next_session(schedule: pd.DataFrame, now_utc: pd.Timestamp):
 
         for i in range(1, 6):
             session_name_col = f"Session{i}"
-            session_date_col = f"Session{i}Date"
-            if session_date_col in event and pd.notna(event[session_date_col]):
+            utc_col = f"Session{i}DateUtc"
+            local_col = f"Session{i}Date"
+            raw_session_date = None
+            if utc_col in event and pd.notna(event[utc_col]):
+                raw_session_date = event[utc_col]
+            elif local_col in event and pd.notna(event[local_col]):
+                raw_session_date = event[local_col]
+            if raw_session_date is not None:
                 try:
-                    session_date = pd.to_datetime(event[session_date_col], utc=True)
+                    session_date = pd.to_datetime(raw_session_date, utc=True)
                 except (TypeError, ValueError):
                     continue
                 if session_date > now_utc:
@@ -162,14 +168,15 @@ def _build_driver_standings(
             total_team_standings, last_race_team_points, on="TeamName", how="left"
         )
         dashboard_teams["points_last_race"] = (
-            dashboard_teams["points_last_race"].fillna(0).astype(int)
+            dashboard_teams["points_last_race"].fillna(0.0).astype(float).round(2)
         )
     else:
         dashboard_teams = total_team_standings.copy()
-        dashboard_teams["points_last_race"] = 0
+        dashboard_teams["points_last_race"] = 0.0
 
+    dashboard_teams["Points"] = dashboard_teams["Points"].astype(float).round(2)
     dashboard_teams = dashboard_teams.sort_values(
-        by="Points", ascending=False
+        by=["Points", "wins"], ascending=[False, False]
     ).reset_index(drop=True)
     dashboard_teams.rename(
         columns={"TeamName": "name", "Points": "points"}, inplace=True
@@ -334,6 +341,12 @@ def compute_fastf1_dashboard(year: int):
         final_data["team_standings"] = dashboard_teams.to_dict(orient="records")
     if dashboard_drivers is not None:
         final_data["driver_standings"] = dashboard_drivers.to_dict(orient="records")
+    if (
+        dashboard_teams is None
+        and dashboard_drivers is None
+        and not completed_races.empty
+    ):
+        final_data["status"] = "unavailable"
 
     next_race_event = _find_next_session(schedule, now_utc)
     if next_race_event:

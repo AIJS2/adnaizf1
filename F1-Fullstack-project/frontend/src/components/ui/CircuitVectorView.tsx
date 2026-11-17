@@ -1,5 +1,5 @@
 import { useMemo, useCallback, useState } from 'react';
-import { Compass } from 'lucide-react';
+import { Compass, Lightbulb } from 'lucide-react';
 import { Track3D } from './Track3D';
 import {
   CircuitLookup,
@@ -482,7 +482,7 @@ export function CircuitVectorView({
             data-testid="corner-click-hint"
             className="absolute top-3 left-3 z-20 pointer-events-none hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-950/80 border border-neutral-800/80 text-[11px] text-neutral-400 font-medium backdrop-blur-xs shadow-md"
           >
-            <span className="text-amber-400">💡</span> Click any turn for iconic lore & telemetry
+            <Lightbulb size={12} className="text-amber-400" aria-hidden="true" /> Click any turn for iconic lore & telemetry
           </div>
         )}
 
@@ -518,6 +518,8 @@ export function CircuitVectorView({
         <img
           src={fallbackImg}
           alt={`Track map for ${circuitName}`}
+          width={260}
+          height={180}
           className="max-h-[170px] sm:max-h-[195px] w-auto max-w-full object-contain invert transition-transform duration-500 hover:scale-105"
         />
       </Track3D>

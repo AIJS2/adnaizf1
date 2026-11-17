@@ -14,7 +14,17 @@ export interface LiveTimingFeed {
 const EMPTY_DATA: LiveTimingData = {
   lines: [],
   trackStatus: 'GREEN',
-  weather: { air: '--', track: '--', humidity: '--', rain: '--' },
+  weather: {
+    air: '--',
+    track: '--',
+    humidity: '--',
+    rain: '--',
+    rainfall: false,
+    wind_speed: '--',
+    wind_kph: '--',
+    wind_direction: '--',
+    pressure: '--',
+  },
   messages: [],
   radio: [],
   status: 'no_session',
@@ -24,12 +34,13 @@ const EMPTY_DATA: LiveTimingData = {
   circuit: null,
   lap: null,
   total_laps: null,
+  clock: { utc: '', remaining: '', extrapolating: false },
   last_session: null,
 };
 
 /**
  * Owns the `/ws/livetiming` connection for both the Pit Wall page and the
- * stream overlay.  Keeping the batching + watchdog logic here means the two
+ * stream overlay. Keeping the batching + watchdog logic here means the two
  * surfaces cannot drift apart, and the overlay can be mounted on its own
  * without pulling in the whole dashboard.
  */
@@ -47,10 +58,6 @@ export function useLiveTimingFeed(): LiveTimingFeed {
     let attempt = 0;
     let lastMessageAt = Date.now();
 
-    // A half-open socket (sleep, Wi-Fi switch, proxy idle timeout) emits no
-    // close event, so without a watchdog the page would keep showing the last
-    // snapshot as "LIVE" indefinitely. If no frame arrives in this window we
-    // force a close so the reconnect backoff runs.
     const STALL_TIMEOUT_MS = 20000;
 
     const connect = () => {
@@ -105,6 +112,7 @@ export function useLiveTimingFeed(): LiveTimingFeed {
           lap: 'lap' in msg ? (msg.lap as typeof prev.lap) : prev.lap,
           total_laps:
             'total_laps' in msg ? (msg.total_laps as typeof prev.total_laps) : prev.total_laps,
+          clock: 'clock' in msg ? (msg.clock as typeof prev.clock) : prev.clock,
           last_session:
             'last_session' in msg ? (msg.last_session as typeof prev.last_session) : prev.last_session,
         }));
@@ -145,8 +153,6 @@ export function useLiveTimingFeed(): LiveTimingFeed {
 
       ws.onclose = (event: CloseEvent) => {
         if (disposed) return;
-        // 1008 = origin rejected, 1013 = server at capacity. Neither is
-        // transient; retrying with unbounded backoff only hammers the server.
         if (event.code === 1008 || event.code === 1013) {
           setConnectionStatus('lost');
           setGaveUp(true);
@@ -163,7 +169,7 @@ export function useLiveTimingFeed(): LiveTimingFeed {
     const watchdog = setInterval(() => {
       if (disposed || !ws || ws.readyState !== WebSocket.OPEN) return;
       if (Date.now() - lastMessageAt > STALL_TIMEOUT_MS) {
-        ws.close(); // triggers onclose -> reconnect
+        ws.close();
       }
     }, 5000);
 

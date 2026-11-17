@@ -24,16 +24,16 @@ export interface TrackMapProps {
 }
 
 function calculateAverageSpeed(lengthStr: string, lapRecordStr?: string): string {
-  if (!lapRecordStr || lapRecordStr === '—') return '320 km/h';
+  if (!lapRecordStr || lapRecordStr === '-' || lapRecordStr === 'TBA') return '-';
   const kmMatch = lengthStr.match(/([\d.]+)/);
-  if (!kmMatch) return '320 km/h';
+  if (!kmMatch) return '-';
   const km = parseFloat(kmMatch[1]);
   const recordMatch = lapRecordStr.match(/(?:(\d+):)?([\d.]+)/);
-  if (!recordMatch) return '320 km/h';
+  if (!recordMatch) return '-';
   const mins = recordMatch[1] ? parseFloat(recordMatch[1]) : 0;
   const secs = parseFloat(recordMatch[2]);
   const totalSecs = mins * 60 + secs;
-  if (totalSecs <= 0) return '320 km/h';
+  if (totalSecs <= 0 || km <= 0) return '-';
   const avgKmh = Math.round(km / (totalSecs / 3600));
   return `${avgKmh} km/h`;
 }
@@ -191,7 +191,7 @@ export function TrackMap({
             Lap Record
           </span>
           <span className="font-mono font-black text-xl sm:text-2xl text-white tracking-tight mt-0.5 block truncate">
-            {spec.lapRecord ?? '—'}
+            {spec.lapRecord ?? '-'}
           </span>
         </div>
       </div>

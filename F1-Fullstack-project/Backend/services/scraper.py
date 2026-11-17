@@ -1,32 +1,26 @@
-import logging
+import asyncio
 import json
+import logging
 import os
+import tempfile
 import time
+import unicodedata
+from typing import Optional
+
 import httpx
 from bs4 import BeautifulSoup
-import asyncio
 
-# TTL for the scraped-standings fallback snapshot (24h).
-# Championship standings only change after a race, so re-scraping more often
-# than this only adds load to formula1.com without changing the answer.
 SCRAPE_CACHE_TTL_HOURS = int(os.environ.get("F1_SCRAPE_CACHE_TTL_HOURS", "24"))
 
-# Directory used for the on-disk fallback snapshot. Resolved against the
-# package directory (not the process CWD) so it works identically under
-# `uvicorn main:app`, `python -m`, and inside the Docker image.
 FALLBACK_DIR = os.environ.get(
     "F1_SCRAPE_FALLBACK_DIR",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache"),
 )
 
-# Explicit list of FIA driver abbreviations. formula1.com renders the driver
-# table with the 3-letter code concatenated onto the name
-# (e.g. "Kimi AntonelliANT"), so it has to be stripped -- but ONLY when the
-# trailing 3 characters are a real abbreviation. A bare `[A-Z]{3}$` strip also
-# eats the tail of legitimate surnames: "Max VERSTAPPEN" -> "Max VERSTAP",
-# "Kimi ANTONELLI" -> "Kimi ANTONE", "Lewis HAMILTON" -> "Lewis HAMIL".
+# Explicit list of FIA driver abbreviations across 2018-2026 seasons.
 KNOWN_DRIVER_ABBREVIATIONS = frozenset(
     {
+        "AIT",
         "ALB",
         "ALO",
         "ANT",
@@ -36,41 +30,106 @@ KNOWN_DRIVER_ABBREVIATIONS = frozenset(
         "COL",
         "DEV",
         "DOO",
+        "DRU",
+        "ERI",
+        "FIT",
         "GAS",
+        "GIO",
+        "GRO",
         "HAD",
         "HAM",
+        "HAR",
         "HUL",
+        "KUB",
+        "KVY",
+        "LAT",
         "LAW",
         "LEC",
         "LIN",
         "MAG",
+        "MAZ",
+        "MSC",
         "NOR",
         "OCO",
         "PER",
         "PIA",
+        "POU",
+        "RAI",
         "RIC",
         "RUS",
         "SAI",
         "SAR",
+        "SCH",
+        "SHW",
+        "SIR",
         "STR",
         "TSU",
+        "VAN",
         "VER",
+        "VET",
         "ZHO",
     }
 )
 
+_DRIVER_NAME_ALIASES = {
+    "kimi antonelli": "andrea kimi antonelli",
+    "andrea kimi antonelli": "andrea kimi antonelli",
+    "guanyu zhou": "zhou guanyu",
+}
+
+_TEAM_NAME_ALIASES = {
+    "red bull": "red bull racing",
+    "red bull racing honda rbpt": "red bull racing",
+    "oracle red bull racing": "red bull racing",
+    "rb": "racing bulls",
+    "rb honda rbpt": "racing bulls",
+    "rb f1 team": "racing bulls",
+    "visa cash app rb": "racing bulls",
+    "racing bulls f1 team": "racing bulls",
+    "alphatauri": "alphatauri",
+    "scuderia alphatauri": "alphatauri",
+    "haas": "haas f1 team",
+    "moneygram haas f1 team": "haas f1 team",
+    "alpine": "alpine f1 team",
+    "alpine renault": "alpine f1 team",
+    "bwt alpine f1 team": "alpine f1 team",
+    "kick sauber": "sauber",
+    "stake f1 team kick sauber": "sauber",
+    "alfa romeo": "alfa romeo",
+    "alfa romeo ferrari": "alfa romeo",
+    "aston martin aramco": "aston martin",
+    "aston martin aramco mercedes": "aston martin",
+    "williams racing": "williams",
+    "williams mercedes": "williams",
+    "mclaren mercedes": "mclaren",
+    "mclaren formula 1 team": "mclaren",
+    "scuderia ferrari": "ferrari",
+    "mercedes amg petronas": "mercedes",
+    "cadillac": "cadillac f1 team",
+    "audi": "audi",
+    "audi f1 team": "audi",
+}
+
+
+def _normalize_key(value: str, aliases: dict[str, str]) -> str:
+    folded = (
+        unicodedata.normalize("NFKD", str(value or ""))
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+    cleaned = " ".join(
+        "".join(ch if ch.isalnum() else " " for ch in folded.lower()).split()
+    )
+    return aliases.get(cleaned, cleaned)
+
 
 def strip_driver_abbreviation(raw_name: str) -> str:
-    """Remove a trailing driver abbreviation, but only a real one.
-
-    Returns `raw_name` unchanged when the suffix is not in
-    KNOWN_DRIVER_ABBREVIATIONS, so ordinary surnames are never truncated.
-    """
+    """Remove a trailing driver abbreviation, but only a real one."""
     if len(raw_name) <= 3:
         return raw_name
     suffix = raw_name[-3:]
     if suffix.isupper() and suffix in KNOWN_DRIVER_ABBREVIATIONS:
-        return raw_name[:-3]
+        return raw_name[:-3].strip()
     return raw_name
 
 
@@ -78,9 +137,9 @@ def _fallback_candidates(year: int):
     """Paths to probe for the on-disk fallback snapshot, best-first."""
     filename = f"f1_official_standings_{year}.json"
     return [
-        os.path.join(FALLBACK_DIR, filename),  # resolved relative to the package
+        os.path.join(FALLBACK_DIR, filename),
         os.path.join(os.getcwd(), "Backend", "cache", filename),
-        filename,  # bare, for legacy layouts
+        filename,
     ]
 
 
@@ -109,21 +168,66 @@ def _load_fallback(year: int):
 
 
 def _write_fallback(year: int, teams: dict, drivers: dict) -> None:
-    """Persist a fresh scrape so a later outage has a snapshot to fall back to.
-
-    Best-effort: a read-only or missing cache directory must never break a
-    successful live scrape, so every failure is swallowed and logged.
-    """
+    """Persist a fresh non-empty scrape atomically."""
+    if not teams or not drivers:
+        return
+    tmp_path: Optional[str] = None
     try:
         os.makedirs(FALLBACK_DIR, exist_ok=True)
         path = os.path.join(FALLBACK_DIR, f"f1_official_standings_{year}.json")
-        tmp = f"{path}.tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"year": year, "teams": teams, "drivers": drivers}, f)
-        os.replace(tmp, path)  # atomic; avoids a half-written file on crash
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=FALLBACK_DIR,
+            prefix=f".f1_official_standings_{year}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_file:
+            tmp_path = tmp_file.name
+            json.dump({"year": year, "teams": teams, "drivers": drivers}, tmp_file)
+        os.replace(tmp_path, path)
         logging.info(f"Wrote fallback standings snapshot to {path}")
     except Exception as e:
         logging.warning(f"Could not write fallback standings snapshot: {e}")
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
+def _parse_scraped_tables(teams_html: str, drivers_html: str) -> tuple[dict, dict]:
+    official_teams: dict[str, float] = {}
+    official_drivers: dict[str, float] = {}
+
+    soup_teams = BeautifulSoup(teams_html, "html.parser")
+    table_teams = soup_teams.find("table")
+    if table_teams:
+        for row in table_teams.find_all("tr")[1:]:
+            cols = row.find_all(["th", "td"])
+            if len(cols) >= 3:
+                t_name = cols[1].text.strip()
+                try:
+                    t_points = float(cols[2].text.strip())
+                except ValueError:
+                    continue
+                official_teams[t_name] = t_points
+
+    soup_drv = BeautifulSoup(drivers_html, "html.parser")
+    table_drv = soup_drv.find("table")
+    if table_drv:
+        for row in table_drv.find_all("tr")[1:]:
+            cols = row.find_all(["th", "td"])
+            if len(cols) >= 5:
+                d_name = cols[1].text.strip().replace("\xa0", " ")
+                d_name = strip_driver_abbreviation(d_name)
+                try:
+                    d_points = float(cols[4].text.strip())
+                except ValueError:
+                    continue
+                official_drivers[d_name] = d_points
+
+    return official_teams, official_drivers
 
 
 async def apply_f1_official_standings(data: dict) -> dict:
@@ -131,75 +235,52 @@ async def apply_f1_official_standings(data: dict) -> dict:
     if not year:
         return data
 
-    official_drivers = {}
-    official_teams = {}
+    official_drivers: dict[str, float] = {}
+    official_teams: dict[str, float] = {}
 
     try:
-        # Scrape Teams and Drivers concurrently using httpx
         async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
             headers = {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             }
-
-            # Fetch both pages concurrently
             res_teams_task = client.get(
                 f"https://www.formula1.com/en/results/{year}/team", headers=headers
             )
             res_drv_task = client.get(
                 f"https://www.formula1.com/en/results/{year}/drivers", headers=headers
             )
-
             res_teams, res_drv = await asyncio.gather(res_teams_task, res_drv_task)
-
             res_teams.raise_for_status()
             res_drv.raise_for_status()
 
-            # Parse Teams
-            soup_teams = BeautifulSoup(res_teams.text, "html.parser")
-            table_teams = soup_teams.find("table")
-            if table_teams:
-                for row in table_teams.find_all("tr")[1:]:
-                    cols = row.find_all(["th", "td"])
-                    if len(cols) >= 3:
-                        t_name = cols[1].text.strip()
-                        try:
-                            t_points = float(cols[2].text.strip())
-                        except ValueError:
-                            # Non-numeric cell (e.g. "–"): skip just this row,
-                            # never abort the whole scrape.
-                            continue
-                        official_teams[t_name] = t_points
-
-            # Parse Drivers
-            soup_drv = BeautifulSoup(res_drv.text, "html.parser")
-            table_drv = soup_drv.find("table")
-            if table_drv:
-                for row in table_drv.find_all("tr")[1:]:
-                    cols = row.find_all(["th", "td"])
-                    if len(cols) >= 5:
-                        d_name = cols[1].text.strip().replace("\xa0", " ")
-                        # Strip the concatenated 3-letter abbreviation, but only
-                        # when it is a genuine driver code (see above).
-                        d_name = strip_driver_abbreviation(d_name)
-                        try:
-                            d_points = float(cols[4].text.strip())
-                        except ValueError:
-                            continue
-                        official_drivers[d_name] = d_points
-
-        logging.info(
-            f"Live Scrape F1.com Success! Drivers: {len(official_drivers)}, Teams: {len(official_teams)}"
+        official_teams, official_drivers = await asyncio.to_thread(
+            _parse_scraped_tables, res_teams.text, res_drv.text
         )
 
-        # Persist a snapshot so a later outage has something to fall back to.
-        _write_fallback(year, official_teams, official_drivers)
+        if official_teams and official_drivers:
+            logging.info(
+                f"Live Scrape F1.com Success! Drivers: {len(official_drivers)}, Teams: {len(official_teams)}"
+            )
+            await asyncio.to_thread(
+                _write_fallback, year, official_teams, official_drivers
+            )
+        else:
+            logging.warning(
+                f"Live Scrape F1.com returned empty tables for {year}; checking fallback."
+            )
+            fallback_teams, fallback_drivers = await asyncio.to_thread(
+                _load_fallback, year
+            )
+            if fallback_teams or fallback_drivers:
+                official_teams = fallback_teams or official_teams
+                official_drivers = fallback_drivers or official_drivers
 
     except Exception as e:
         logging.error(
             f"Live Scrape failed for {year}, trying local fallback. Error: {e}",
             exc_info=True,
         )
-        fallback_teams, fallback_drivers = _load_fallback(year)
+        fallback_teams, fallback_drivers = await asyncio.to_thread(_load_fallback, year)
         if fallback_teams is not None or fallback_drivers is not None:
             official_teams = fallback_teams or official_teams
             official_drivers = fallback_drivers or official_drivers
@@ -211,49 +292,82 @@ async def apply_f1_official_standings(data: dict) -> dict:
 
     if not official_teams and not official_drivers:
         data["standings_source"] = "fastf1"
-        return data  # Fallback to FastF1
+        return data
+
+    norm_teams = {
+        _normalize_key(k, _TEAM_NAME_ALIASES): v for k, v in official_teams.items()
+    }
+    norm_drivers = {
+        _normalize_key(k, _DRIVER_NAME_ALIASES): v for k, v in official_drivers.items()
+    }
+
+    def _lookup_team_points(name: str) -> Optional[float]:
+        if name in official_teams:
+            return official_teams[name]
+        return norm_teams.get(_normalize_key(name, _TEAM_NAME_ALIASES))
+
+    def _lookup_driver_points(name: str) -> Optional[float]:
+        if name in official_drivers:
+            return official_drivers[name]
+        return norm_drivers.get(_normalize_key(name, _DRIVER_NAME_ALIASES))
 
     applied = False
 
     try:
-        # Update dashboard data
         if "team_standings" in data:
             for t in data["team_standings"]:
-                if t["name"] in official_teams:
-                    t["points"] = official_teams[t["name"]]
+                pts = _lookup_team_points(t["name"])
+                if pts is not None:
+                    t["points"] = pts
                     applied = True
             data["team_standings"] = sorted(
-                data["team_standings"], key=lambda x: x["points"], reverse=True
+                data["team_standings"],
+                key=lambda x: (x.get("points", 0), x.get("wins", 0)),
+                reverse=True,
             )
 
         if "driver_standings" in data:
             for d in data["driver_standings"]:
-                if d["name"] in official_drivers:
-                    d["points"] = official_drivers[d["name"]]
+                pts = _lookup_driver_points(d["name"])
+                if pts is not None:
+                    d["points"] = pts
                     applied = True
             data["driver_standings"] = sorted(
                 data["driver_standings"], key=lambda x: x["points"], reverse=True
             )
 
-        # Update championship data
         if "teams" in data:
             for t in data["teams"]:
-                if t["name"] in official_teams:
-                    t["points"] = official_teams[t["name"]]
+                pts = _lookup_team_points(t["name"])
+                if pts is not None:
+                    t["points"] = pts
                     applied = True
             data["teams"] = sorted(
-                data["teams"], key=lambda x: x["points"], reverse=True
+                data["teams"],
+                key=lambda x: (
+                    x.get("points", 0),
+                    x.get("wins", 0),
+                    x.get("podiums", 0),
+                ),
+                reverse=True,
             )
             for i, t in enumerate(data["teams"]):
                 t["position"] = i + 1
 
         if "drivers" in data:
             for d in data["drivers"]:
-                if d["name"] in official_drivers:
-                    d["points"] = official_drivers[d["name"]]
+                pts = _lookup_driver_points(d["name"])
+                if pts is not None:
+                    d["points"] = pts
                     applied = True
             data["drivers"] = sorted(
-                data["drivers"], key=lambda x: x["points"], reverse=True
+                data["drivers"],
+                key=lambda x: (
+                    x.get("points", 0),
+                    x.get("wins", 0),
+                    x.get("podiums", 0),
+                ),
+                reverse=True,
             )
             for i, d in enumerate(data["drivers"]):
                 d["position"] = i + 1

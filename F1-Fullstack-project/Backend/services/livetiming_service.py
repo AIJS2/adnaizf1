@@ -9,6 +9,7 @@ import base64
 import json
 import logging
 import math
+import re
 import threading
 import zlib
 from datetime import datetime, timezone
@@ -19,17 +20,18 @@ from services.signalr_parsers import (
     AVERAGE_LAP_SECONDS,
     FINISHED_SESSION_STATUSES,
     TEAM_LOOKUP,
-    TYRE_COMPOUND_MAP,
     build_radio_entries,
     classify_rc_msg,
     deep_merge,
     extract_driver_gap_and_interval,
     extract_driver_lap_time,
     extract_driver_sectors,
-    extract_driver_stints,
+    extract_driver_tyre_details,
+    extract_mini_sectors,
+    format_extrapolated_clock,
     format_sector_value,
     format_weather,
-    parse_compound,
+    parse_bool_flag,
     parse_gap_seconds,
     resolve_track_status,
     segment_color,
@@ -38,12 +40,13 @@ from services.signalr_parsers import (
 
 logger = logging.getLogger(__name__)
 
+_HEX_COLOR_RE = re.compile(r"^[0-9A-Fa-f]{6}$")
+
 # Last non-empty radio capture published by any LiveTimingState instance.
 # Team radio is intentionally kept across ``reset()`` so the REST fallback can
 # still answer when OpenF1 is paywalled or unreachable after a session ends.
 _radio_cache_lock = threading.Lock()
 _radio_cache: dict[str, Any] = {}
-
 
 
 class LiveTimingState:
@@ -59,6 +62,7 @@ class LiveTimingState:
         self.timing_stats: dict[str, dict] = {}
         self.timing_app_data: dict[str, dict] = {}
         self.weather_data: dict[str, Any] = {}
+        self.extrapolated_clock: dict[str, Any] = {}
         self.track_status: str = "GREEN"
         self.session_info: dict[str, Any] = {}
         self.session_status: str = ""
@@ -77,7 +81,7 @@ class LiveTimingState:
         self.is_live: bool = True
 
     # ------------------------------------------------------------------
-    # Ingest helpers – called when a SignalR message arrives
+    # Ingest helpers - called when a SignalR message arrives
     # ------------------------------------------------------------------
 
     def reset(self) -> None:
@@ -89,9 +93,6 @@ class LiveTimingState:
         session keep the accumulated state.
         """
         with self._lock:
-            # Preserve a compact record of the session that just ended so the
-            # no-session payload can still tell the user what they were
-            # watching. It is deliberately not cleared below.
             if self.session_info and self.timing_data and self._is_finished_locked():
                 self.last_session = self._build_last_session_locked()
 
@@ -100,6 +101,7 @@ class LiveTimingState:
             self.timing_stats.clear()
             self.timing_app_data.clear()
             self.weather_data.clear()
+            self.extrapolated_clock.clear()
             self.track_status = "GREEN"
             self.session_info.clear()
             self.session_status = ""
@@ -113,6 +115,13 @@ class LiveTimingState:
             self.position_data.clear()
             self.car_data.clear()
             self.is_live = False
+
+    def store_last_session(self, session_payload: dict[str, Any]) -> None:
+        """Store a hydrated last-session snapshot thread-safely."""
+        if not isinstance(session_payload, dict) or not session_payload.get("lines"):
+            return
+        with self._lock:
+            self.last_session = dict(session_payload)
 
     def update(self, topic: str, payload: Any) -> None:
         """Route an incoming SignalR topic+payload to the right handler under lock."""
@@ -130,6 +139,7 @@ class LiveTimingState:
             return
         ordered_topics = [
             "SessionInfo",
+            "ExtrapolatedClock",
             "DriverList",
             "WeatherData",
             "TrackStatus",
@@ -140,6 +150,8 @@ class LiveTimingState:
             "TimingAppData",
             "RaceControlMessages",
             "TeamRadio",
+            "Position.z",
+            "CarData.z",
             "TimingData",
         ]
         seen = set(ordered_topics)
@@ -166,6 +178,7 @@ class LiveTimingState:
             "TimingAppData": self._handle_timing_app_data,
             "DriverList": self._handle_driver_list,
             "WeatherData": self._handle_weather,
+            "ExtrapolatedClock": self._handle_extrapolated_clock,
             "TrackStatus": self._handle_track_status,
             "SessionInfo": self._handle_session_info,
             "SessionStatus": self._handle_session_status,
@@ -183,7 +196,6 @@ class LiveTimingState:
         """Recursively merge *update* into *base*, mutating base in place."""
         return deep_merge(base, update)
 
-
     # ---- topic handlers ----
 
     def _handle_timing_data(self, payload: Any) -> None:
@@ -192,6 +204,8 @@ class LiveTimingState:
         lines = payload.get("Lines", payload)
         if isinstance(lines, dict):
             for num, info in lines.items():
+                if str(num).startswith("_") or not isinstance(info, dict):
+                    continue
                 if num not in self.timing_data:
                     self.timing_data[num] = {}
                 self._deep_merge(self.timing_data[num], info)
@@ -202,6 +216,8 @@ class LiveTimingState:
         lines = payload.get("Lines", payload)
         if isinstance(lines, dict):
             for num, info in lines.items():
+                if str(num).startswith("_") or not isinstance(info, dict):
+                    continue
                 if num not in self.timing_stats:
                     self.timing_stats[num] = {}
                 self._deep_merge(self.timing_stats[num], info)
@@ -212,6 +228,8 @@ class LiveTimingState:
         lines = payload.get("Lines", payload)
         if isinstance(lines, dict):
             for num, info in lines.items():
+                if str(num).startswith("_") or not isinstance(info, dict):
+                    continue
                 if num not in self.timing_app_data:
                     self.timing_app_data[num] = {}
                 self._deep_merge(self.timing_app_data[num], info)
@@ -219,7 +237,6 @@ class LiveTimingState:
     def _handle_driver_list(self, payload: Any) -> None:
         if isinstance(payload, dict):
             for num, info in payload.items():
-                # ``_kf`` is a SignalR bookkeeping flag, not a driver.
                 if str(num).startswith("_") or not isinstance(info, dict):
                     continue
                 if num not in self.driver_list:
@@ -230,10 +247,13 @@ class LiveTimingState:
         if isinstance(payload, dict):
             self._deep_merge(self.weather_data, payload)
 
+    def _handle_extrapolated_clock(self, payload: Any) -> None:
+        if isinstance(payload, dict):
+            self._deep_merge(self.extrapolated_clock, payload)
+
     def _handle_track_status(self, payload: Any) -> None:
         if isinstance(payload, dict):
             self.track_status = resolve_track_status(payload)
-
 
     def _handle_session_info(self, payload: Any) -> None:
         if isinstance(payload, dict):
@@ -256,48 +276,50 @@ class LiveTimingState:
                 self.archive_status = str(status)
 
     def _handle_race_control(self, payload: Any) -> None:
-        # SignalR re-sends the full message list on reconnect, so every retry
-        # would otherwise re-insert messages we already have and the buffer
-        # would fill with duplicates. Track a composite (Utc, Message) key per
-        # message and skip anything already seen.
-        if isinstance(payload, dict):
-            msgs = payload.get("Messages", [])
-            # The initial SignalR snapshot sends Messages as a list; later
-            # feed deltas have been observed as either a list or a keyed dict.
-            if isinstance(msgs, dict):
-                entries = list(msgs.values())
-            elif isinstance(msgs, list):
-                entries = msgs
-            else:
-                entries = []
-
-            new_entries: list[tuple[str, dict]] = []
-            for m in entries:
-                if not isinstance(m, dict):
-                    continue
-                utc = m.get("Utc") or datetime.now(timezone.utc).strftime(
-                    "%H:%M:%S"
+        if not isinstance(payload, dict):
+            return
+        msgs = payload.get("Messages", [])
+        if isinstance(msgs, dict):
+            entries = [
+                msgs[k]
+                for k in sorted(
+                    msgs,
+                    key=lambda x: int(x) if str(x).isdigit() else 0,
                 )
-                text = m.get("Message", "")
-                entry = {
+            ]
+        elif isinstance(msgs, list):
+            entries = msgs
+        else:
+            entries = []
+
+        # SignalR sends initial Messages oldest-first (index 0 .. N-1).
+        # Reverse incoming entries before prepending and sort newest-first so
+        # late-session flags (such as CHEQUERED FLAG at index 200+) are kept.
+        fresh: list[dict] = []
+        for m in reversed(entries):
+            if not isinstance(m, dict):
+                continue
+            utc = str(
+                m.get("Utc")
+                or datetime.now(timezone.utc).strftime("%H:%M:%S")
+            )
+            text = str(m.get("Message") or "")
+            key = f"{utc}|{text}"
+            if key in self._race_control_keys:
+                continue
+            self._race_control_keys.add(key)
+            fresh.append(
+                {
                     "time": utc,
                     "msg": text,
                     "type": self._classify_rc_msg(m),
                 }
-                new_entries.append((f"{utc}|{text}", entry))
+            )
 
-            # Skip keys we already hold, then prepend newest-first.
-            fresh: list[dict] = []
-            for key, entry in new_entries:
-                if key in self._race_control_keys:
-                    continue
-                self._race_control_keys.add(key)
-                fresh.append(entry)
-            self.race_control_messages = fresh + self.race_control_messages
-            # Keep last 30
-            self.race_control_messages = self.race_control_messages[:30]
-            # Drop keys whose entry fell out of the buffer so the set
-            # cannot grow without bound over a long session.
+        if fresh:
+            combined = fresh + self.race_control_messages
+            combined.sort(key=lambda item: str(item.get("time") or ""), reverse=True)
+            self.race_control_messages = combined[:50]
             self._race_control_keys = {
                 f"{m['time']}|{m['msg']}" for m in self.race_control_messages
             }
@@ -348,12 +370,7 @@ class LiveTimingState:
                         self.car_data[str(num)] = channels
 
     def _handle_team_radio(self, payload: Any) -> None:
-        """Accumulate real team-radio captures from the F1 SignalR feed.
-
-        The free live-timing feed carries ``TeamRadio.Captures`` with a
-        relative ``Path``. We keep the metadata here and build the playable
-        static URL in ``snapshot()`` once the session path is known.
-        """
+        """Accumulate real team-radio captures from the F1 SignalR feed."""
         if not isinstance(payload, dict):
             return
         captures = payload.get("Captures")
@@ -400,7 +417,6 @@ class LiveTimingState:
     def _to_int(value: Any) -> int | None:
         return to_int(value)
 
-
     def _session_title_locked(self) -> str:
         meeting = self.session_info.get("Meeting") or {}
         if not isinstance(meeting, dict):
@@ -410,7 +426,7 @@ class LiveTimingState:
             self.session_info.get("Name") or self.session_info.get("Type") or ""
         ).strip()
         if meeting_name and session_name:
-            return f"{meeting_name} — {session_name}"
+            return f"{meeting_name} - {session_name}"
         return meeting_name or session_name
 
     def _circuit_locked(self) -> dict[str, Any] | None:
@@ -439,8 +455,6 @@ class LiveTimingState:
         ):
             return True
 
-        # The chequered-flag message is a reliable signal even when the
-        # status topics have not caught up yet.
         return any(
             "CHEQUERED FLAG" in str(message.get("msg") or "").upper()
             for message in self.race_control_messages
@@ -476,6 +490,7 @@ class LiveTimingState:
             "trackStatus": self.track_status,
             "lap": snap["lap"],
             "total_laps": snap["total_laps"],
+            "clock": dict(snap.get("clock") or {}),
             "leader": leader.get("Tla") or first_line.get("driver") or "",
             "leader_team": (
                 leader.get("TeamName") or first_line.get("team") or ""
@@ -494,6 +509,8 @@ class LiveTimingState:
             snapshot = dict(self.last_session)
             if snapshot.get("circuit"):
                 snapshot["circuit"] = dict(snapshot["circuit"])
+            if isinstance(snapshot.get("clock"), dict):
+                snapshot["clock"] = dict(snapshot["clock"])
             if isinstance(snapshot.get("lines"), list):
                 snapshot["lines"] = [dict(line) for line in snapshot["lines"]]
             if isinstance(snapshot.get("weather"), dict):
@@ -508,18 +525,79 @@ class LiveTimingState:
 
     @staticmethod
     def _parse_gap_seconds(value: Any) -> float | None:
-        """Parse ``+12.345`` / ``1 LAP`` into seconds, or None for leader rows."""
         return parse_gap_seconds(value)
 
+    @staticmethod
+    def _extract_best_lap_and_speed(
+        td: dict, ts: dict
+    ) -> tuple[str, str, int | None]:
+        best_td = td.get("BestLapTime")
+        best_td_dict = best_td if isinstance(best_td, dict) else {}
+        best_val = (
+            str(best_td_dict.get("Value") or "").strip()
+            if isinstance(best_td, dict)
+            else str(best_td or "").strip()
+        )
+
+        pb_ts = ts.get("PersonalBestLapTime")
+        pb_ts_dict = pb_ts if isinstance(pb_ts, dict) else {}
+        if not best_val:
+            best_val = str(pb_ts_dict.get("Value") or "").strip()
+
+        pb_pos = to_int(pb_ts_dict.get("Position"))
+        if pb_pos == 1 or best_td_dict.get("OverallFastest"):
+            best_color = "purple"
+        elif best_td_dict.get("PersonalFastest") or best_val:
+            best_color = "green"
+        else:
+            best_color = "neutral"
+
+        speeds = td.get("Speeds") if isinstance(td.get("Speeds"), dict) else {}
+        st_live = speeds.get("ST") if isinstance(speeds.get("ST"), dict) else {}
+        speed_trap = to_int(st_live.get("Value"))
+        if speed_trap is None:
+            best_speeds = (
+                ts.get("BestSpeeds")
+                if isinstance(ts.get("BestSpeeds"), dict)
+                else {}
+            )
+            st_best = (
+                best_speeds.get("ST")
+                if isinstance(best_speeds.get("ST"), dict)
+                else {}
+            )
+            speed_trap = to_int(st_best.get("Value"))
+
+        return (best_val if best_val else "-"), best_color, speed_trap
+
+    @staticmethod
+    def _extract_car_telemetry(channels: dict | None) -> dict[str, Any] | None:
+        if not isinstance(channels, dict) or not channels:
+            return None
+        rpm = to_int(channels.get("0"))
+        speed = to_int(channels.get("2"))
+        gear = to_int(channels.get("3"))
+        throttle = to_int(channels.get("4"))
+        brake = to_int(channels.get("5"))
+        drs_raw = to_int(channels.get("45"))
+        if speed is None and rpm is None and gear is None:
+            return None
+        return {
+            "speed": speed or 0,
+            "rpm": rpm or 0,
+            "gear": gear or 0,
+            "throttle": throttle or 0,
+            "brake": brake or 0,
+            "drs": bool(drs_raw is not None and drs_raw >= 10),
+        }
 
     # ------------------------------------------------------------------
-    # Snapshot builder – produces the dict the frontend expects
+    # Snapshot builder - produces the dict the frontend expects
     # ------------------------------------------------------------------
 
     def snapshot(self) -> dict:
         """
-        Build a full TimingData payload matching the frontend contract:
-        {type, is_live_session, lines[], trackStatus, weather{}, messages[]}
+        Build a full TimingData payload matching the frontend contract.
         Thread-safe under self._lock.
         """
         with self._lock:
@@ -537,6 +615,7 @@ class LiveTimingState:
         circuit = self._circuit_locked()
         lap, total_laps = self._lap_values_locked()
         session_state = self._session_state_locked()
+        clock = format_extrapolated_clock(self.extrapolated_clock)
 
         lines: list[dict] = []
         driver_keys = list(self.timing_data.keys())
@@ -545,32 +624,40 @@ class LiveTimingState:
             td = self.timing_data.get(num, {})
             dl = self.driver_list.get(num, {})
             ta = self.timing_app_data.get(num, {})
+            ts = self.timing_stats.get(num, {})
 
             abbr = dl.get("Tla", dl.get("RacingNumber", num))
-            team = dl.get("TeamName", TEAM_LOOKUP.get(num, "Unknown"))
-
-            s0, s1, s2 = extract_driver_sectors(td)
-            current_compound, tyre_age, stints_list, stints_count = (
-                extract_driver_stints(ta)
+            full_name = str(
+                dl.get("FullName") or dl.get("BroadcastName") or ""
+            ).strip()
+            team = dl.get("TeamName", TEAM_LOOKUP.get(str(num), "Unknown"))
+            raw_colour = str(dl.get("TeamColour") or "").strip().lstrip("#")
+            team_color = (
+                f"#{raw_colour.upper()}"
+                if _HEX_COLOR_RE.match(raw_colour)
+                else None
             )
 
-            # Position
             position = td.get("Position", td.get("Line", 0))
             position_int = (
                 int(position) if str(position).isdigit() else 99
             )
 
-            # Pit stops: take the max of NumberOfPitStops and completed stints
-            # because red-flag tyre changes or partial feed deltas can leave
-            # NumberOfPitStops behind the actual stint list.
-            stint_based_pits = max(0, stints_count - 1)
+            s0, s1, s2 = extract_driver_sectors(td)
+            tyre_info = extract_driver_tyre_details(ta, position_int)
+            current_compound = (
+                tyre_info["tyre"]
+                if tyre_info["stints_count"] > 0
+                else "M"
+            )
+
+            stint_based_pits = max(0, tyre_info["stints_count"] - 1)
             pits_raw = td.get("NumberOfPitStops")
             if pits_raw is not None and str(pits_raw).isdigit():
                 pits = max(int(str(pits_raw)), stint_based_pits)
             else:
                 pits = stint_based_pits
 
-            # Status
             retired = bool(
                 td.get("Retired", False)
                 or td.get("Stopped", False)
@@ -584,33 +671,49 @@ class LiveTimingState:
                 else ("PIT" if in_pit else ("OUT" if pit_out else "TRACK"))
             )
 
-            # Gap & Interval for Race, Practice (TimeDiffToFastest), and
-            # Qualifying (Stats Q1/Q2/Q3). Leader is always "LEADER" / "-".
             gap_to_leader, interval_val = extract_driver_gap_and_interval(
                 td, position_int
             )
+            interval_obj = td.get("IntervalToPositionAhead")
+            catching = (
+                parse_bool_flag(interval_obj.get("Catching"), False)
+                if isinstance(interval_obj, dict)
+                else False
+            )
 
-            # Gap in seconds is also what spreads the track-map dots
-            # along the real circuit outline. The leader's feed value is
-            # the current lap ("LAP 43"), not a gap.
             gap_seconds = self._parse_gap_seconds(gap_to_leader)
             if gap_seconds is None and position_int > 1:
                 gap_seconds = self._parse_gap_seconds(interval_val)
             if position_int == 1:
                 gap_seconds = 0.0
 
-            # Last lap time (falls back to BestLapTime when in pit / between runs)
             last_lap_dict, last_lap_value = extract_driver_lap_time(td)
+            best_lap, best_lap_color, speed_trap = (
+                self._extract_best_lap_and_speed(td, ts)
+            )
+            laps_completed = to_int(td.get("NumberOfLaps"))
+            car_telemetry = self._extract_car_telemetry(
+                self.car_data.get(str(num))
+            )
 
             lines.append(
                 {
                     "driver": abbr,
+                    "full_name": full_name,
                     "racing_number": str(num),
                     "team": team,
+                    "team_color": team_color,
                     "position": position_int,
+                    "grid_pos": tyre_info["grid_pos"],
+                    "pos_change": tyre_info["pos_change"],
+                    "laps_completed": laps_completed,
                     "gap": gap_to_leader,
                     "interval": interval_val,
+                    "catching": catching,
                     "lastLap": last_lap_value,
+                    "best_lap": best_lap,
+                    "best_lap_color": best_lap_color,
+                    "speed_trap": speed_trap,
                     "lap_time_num": 0,
                     "bestLapNum": 0,
                     "sector1": format_sector_value(s0),
@@ -622,20 +725,25 @@ class LiveTimingState:
                     "s1_color": self._segment_color(s0),
                     "s2_color": self._segment_color(s1),
                     "s3_color": self._segment_color(s2),
+                    "s1_segments": extract_mini_sectors(s0),
+                    "s2_segments": extract_mini_sectors(s1),
+                    "s3_segments": extract_mini_sectors(s2),
                     "lap_color": self._segment_color(last_lap_dict),
                     "tyre": current_compound,
-                    "tyre_age": tyre_age,
+                    "tyre_compound": tyre_info["tyre_compound"],
+                    "tyre_age": tyre_info["tyre_age"],
+                    "tyre_new": tyre_info["tyre_new"],
+                    "start_laps": tyre_info["start_laps"],
                     "pits": pits,
                     "status": status,
                     "retired": retired,
                     "gap_seconds": gap_seconds,
                     "progress": 0.0,
-                    "stints": stints_list,
+                    "stints": tyre_info["stints"],
+                    "telemetry": car_telemetry,
                 }
             )
 
-        # Sort by position, then derive progress after sorting so lapped
-        # cars without a numeric gap still get distinct positions.
         lines.sort(key=lambda x: x["position"])
         canonical = canonical_circuits.get_canonical_circuit(
             circuit.get("key") if isinstance(circuit, dict) else None,
@@ -680,7 +788,6 @@ class LiveTimingState:
                 else:
                     line["progress"] = min(0.04 + index * 0.012, 0.9)
 
-            # Project live Position.z telemetry coordinates onto canonical track when available
             rnum = line.get("racing_number")
             pos_entry = self.position_data.get(str(rnum)) if rnum else None
             if (
@@ -704,11 +811,8 @@ class LiveTimingState:
                     )
                     line["progress"] = float(can_ds[best_i])
 
-        # Weather
         weather = format_weather(self.weather_data)
 
-        # Team radio: the free SignalR feed supplies relative capture
-        # paths; the playable file lives under the session's static path.
         _, session_key, meeting_key, radio = build_radio_entries(
             self.team_radio, self.session_info
         )
@@ -733,10 +837,11 @@ class LiveTimingState:
             "circuit": circuit,
             "lap": lap,
             "total_laps": total_laps,
+            "clock": clock,
             "lines": lines,
             "trackStatus": self.track_status,
             "weather": weather,
-            "messages": list(self.race_control_messages[:20]),
+            "messages": list(self.race_control_messages[:40]),
             "radio": radio,
         }
 
@@ -744,7 +849,6 @@ class LiveTimingState:
     def _segment_color(segment: dict) -> str:
         """Map F1 OverallFastest / PersonalFastest flags to color names."""
         return segment_color(segment)
-
 
 
 def _publish_radio_cache(payload: dict[str, Any]) -> None:

@@ -575,15 +575,29 @@ def fetch_classification(
                 break
 
     mapped: list[dict[str, Any]] = []
+    prev_duration: Optional[float] = None
     for row in sorted(rows, key=_classify_position):
         info = roster.get(row.get("driver_number"), {})
 
         gap = ""
-        if is_race_like and leader_duration is not None:
-            raw = row.get("duration")
-            if isinstance(raw, (int, float)):
-                gap = _format_gap(float(raw) - leader_duration)
-            # else: retired car with no time recorded -> gap stays ""
+        interval = ""
+        raw = row.get("duration")
+        if is_race_like and isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            curr_dur = float(raw)
+            if leader_duration is not None:
+                gap = _format_gap(curr_dur - leader_duration)
+            if row.get("position") != 1 and prev_duration is not None:
+                interval = _format_gap(curr_dur - prev_duration)
+            prev_duration = curr_dur
+        else:
+            prev_duration = None
+
+        raw_points = row.get("points")
+        if isinstance(raw_points, (int, float)) and not isinstance(raw_points, bool):
+            pts_float = round(float(raw_points), 2)
+            pts_val: int | float = int(pts_float) if pts_float.is_integer() else pts_float
+        else:
+            pts_val = _int_or_zero(raw_points)
 
         position = row.get("position")
         mapped.append(
@@ -594,11 +608,11 @@ def fetch_classification(
                 "team_name": info.get("team_name") or "",
                 "abbreviation": info.get("name_acronym", ""),
                 "status": _status_for(row),
-                "points": _int_or_zero(row.get("points")),
+                "points": pts_val,
                 "laps": _int_or_zero(row.get("number_of_laps")),
                 "time": "",
                 "gap_to_leader": gap,
-                "interval": gap,
+                "interval": interval,
             }
         )
 

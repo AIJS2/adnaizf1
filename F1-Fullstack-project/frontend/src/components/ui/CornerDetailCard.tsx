@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback } from 'react';
-import { X, Sparkles, Gauge, ChevronLeft, ChevronRight, Zap } from 'lucide-react';
+import { X, Flag, BookOpen, Gauge, ChevronLeft, ChevronRight, Zap } from 'lucide-react';
 import type { CornerDetail } from '../../data/cornerDetails';
 
 export interface CornerDetailCardProps {
@@ -92,7 +92,7 @@ export const CornerDetailCard: React.FC<CornerDetailCardProps> = ({
               data-testid="iconic-badge"
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-xs"
             >
-              <Sparkles size={11} className="text-amber-400" />
+              <Flag size={11} className="text-amber-400" />
               Iconic Corner
             </span>
           )}
@@ -110,7 +110,7 @@ export const CornerDetailCard: React.FC<CornerDetailCardProps> = ({
           data-testid="corner-detail-close"
           onClick={onClose}
           aria-label="Close corner details"
-          className="p-1 rounded-full text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer shrink-0"
+          className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-full text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer shrink-0"
         >
           <X size={16} />
         </button>
@@ -170,7 +170,7 @@ export const CornerDetailCard: React.FC<CornerDetailCardProps> = ({
           data-testid="corner-detail-funfact"
           className="p-2.5 rounded-lg bg-amber-950/20 border border-amber-800/30 text-xs text-amber-200/90 flex items-start gap-2 mb-3"
         >
-          <Sparkles size={13} className="text-amber-400 shrink-0 mt-0.5" />
+          <BookOpen size={13} className="text-amber-400 shrink-0 mt-0.5" />
           <div className="leading-snug">
             <strong className="text-amber-300 font-semibold block mb-0.5">Lore & History</strong>
             {detail.funFact}
@@ -186,7 +186,7 @@ export const CornerDetailCard: React.FC<CornerDetailCardProps> = ({
               type="button"
               data-testid="corner-prev-btn"
               onClick={onPrev}
-              className="inline-flex items-center gap-1 font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer py-1 px-1.5 rounded hover:bg-neutral-800/50"
+              className="inline-flex items-center gap-1 font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer min-h-9 px-2 rounded hover:bg-neutral-800/50"
             >
               <ChevronLeft size={14} />
               <span>Prev Corner</span>
@@ -205,7 +205,7 @@ export const CornerDetailCard: React.FC<CornerDetailCardProps> = ({
               type="button"
               data-testid="corner-next-btn"
               onClick={onNext}
-              className="inline-flex items-center gap-1 font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer py-1 px-1.5 rounded hover:bg-neutral-800/50"
+              className="inline-flex items-center gap-1 font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer min-h-9 px-2 rounded hover:bg-neutral-800/50"
             >
               <span>Next Corner</span>
               <ChevronRight size={14} />

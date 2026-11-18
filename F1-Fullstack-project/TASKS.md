@@ -18,7 +18,7 @@
 - [x] **Task 09:** Harden `frontend/nginx.conf` (`?refresh=true` API-key gate, canonical `proxy_cache_key`, unified CSP with Sentry & Esri allowlists, WebSocket headers) and harden `Dockerfile` / `docker-compose.yml` runtime isolation
 - [x] **Task 10:** Harden frontend `VITE_API_URL` & `webSocketUrl()` resolution in `config.ts`, mask production stack traces in `GlobalErrorBoundary`, add `noopener noreferrer` in `SiteFooter`, sanitize `ComparePage` download filenames, and clean up `index.html`
 - [x] **Task 11:** Enforce strict HTTPS origin allowlisting (`isAllowedRadioUrl`), `preload="none"`, unmount audio cleanup, and single-active-clip playback in `TeamRadioSection.tsx`
-- [ ] **Task 12:** Harden `localStorage` schema validation (`weight` enum, integer marks, variant caps) and custom label `maxLength` bounds in `utils/bingo.ts` and `BingoPage.tsx`
+- [x] **Task 12:** Harden `localStorage` schema validation (`weight` enum, integer marks, variant caps) and custom label `maxLength` bounds in `utils/bingo.ts` and `BingoPage.tsx`
 
 ---
 

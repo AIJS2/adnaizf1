@@ -134,6 +134,10 @@ export function evaluateCard(marked: Set<number>, size = BINGO_SIZE): BingoProgr
 }
 
 const STORAGE_PREFIX = 'f1-bingo';
+export const MAX_BINGO_LABEL_LENGTH = 120;
+export const MAX_CUSTOM_EVENTS = 200;
+export const MAX_BINGO_VARIANT = 10_000;
+const VALID_WEIGHTS: ReadonlySet<string> = new Set(['common', 'likely', 'rare']);
 
 export function storageKey(year: number | string, round: number, variant = 0, size = BINGO_SIZE): string {
   const seed = cardSeed(year, round, variant, size);
@@ -147,14 +151,29 @@ export function loadCustomEvents(): BingoEvent[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (e): e is BingoEvent =>
+    const validated: BingoEvent[] = [];
+    for (const e of parsed) {
+      if (
         typeof e === 'object' &&
         e !== null &&
         typeof (e as Record<string, unknown>).id === 'string' &&
         typeof (e as Record<string, unknown>).label === 'string' &&
-        ['common', 'likely', 'rare'].includes((e as Record<string, unknown>).weight as string),
-    );
+        VALID_WEIGHTS.has(String((e as Record<string, unknown>).weight))
+      ) {
+        const rec = e as Record<string, unknown>;
+        const cleanLabel = (rec.label as string).trim().slice(0, MAX_BINGO_LABEL_LENGTH);
+        const cleanId = (rec.id as string).trim().slice(0, 80);
+        if (cleanId && cleanLabel) {
+          validated.push({
+            id: cleanId,
+            label: cleanLabel,
+            weight: rec.weight as BingoWeight,
+          });
+        }
+      }
+      if (validated.length >= MAX_CUSTOM_EVENTS) break;
+    }
+    return validated;
   } catch {
     return [];
   }
@@ -162,7 +181,10 @@ export function loadCustomEvents(): BingoEvent[] {
 
 export function saveCustomEvents(events: BingoEvent[]): void {
   try {
-    window.localStorage.setItem(`${STORAGE_PREFIX}:custom-events`, JSON.stringify(events));
+    window.localStorage.setItem(
+      `${STORAGE_PREFIX}:custom-events`,
+      JSON.stringify(events.slice(0, MAX_CUSTOM_EVENTS)),
+    );
   } catch {
     // Private browsing or full quota - ignore.
   }
@@ -173,11 +195,12 @@ export function addCustomEvent(
   label: string,
   weight: BingoWeight = 'common',
 ): BingoEvent[] {
-  const trimmed = label.trim();
+  const trimmed = label.trim().slice(0, MAX_BINGO_LABEL_LENGTH);
   if (!trimmed) return events;
+  const safeWeight: BingoWeight = VALID_WEIGHTS.has(weight) ? weight : 'common';
   const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const newEvent: BingoEvent = { id, label: trimmed, weight };
-  const updated = [newEvent, ...events];
+  const newEvent: BingoEvent = { id, label: trimmed, weight: safeWeight };
+  const updated = [newEvent, ...events].slice(0, MAX_CUSTOM_EVENTS);
   saveCustomEvents(updated);
   return updated;
 }
@@ -224,9 +247,18 @@ export function loadCustomCard(
         typeof entry === 'object' &&
         entry !== null &&
         typeof (entry as Record<string, unknown>).id === 'string' &&
-        typeof (entry as Record<string, unknown>).label === 'string'
+        typeof (entry as Record<string, unknown>).label === 'string' &&
+        VALID_WEIGHTS.has(String((entry as Record<string, unknown>).weight))
       ) {
-        return entry as BingoEvent;
+        const rec = entry as Record<string, unknown>;
+        const cleanLabel = (rec.label as string).trim().slice(0, MAX_BINGO_LABEL_LENGTH);
+        const cleanId = (rec.id as string).trim().slice(0, 80);
+        if (!cleanId || !cleanLabel) return null;
+        return {
+          id: cleanId,
+          label: cleanLabel,
+          weight: rec.weight as BingoWeight,
+        };
       }
       return null;
     });
@@ -259,8 +291,9 @@ export function loadVariant(
     const raw = window.localStorage.getItem(
       `${STORAGE_PREFIX}:variant:${year}-${round}${sizeKey}`,
     );
-    const n = raw ? Number.parseInt(raw, 10) : 0;
-    return Number.isFinite(n) && n >= 0 ? n : 0;
+    if (!raw || !/^\d+$/.test(raw.trim())) return 0;
+    const n = Number.parseInt(raw.trim(), 10);
+    return Number.isInteger(n) && n >= 0 && n <= MAX_BINGO_VARIANT ? n : 0;
   } catch {
     return 0;
   }
@@ -273,10 +306,13 @@ export function saveVariant(
   size = BINGO_SIZE,
 ): void {
   const sizeKey = size === BINGO_SIZE ? '' : `-${size}x${size}`;
+  const clamped = Number.isFinite(variant)
+    ? Math.min(MAX_BINGO_VARIANT, Math.max(0, Math.trunc(variant)))
+    : 0;
   try {
     window.localStorage.setItem(
       `${STORAGE_PREFIX}:variant:${year}-${round}${sizeKey}`,
-      String(variant),
+      String(clamped),
     );
   } catch {
     // Ignore.
@@ -297,8 +333,9 @@ export function loadMarks(
     if (!Array.isArray(parsed)) return new Set();
     const maxIndex = size * size - 1;
     return new Set(
-      (parsed as number[]).filter(
-        (n): n is number => typeof n === 'number' && n >= 0 && n <= maxIndex,
+      (parsed as unknown[]).filter(
+        (n): n is number =>
+          typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= maxIndex,
       ),
     );
   } catch {

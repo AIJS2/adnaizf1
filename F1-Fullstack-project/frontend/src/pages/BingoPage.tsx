@@ -38,6 +38,8 @@ import {
   loadCustomCard,
   saveCustomCard,
   BingoCardCell,
+  MAX_BINGO_LABEL_LENGTH,
+  MAX_BINGO_VARIANT,
 } from '../utils/bingo';
 import { BingoCircuitBadge } from '../components/ui/BingoCircuitBadge';
 import { CircuitLookup } from '../data/circuitPaths';
@@ -80,8 +82,8 @@ const BingoPage = () => {
 
   const { data: races = [], isError: scheduleError } = useQuery<Race[]>({
     queryKey: ['races', CURRENT_YEAR],
-    queryFn: async () => {
-      const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`);
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`, { signal });
       if (!res.ok) throw new Error(`Failed to fetch races: ${res.status}`);
       const data = await res.json();
       if (data?.error) throw new Error(data.error);
@@ -182,7 +184,7 @@ const BingoPage = () => {
       saveMarks(marksKey, activeRound, new Set(), 0, size);
       return;
     }
-    const nextVariant = variant + 1;
+    const nextVariant = variant >= MAX_BINGO_VARIANT ? 0 : variant + 1;
     setVariant(nextVariant);
     setMarked(new Set());
     saveVariant(CURRENT_YEAR, activeRound, nextVariant, size);
@@ -196,7 +198,7 @@ const BingoPage = () => {
 
   const setCell = useCallback(
     (index: number, label: string, weight: BingoWeight) => {
-      const trimmed = label.trim();
+      const trimmed = label.trim().slice(0, MAX_BINGO_LABEL_LENGTH);
       const next = [...customCard];
       if (!trimmed) {
         next[index] = null;
@@ -501,8 +503,9 @@ const BingoPage = () => {
                 <input
                   ref={cellInputRef}
                   type="text"
+                  maxLength={MAX_BINGO_LABEL_LENGTH}
                   value={cellInput}
-                  onChange={(e) => setCellInput(e.target.value)}
+                  onChange={(e) => setCellInput(e.target.value.slice(0, MAX_BINGO_LABEL_LENGTH))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();

@@ -1,8 +1,13 @@
+import os
 import unittest
 from unittest.mock import patch
-from fastapi.testclient import TestClient
 
-import main
+os.environ["SENTRY_DSN"] = ""
+os.environ.setdefault("ENVIRONMENT", "test")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import main  # noqa: E402
 
 MOCK_RACES = [
     {
@@ -24,6 +29,9 @@ class CacheControlHeaderTests(unittest.TestCase):
 
     def setUp(self):
         self.client = TestClient(main.app)
+
+    def tearDown(self):
+        self.client.close()
 
     def test_health_check_has_no_cache_headers(self):
         response = self.client.get("/health")

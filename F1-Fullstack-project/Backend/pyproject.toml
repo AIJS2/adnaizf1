@@ -6,7 +6,7 @@ line-length = 100
 select = ["E9", "F", "B"]
 
 [tool.pyright]
-pythonVersion = "3.12"
+pythonVersion = "3.11"
 venvPath = "."
 venv = "venv"
 extraPaths = [".", "venv/Lib/site-packages"]

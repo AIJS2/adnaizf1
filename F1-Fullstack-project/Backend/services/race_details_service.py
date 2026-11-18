@@ -19,6 +19,19 @@ from services.circuit_map_service import resolve_circuit
 DETAIL_LOAD_KWARGS = dict(laps=True, telemetry=False, weather=True, messages=True)
 
 
+def _format_points(raw: Any) -> int | float:
+    """Preserve FIA half-points (e.g. 12.5, 0.5) while keeping integer points whole."""
+    if raw is None:
+        return 0
+    try:
+        if pd.isna(raw):
+            return 0
+        pts = round(float(raw), 2)
+    except (TypeError, ValueError):
+        return 0
+    return int(pts) if pts.is_integer() else pts
+
+
 def _classified_status_label(classified_position, status):
     """FastF1's classification code -> the app's status vocabulary.
 
@@ -748,11 +761,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                         "full_name": res["FullName"],
                         "team_name": res["TeamName"],
                         "status": res_status,
-                        "points": (
-                            int(res.get("Points", 0))
-                            if pd.notna(res.get("Points", 0))
-                            else 0
-                        ),
+                        "points": _format_points(res.get("Points", 0)),
                         "laps": current_laps,
                         "time": time_display,
                         "gap_to_leader": gap_display,
@@ -901,11 +910,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                         "full_name": res["FullName"],
                         "team_name": res["TeamName"],
                         "status": res_status,
-                        "points": (
-                            int(res.get("Points", 0))
-                            if pd.notna(res.get("Points", 0))
-                            else 0
-                        ),
+                        "points": _format_points(res.get("Points", 0)),
                         "laps": current_laps,
                         "time": time_display,
                         "gap_to_leader": gap_display,

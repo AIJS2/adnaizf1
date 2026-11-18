@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ["SENTRY_DSN"] = ""
+os.environ.setdefault("ENVIRONMENT", "test")
 
 from config.observability import InterceptHandler, setup_observability
 from utils.auth import require_api_key
@@ -207,8 +209,10 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
         self.assertIn("Distance", frame.columns)
         self.assertEqual(len(frame), 2)
 
-        with patch("services.openf1_telemetry.openf1_service.session_key_for", return_value=None), patch(
-            "services.openf1_telemetry._throttle"
+        with (
+            patch("services.openf1_telemetry.openf1_service.session_key_for", return_value=None),
+            patch("services.openf1_telemetry._circuit_for_round", return_value="Melbourne"),
+            patch("services.openf1_telemetry._throttle"),
         ):
             self.assertIsNone(collect(2026, 99, ["VER", "NOR"]))
             self.assertEqual(driver_options(2026, 99), [])

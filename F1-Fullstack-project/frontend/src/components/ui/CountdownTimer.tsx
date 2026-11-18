@@ -14,10 +14,11 @@ interface TimeLeft {
 }
 
 const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
+  const targetTimestamp =
+    targetDate instanceof Date ? targetDate.getTime() : new Date(targetDate).getTime();
+
   const calculateTimeLeft = useCallback((): TimeLeft => {
-    const target = new Date(targetDate).getTime();
-    const now = new Date().getTime();
-    const difference = target - now;
+    const difference = targetTimestamp - Date.now();
 
     if (isNaN(difference) || difference <= 0) return {};
 
@@ -27,11 +28,12 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
       MENIT: Math.floor((difference / 1000 / 60) % 60),
       DETIK: Math.floor((difference / 1000) % 60),
     };
-  }, [targetDate]);
+  }, [targetTimestamp]);
 
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>(calculateTimeLeft());
+  const [timeLeft, setTimeLeft] = useState<TimeLeft>(() => calculateTimeLeft());
 
   useEffect(() => {
+    setTimeLeft(calculateTimeLeft());
     const timer = setInterval(() => {
       setTimeLeft(calculateTimeLeft());
     }, 1000);

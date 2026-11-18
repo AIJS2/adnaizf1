@@ -191,6 +191,7 @@ function isDriverRetired(line: LiveTimingLine): boolean {
 export const LiveCircuitMap = memo<LiveCircuitMapProps>(
   ({ circuit, lines, preview = false, showCorners = false, cornerTone, satellite = false }) => {
     const pathRef = useRef<SVGPathElement | null>(null);
+    const totalLengthRef = useRef<number>(0);
     const [points, setPoints] = useState<TrackMapPoint[]>([]);
     const [startFinish, setStartFinish] = useState<StartFinishMarker | null>(null);
 
@@ -239,7 +240,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         typeof path.getTotalLength !== 'function' ||
         typeof path.getPointAtLength !== 'function'
       ) {
-        setPoints([]);
+        totalLengthRef.current = 0;
         setStartFinish(null);
         return;
       }
@@ -251,11 +252,12 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         total = 0;
       }
       if (!Number.isFinite(total) || total <= 0) {
-        setPoints([]);
+        totalLengthRef.current = 0;
         setStartFinish(null);
         return;
       }
 
+      totalLengthRef.current = total;
       try {
         const p0 = path.getPointAtLength(0);
         const p1 = path.getPointAtLength(Math.min(8, total * 0.015));
@@ -270,6 +272,31 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         });
       } catch {
         setStartFinish(null);
+      }
+    }, [effectivePath]);
+
+    useEffect(() => {
+      const path = pathRef.current;
+      if (
+        !path ||
+        typeof path.getPointAtLength !== 'function'
+      ) {
+        setPoints([]);
+        return;
+      }
+
+      let total = totalLengthRef.current;
+      if ((!Number.isFinite(total) || total <= 0) && typeof path.getTotalLength === 'function') {
+        try {
+          total = path.getTotalLength();
+          totalLengthRef.current = total;
+        } catch {
+          total = 0;
+        }
+      }
+      if (!Number.isFinite(total) || total <= 0) {
+        setPoints([]);
+        return;
       }
 
       const activeLines = lines.filter((line) => !isDriverRetired(line));

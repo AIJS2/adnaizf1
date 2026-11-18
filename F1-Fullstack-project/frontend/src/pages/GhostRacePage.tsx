@@ -184,37 +184,56 @@ const GhostRacePage: React.FC = () => {
     return telemetryPoints[targetIdx] || null;
   }, [telemetryPoints, progress]);
 
-  // Map coordinates & track viewbox
-  const { viewBox, trackPathStr, carAPos, carBPos, trackDimensions } = useMemo(() => {
+  // Static map coordinates & track viewbox (recomputed only when circuit changes)
+  const { viewBox, trackPathStr, trackDimensions } = useMemo(() => {
     if (!circuitGeom || circuitGeom.points.length === 0) {
       return {
         viewBox: '0 0 1000 600',
         trackPathStr: '',
-        carAPos: { x: 500, y: 300 },
-        carBPos: { x: 500, y: 300 },
         trackDimensions: { width: 1000, height: 600 },
       };
     }
 
     const pts = circuitGeom.points;
-    const xs = pts.map((p) => p.x);
-    const ys = pts.map((p) => p.y);
-
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const minY = Math.min(...ys);
-    const maxY = Math.max(...ys);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i];
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y < minY) minY = pt.y;
+      if (pt.y > maxY) maxY = pt.y;
+    }
 
     const width = maxX - minX || 1;
     const height = maxY - minY || 1;
     const padding = Math.max(width, height) * 0.12;
 
     const vb = `${minX - padding} ${minY - padding} ${width + padding * 2} ${height + padding * 2}`;
+    const segments = new Array<string>(pts.length + 1);
+    for (let i = 0; i < pts.length; i++) {
+      segments[i] = `${i === 0 ? 'M' : 'L'} ${pts[i].x} ${pts[i].y}`;
+    }
+    segments[pts.length] = 'Z';
 
-    // SVG path string
-    const path = pts.reduce((acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`, '') + ' Z';
+    return {
+      viewBox: vb,
+      trackPathStr: segments.join(' '),
+      trackDimensions: { width, height },
+    };
+  }, [circuitGeom]);
 
-    // Sample car positions along track geometry
+  // Dynamic 60fps car positions along track geometry
+  const { carAPos, carBPos } = useMemo(() => {
+    if (!circuitGeom || circuitGeom.points.length === 0) {
+      return {
+        carAPos: { x: 500, y: 300 },
+        carBPos: { x: 500, y: 300 },
+      };
+    }
+
     // Introduce micro delta to visual position based on speed difference
     const speedA = Number(currentTelemetry?.[`speed_${driverA}`] ?? 250);
     const speedB = Number(currentTelemetry?.[`speed_${driverB}`] ?? 250);
@@ -226,15 +245,9 @@ const GhostRacePage: React.FC = () => {
     const normA = Math.max(0, Math.min(1, progress + CAR_GAP / 2));
     const normB = Math.max(0, Math.min(1, progress - CAR_GAP / 2 - deltaOffset));
 
-    const posA = sampleCircuitPosition(circuitGeom, normA);
-    const posB = sampleCircuitPosition(circuitGeom, normB);
-
     return {
-      viewBox: vb,
-      trackPathStr: path,
-      carAPos: posA,
-      carBPos: posB,
-      trackDimensions: { width, height },
+      carAPos: sampleCircuitPosition(circuitGeom, normA),
+      carBPos: sampleCircuitPosition(circuitGeom, normB),
     };
   }, [circuitGeom, progress, currentTelemetry, driverA, driverB]);
 

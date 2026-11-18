@@ -178,7 +178,10 @@
   --color-zinc-900: #18181b;
   --color-zinc-950: #09090b;
 
-  --color-tarmac: #08090b;
+  --color-tarmac: #08090d;
+  --color-obsidian: #0b0d13;
+  --color-graphite: #12161f;
+  --color-telemetry-cyan: #00f0ff;
   --color-chalk: #eef0f2;
 
   --font-sans:
@@ -689,6 +692,93 @@ select[aria-label="Sprint Winner"]:focus {
 
 .footer-stripe {
   background-image: linear-gradient(90deg, transparent, rgba(225, 6, 0, 0.7), transparent);
+}
+
+/* ==========================================================================
+   Pit Wall Broadcast Console Primitives (Bento Panels, Shimmer, Readouts)
+   ========================================================================== */
+.pit-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(18, 22, 31, 0.84) 0%,
+    rgba(11, 13, 19, 0.94) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 20px 44px -24px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(14px);
+}
+
+.pit-panel-interactive {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.28s ease;
+}
+
+@media (hover: hover) {
+  .pit-panel-interactive:hover {
+    transform: translateY(-2px);
+    border-color: rgba(225, 6, 0, 0.38);
+    box-shadow:
+      0 24px 48px -22px rgba(0, 0, 0, 0.95),
+      0 0 24px -10px rgba(225, 6, 0, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+}
+
+.pit-kicker {
+  font-size: 0.6875rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--color-neutral-400);
+}
+
+.telemetry-readout {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+}
+
+.pit-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@keyframes pitShimmerSweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.pit-shimmer {
+  background: linear-gradient(
+    110deg,
+    rgba(19, 22, 27, 0.75) 25%,
+    rgba(38, 44, 54, 0.55) 45%,
+    rgba(225, 6, 0, 0.09) 50%,
+    rgba(38, 44, 54, 0.55) 55%,
+    rgba(19, 22, 27, 0.75) 75%
+  );
+  background-size: 250% 100%;
+  animation: pitShimmerSweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pit-shimmer {
+    animation: none;
+  }
+  .pit-panel-interactive,
+  .pit-panel-interactive:hover {
+    transform: none;
+    transition: none;
+  }
 }
 
 @keyframes trackDash {

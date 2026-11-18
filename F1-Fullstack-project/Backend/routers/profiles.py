@@ -1,5 +1,5 @@
 import asyncio
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Path, Request, Response
 
 from config.limiter import limiter
 from routers.championship import load_championship_standings
@@ -9,6 +9,7 @@ from services.profiles_service import process_driver_profile, process_team_profi
 router = APIRouter()
 
 SLUG_PATTERN = r"^[A-Za-z0-9_\-\u00C0-\u024F]+$"
+_NO_STORE = "no-cache, no-store, must-revalidate"
 
 
 def _season_has_no_standings(champ_data) -> bool:
@@ -24,25 +25,35 @@ def _season_has_no_standings(champ_data) -> bool:
 @limiter.limit("200/minute")
 async def get_driver_profile(
     request: Request,
+    response: Response,
     year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     driver_id: str = Path(..., min_length=1, max_length=64, pattern=SLUG_PATTERN),
 ):
     champ_data = await load_championship_standings(year)
     if _season_has_no_standings(champ_data):
+        response.headers["Cache-Control"] = _NO_STORE
         return {"error": f"Driver '{driver_id}' not found in {year} season."}
 
-    return await asyncio.to_thread(process_driver_profile, champ_data, year, driver_id)
+    result = await asyncio.to_thread(process_driver_profile, champ_data, year, driver_id)
+    if isinstance(result, dict) and "error" in result:
+        response.headers["Cache-Control"] = _NO_STORE
+    return result
 
 
 @router.get("/api/team/{year}/{team_id}")
 @limiter.limit("200/minute")
 async def get_team_profile(
     request: Request,
+    response: Response,
     year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     team_id: str = Path(..., min_length=1, max_length=64, pattern=SLUG_PATTERN),
 ):
     champ_data = await load_championship_standings(year)
     if _season_has_no_standings(champ_data):
+        response.headers["Cache-Control"] = _NO_STORE
         return {"error": f"Team '{team_id}' not found in {year} season."}
 
-    return await asyncio.to_thread(process_team_profile, champ_data, year, team_id)
+    result = await asyncio.to_thread(process_team_profile, champ_data, year, team_id)
+    if isinstance(result, dict) and "error" in result:
+        response.headers["Cache-Control"] = _NO_STORE
+    return result

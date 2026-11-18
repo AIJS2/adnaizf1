@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Path, Request, Response
 
 from config.cache import (
     _read_cache,
@@ -22,7 +22,9 @@ router = APIRouter()
 @router.get("/api/dashboard/{year}")
 @limiter.limit("100/minute")
 async def get_dashboard_data(
-    request: Request, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
+    request: Request,
+    response: Response,
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
 ):
     cache_file = get_dashboard_cache_filename(year)
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
@@ -62,4 +64,8 @@ async def get_dashboard_data(
         cleaned = dict(result)
         cleaned.pop("_stale_fallback", None)
         return cleaned
+    if isinstance(result, dict) and (
+        "error" in result or result.get("status") == "unavailable"
+    ):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return result

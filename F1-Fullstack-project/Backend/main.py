@@ -126,13 +126,21 @@ async def add_cache_control_headers(request: Request, call_next):
 
 _raw_origins = os.environ.get("ALLOWED_ORIGINS") or os.environ.get("CORS_ORIGINS") or ""
 _extra_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+_dev_origins = (
+    []
+    if _is_production
+    else [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+    ]
+)
 
 origins = list(
     dict.fromkeys(
         [
-            "http://localhost:5173",
-            "http://localhost:5174",
-            "http://127.0.0.1:5173",
+            *_dev_origins,
             *_extra_origins,
         ]
     )
@@ -140,16 +148,19 @@ origins = list(
 
 if "*" in origins:
     raise RuntimeError(
-        "CORS origin '*' is incompatible with allow_credentials=True. "
-        "List explicit origins instead."
+        "Wildcard CORS origin '*' is forbidden. List explicit origins instead."
     )
+
+_allow_credentials = (
+    os.environ.get("CORS_ALLOW_CREDENTIALS", "false").strip().lower() == "true"
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=_allow_credentials,
+    allow_methods=["GET", "HEAD", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Accept", "Accept-Language", "Content-Type", "X-API-Key"],
 )
 
 
@@ -164,6 +175,12 @@ async def health() -> dict:
 
 @app.get("/")
 async def root() -> dict:
+    if _is_production:
+        return {
+            "app": "Analyziz F1 API",
+            "status": "online",
+            "health": "/health",
+        }
     return {
         "app": "Analyziz F1 API",
         "status": "online",

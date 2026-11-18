@@ -3,7 +3,7 @@ import logging
 import os
 from typing import Any
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Path, Request, Response
 
 from config.cache import (
     _read_cache,
@@ -79,6 +79,13 @@ async def load_championship_standings(year: int) -> Any:
 @router.get("/api/championship/{year}")
 @limiter.limit("100/minute")
 async def get_championship_standings(
-    request: Request, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
+    request: Request,
+    response: Response,
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
 ):
-    return await load_championship_standings(year)
+    result = await load_championship_standings(year)
+    if isinstance(result, dict) and (
+        "error" in result or result.get("status") == "unavailable"
+    ):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return result

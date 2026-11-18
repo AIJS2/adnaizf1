@@ -4,7 +4,7 @@ import threading
 import time
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Header, Path, Request
+from fastapi import APIRouter, BackgroundTasks, Header, Path, Request, Response
 
 from config.cache import _get_cache_lock, get_advanced_cache_with_meta
 from config.limiter import limiter
@@ -64,6 +64,7 @@ def _schedule_background_refresh(
 @limiter.limit("100/minute")
 async def get_race_details(
     request: Request,
+    response: Response,
     background_tasks: BackgroundTasks,
     year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     round_number: int = Path(..., ge=1, le=MAX_ROUND),
@@ -140,7 +141,10 @@ async def get_race_details(
             compute_fastf1_race_details, year, round_number, cache_file
         )
 
-    if isinstance(final_data, dict) and "error" in final_data:
+    if isinstance(final_data, dict) and (
+        "error" in final_data or final_data.get("status") == "unavailable"
+    ):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         return final_data
 
     final_data_copy = dict(final_data)

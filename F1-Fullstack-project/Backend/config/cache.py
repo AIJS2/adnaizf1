@@ -187,8 +187,16 @@ def redis_status() -> dict:
             connected = True
         except Exception:
             _invalidate_redis()
+    is_prod = os.environ.get("ENVIRONMENT", "").strip().lower() == "production"
+    backend_name = "redis" if (_redis_enabled() and connected) else "file"
+    if is_prod:
+        return {
+            "connected": connected,
+            "backend": backend_name,
+        }
     return {
         "connected": connected,
+        "backend": backend_name,
         "url": _safe_redis_url()
         if _redis_enabled()
         else "disabled (in-memory/file cache fallback)",

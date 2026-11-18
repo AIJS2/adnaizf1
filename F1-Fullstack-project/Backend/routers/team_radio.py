@@ -60,7 +60,7 @@ def _unavailable_response(session_used: Any, detail: str = "") -> Dict[str, Any]
         "source": "openf1",
         "session_used": session_used,
         "warning": UNAVAILABLE_WARNING,
-        "detail": detail or openf1_service.paywall_detail(),
+        "detail": detail or "OpenF1 live-session subscription required.",
         "fallback": False,
         "data": [],
     }
@@ -184,7 +184,7 @@ async def _fetch_openf1(params: Dict[str, Any]) -> Dict[str, Any]:
             "status": "unavailable_subscription",
             "source": "openf1",
             "session_used": query_params.get("session_key"),
-            "detail": openf1_service.paywall_detail(),
+            "detail": "OpenF1 live-session subscription required.",
             "data": [],
         }
 
@@ -195,7 +195,7 @@ async def _fetch_openf1(params: Dict[str, Any]) -> Dict[str, Any]:
                 "status": "unavailable_subscription",
                 "source": "openf1",
                 "session_used": query_params.get("session_key"),
-                "detail": openf1_service.paywall_detail(),
+                "detail": "OpenF1 live-session subscription required.",
                 "data": [],
             }
         if ended is True:
@@ -214,7 +214,7 @@ async def _fetch_openf1(params: Dict[str, Any]) -> Dict[str, Any]:
             "status": "unavailable_subscription",
             "source": "openf1",
             "session_used": query_params.get("session_key"),
-            "detail": openf1_service.paywall_detail(),
+            "detail": "OpenF1 live-session subscription required.",
             "data": [],
         }
 

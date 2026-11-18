@@ -60,13 +60,27 @@ async def _fetch_standings(year: int) -> dict:
     return data
 
 
+def _extract_driver_codes(drivers: list) -> list[str]:
+    abbrs: list[str] = []
+    for entry in drivers or []:
+        raw_code = (
+            entry.get("abbreviation") or entry.get("driver") or entry.get("code")
+            if isinstance(entry, dict)
+            else entry
+        )
+        code = str(raw_code or "").strip().upper()
+        if code and code not in abbrs:
+            abbrs.append(code)
+    return abbrs
+
+
 async def _warm_top_telemetry(year: int, round_number: int) -> dict:
     drivers = await asyncio.to_thread(get_telemetry_drivers_list, year, round_number)
-    if not drivers:
+    default_pair = _extract_driver_codes(drivers)[:2]
+    if not default_pair:
         log.info(f"No driver list for {year} R{round_number}; skipping telemetry warm.")
         return {"skipped": True, "year": year, "round": round_number}
 
-    default_pair = drivers[:2]
     cache_file = (
         f"telemetry_v2_{year}_{round_number}_{'_'.join(default_pair)}_lapNone.json"
     )

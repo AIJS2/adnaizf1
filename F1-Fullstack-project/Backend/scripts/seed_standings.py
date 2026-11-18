@@ -5,11 +5,13 @@ Can be run directly with Python:
     python Backend/scripts/seed_standings.py
 """
 
-import os
 import json
+import os
 import sqlite3
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Optional
 
 # Team hex colors
 TEAM_COLORS = {
@@ -27,24 +29,41 @@ TEAM_COLORS = {
 }
 
 
+def _is_allowed_seed_db_path(db_path: Path, backend_dir: Path) -> bool:
+    if db_path.suffix.lower() not in {".db", ".sqlite", ".sqlite3"}:
+        return False
+    allowed_roots = [
+        backend_dir.resolve(),
+        Path(tempfile.gettempdir()).resolve(),
+    ]
+    env_cache = (os.environ.get("F1_CACHE_DIR") or "").strip()
+    if env_cache:
+        allowed_roots.append(Path(env_cache).resolve())
+    return any(db_path.is_relative_to(root) for root in allowed_roots)
+
+
 def get_db_path() -> Path:
-    env_db = os.environ.get("DATABASE_URL")
-    if env_db and env_db.startswith("file:"):
-        clean_path = env_db.replace("file:", "").strip()
-        return Path(clean_path).resolve()
-
     backend_dir = Path(__file__).resolve().parent.parent
-    return backend_dir / "f1_stats.db"
+    env_db = (os.environ.get("DATABASE_URL") or "").strip()
+    if env_db:
+        raw_path = env_db[5:].strip() if env_db.startswith("file:") else env_db
+        if ".." in Path(raw_path).parts:
+            raise ValueError(f"Rejected DATABASE_URL containing parent traversal: {env_db!r}")
+        candidate = Path(raw_path)
+        resolved = (
+            candidate.resolve()
+            if candidate.is_absolute()
+            else (backend_dir / candidate).resolve()
+        )
+        if not _is_allowed_seed_db_path(resolved, backend_dir):
+            raise ValueError(f"Rejected DATABASE_URL outside allowed roots: {resolved}")
+        return resolved
+
+    return (backend_dir / "f1_stats.db").resolve()
 
 
-def init_schema(conn: sqlite3.Connection):
-    cursor = conn.cursor()
-
-    cursor.executescript("""
-    DROP TABLE IF EXISTS standings;
-    DROP TABLE IF EXISTS drivers;
-    DROP TABLE IF EXISTS teams;
-
+def _create_tables_sql() -> str:
+    return """
     CREATE TABLE IF NOT EXISTS teams (
         id TEXT PRIMARY KEY NOT NULL,
         name TEXT UNIQUE NOT NULL,
@@ -89,142 +108,188 @@ def init_schema(conn: sqlite3.Connection):
     );
 
     CREATE INDEX IF NOT EXISTS idx_standings_year_type ON standings (year, type);
-    """)
-    conn.commit()
+    """
 
 
-def seed_data(conn: sqlite3.Connection):
-    cursor = conn.cursor()
+def init_schema(conn: sqlite3.Connection) -> None:
+    """Ensure SQLite tables and indexes exist without dropping existing data."""
+    with conn:
+        conn.executescript(_create_tables_sql())
+
+
+def load_seed_payload(
+    cache_file: Optional[Path] = None, year: int = 2026
+) -> Optional[dict[str, Any]]:
     backend_dir = Path(__file__).resolve().parent.parent
-    cache_file = backend_dir / "cache" / "championship_cache_2026.json"
+    if cache_file is None:
+        cache_root = Path(
+            (os.environ.get("F1_CACHE_DIR") or "").strip() or (backend_dir / "cache")
+        )
+        cache_file = cache_root / f"championship_cache_{year}.json"
 
     if not cache_file.exists():
-        print(f"⚠️ Cache file not found at {cache_file}")
-        return
+        print(f"[WARN] Cache file not found at {cache_file}; preserving existing DB.")
+        return None
 
     with open(cache_file, "r", encoding="utf-8") as f:
-        data = json.load(f)
+        raw = json.load(f)
+
+    data = raw.get("_payload") if isinstance(raw, dict) and "_payload" in raw else raw
+    if not isinstance(data, dict):
+        print(f"[WARN] Unexpected cache structure in {cache_file}; skipping seed.")
+        return None
+
+    teams = data.get("teams") or []
+    drivers = data.get("drivers") or []
+    if not teams and not drivers:
+        print(f"[WARN] Empty standings in {cache_file}; preserving existing DB.")
+        return None
+
+    return data
+
+
+def seed_data(
+    conn: sqlite3.Connection,
+    cache_file: Optional[Path] = None,
+    year: int = 2026,
+) -> bool:
+    data = load_seed_payload(cache_file=cache_file, year=year)
+    if data is None:
+        return False
 
     teams = data.get("teams", [])
     drivers = data.get("drivers", [])
+    seed_year = int(data.get("year") or year)
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    print(f"📊 Seeding {len(teams)} teams and {len(drivers)} drivers into SQLite...")
+    print(f"[INFO] Seeding {len(teams)} teams and {len(drivers)} drivers for {seed_year}...")
 
-    # Seed Teams
-    for t in teams:
-        team_id = t.get("id") or t["name"].lower().replace(" ", "_")
-        name = t["name"]
-        color = TEAM_COLORS.get(name, "#EF4444")
-
+    with conn:
+        cursor = conn.cursor()
         cursor.execute(
-            """
-            INSERT INTO teams (id, name, color, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                name = excluded.name,
-                color = excluded.color,
-                updated_at = excluded.updated_at;
-        """,
-            (team_id, name, color, now_iso, now_iso),
+            "DELETE FROM standings WHERE year = ?",
+            (seed_year,),
         )
 
-        pos = t.get("position")
-        if pos:
+        # Seed Teams
+        for t in teams:
+            team_id = t.get("id") or t["name"].lower().replace(" ", "_")
+            name = t["name"]
+            color = TEAM_COLORS.get(name, "#EF4444")
+
             cursor.execute(
                 """
-                INSERT INTO standings (
-                    year, type, position, points, wins, podiums, dnfs, dnss, points_last_race, team_id, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(year, type, position) DO UPDATE SET
-                    points = excluded.points,
-                    wins = excluded.wins,
-                    podiums = excluded.podiums,
-                    dnfs = excluded.dnfs,
-                    dnss = excluded.dnss,
-                    points_last_race = excluded.points_last_race,
+                INSERT INTO teams (id, name, color, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    color = excluded.color,
+                    updated_at = excluded.updated_at;
+            """,
+                (team_id, name, color, now_iso, now_iso),
+            )
+
+            pos = t.get("position")
+            if pos:
+                cursor.execute(
+                    """
+                    INSERT INTO standings (
+                        year, type, position, points, wins, podiums, dnfs, dnss, points_last_race, team_id, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(year, type, position) DO UPDATE SET
+                        points = excluded.points,
+                        wins = excluded.wins,
+                        podiums = excluded.podiums,
+                        dnfs = excluded.dnfs,
+                        dnss = excluded.dnss,
+                        points_last_race = excluded.points_last_race,
+                        team_id = excluded.team_id,
+                        updated_at = excluded.updated_at;
+                """,
+                    (
+                        seed_year,
+                        "CONSTRUCTOR",
+                        pos,
+                        float(t.get("points", 0)),
+                        int(t.get("wins", 0)),
+                        int(t.get("podiums", 0)),
+                        int(t.get("dnfs", 0)),
+                        int(t.get("dnss", 0)),
+                        float(t.get("points_last_race", 0)),
+                        team_id,
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+
+        # Seed Drivers
+        for d in drivers:
+            driver_id = d.get("id") or d["name"].lower().replace(" ", "_")
+            name = d["name"]
+            team_name = d.get("team")
+            team_id = d.get("team_id") or (
+                team_name.lower().replace(" ", "_") if team_name else None
+            )
+            abbr = d.get("abbreviation")
+            num = d.get("driver_number")
+
+            cursor.execute(
+                """
+                INSERT INTO drivers (id, name, abbreviation, driver_number, team_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    abbreviation = excluded.abbreviation,
+                    driver_number = excluded.driver_number,
                     team_id = excluded.team_id,
                     updated_at = excluded.updated_at;
             """,
-                (
-                    2026,
-                    "CONSTRUCTOR",
-                    pos,
-                    float(t.get("points", 0)),
-                    int(t.get("wins", 0)),
-                    int(t.get("podiums", 0)),
-                    int(t.get("dnfs", 0)),
-                    int(t.get("dnss", 0)),
-                    float(t.get("points_last_race", 0)),
-                    team_id,
-                    now_iso,
-                    now_iso,
-                ),
+                (driver_id, name, abbr, num, team_id, now_iso, now_iso),
             )
 
-    # Seed Drivers
-    for d in drivers:
-        driver_id = d.get("id") or d["name"].lower().replace(" ", "_")
-        name = d["name"]
-        team_name = d.get("team")
-        team_id = team_name.lower().replace(" ", "_") if team_name else None
-        abbr = d.get("abbreviation")
-        num = d.get("driver_number")
+            pos = d.get("position")
+            if pos:
+                cursor.execute(
+                    """
+                    INSERT INTO standings (
+                        year, type, position, points, wins, podiums, dnfs, dnss, points_last_race, driver_id, team_id, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(year, type, position) DO UPDATE SET
+                        points = excluded.points,
+                        wins = excluded.wins,
+                        podiums = excluded.podiums,
+                        dnfs = excluded.dnfs,
+                        dnss = excluded.dnss,
+                        points_last_race = excluded.points_last_race,
+                        driver_id = excluded.driver_id,
+                        team_id = excluded.team_id,
+                        updated_at = excluded.updated_at;
+                """,
+                    (
+                        seed_year,
+                        "DRIVER",
+                        pos,
+                        float(d.get("points", 0)),
+                        int(d.get("wins", 0)),
+                        int(d.get("podiums", 0)),
+                        int(d.get("dnfs", 0)),
+                        int(d.get("dnss", 0)),
+                        float(d.get("points_last_race", 0)),
+                        driver_id,
+                        team_id,
+                        now_iso,
+                        now_iso,
+                    ),
+                )
 
-        cursor.execute(
-            """
-            INSERT INTO drivers (id, name, abbreviation, driver_number, team_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                name = excluded.name,
-                abbreviation = excluded.abbreviation,
-                driver_number = excluded.driver_number,
-                team_id = excluded.team_id,
-                updated_at = excluded.updated_at;
-        """,
-            (driver_id, name, abbr, num, team_id, now_iso, now_iso),
-        )
-
-        pos = d.get("position")
-        if pos:
-            cursor.execute(
-                """
-                INSERT INTO standings (
-                    year, type, position, points, wins, podiums, dnfs, dnss, points_last_race, driver_id, team_id, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(year, type, position) DO UPDATE SET
-                    points = excluded.points,
-                    wins = excluded.wins,
-                    podiums = excluded.podiums,
-                    dnfs = excluded.dnfs,
-                    dnss = excluded.dnss,
-                    points_last_race = excluded.points_last_race,
-                    driver_id = excluded.driver_id,
-                    team_id = excluded.team_id,
-                    updated_at = excluded.updated_at;
-            """,
-                (
-                    2026,
-                    "DRIVER",
-                    pos,
-                    float(d.get("points", 0)),
-                    int(d.get("wins", 0)),
-                    int(d.get("podiums", 0)),
-                    int(d.get("dnfs", 0)),
-                    int(d.get("dnss", 0)),
-                    float(d.get("points_last_race", 0)),
-                    driver_id,
-                    team_id,
-                    now_iso,
-                    now_iso,
-                ),
-            )
-
-    conn.commit()
-    print("✅ Successfully seeded SQLite database with 2026 standings!")
+    print(f"[OK] Successfully seeded SQLite database with {seed_year} standings.")
+    return True
 
 
-def main():
+def main() -> None:
+    payload = load_seed_payload()
+    if payload is None:
+        return
     db_path = get_db_path()
     print(f"Connecting to SQLite database: {db_path}")
     db_path.parent.mkdir(parents=True, exist_ok=True)

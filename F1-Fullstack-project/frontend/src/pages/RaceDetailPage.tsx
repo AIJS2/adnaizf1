@@ -76,10 +76,10 @@ function RaceDetailPage() {
 
   const { data, isLoading: loading, isFetching, error, refetch: fetchPageData } = useQuery({
     queryKey: ['raceDetail', year, round],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const [detailsResponse, scheduleResponse] = await Promise.all([
-        fetch(`${API_URL}/api/race/${year}/${round}`),
-        fetch(`${API_URL}/api/races/${year}`),
+        fetch(`${API_URL}/api/race/${year}/${round}`, { signal }),
+        fetch(`${API_URL}/api/races/${year}`, { signal }),
       ]);
       if (!detailsResponse.ok) throw new Error('Failed to fetch race details.');
       if (!scheduleResponse.ok) throw new Error('Failed to fetch race schedule.');

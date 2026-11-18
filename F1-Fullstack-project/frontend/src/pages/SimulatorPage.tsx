@@ -44,7 +44,7 @@ const SimulatorPage = () => {
 
   const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipPayload>({
     queryKey: ['championship', currentYear],
-    queryFn: () => fetchChampionship(currentYear),
+    queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
   });
 
   const standings: DriverProfile[] = useMemo(() => {
@@ -56,7 +56,7 @@ const SimulatorPage = () => {
 
   const { data: racesData } = useQuery<RacesPayload>({
     queryKey: ['races', currentYear],
-    queryFn: () => fetchAllRaces(currentYear),
+    queryFn: ({ signal }) => fetchAllRaces(currentYear, signal),
   });
 
   const remainingRaces: Race[] = useMemo(() => {

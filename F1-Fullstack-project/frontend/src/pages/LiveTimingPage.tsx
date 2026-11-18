@@ -104,7 +104,7 @@ const LiveTimingPage: React.FC = () => {
 
   const { data: dashboardData } = useQuery({
     queryKey: ['dashboard', currentYear],
-    queryFn: () => fetchDashboardData(currentYear),
+    queryFn: ({ signal }) => fetchDashboardData(currentYear, signal),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -171,8 +171,8 @@ const LiveTimingPage: React.FC = () => {
 
   const { data: remotePrevious } = useQuery({
     queryKey: ['livetiming', 'previous'],
-    queryFn: async () => {
-      const res = await fetch(`${API_URL}/api/livetiming/previous`);
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`${API_URL}/api/livetiming/previous`, { signal });
       if (!res.ok) throw new Error('Failed to fetch previous session telemetry');
       return res.json();
     },

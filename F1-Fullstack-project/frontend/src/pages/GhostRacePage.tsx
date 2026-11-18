@@ -30,8 +30,8 @@ const GhostRacePage: React.FC = () => {
   // Calendar data for round/circuit selector
   const { data: races = [] } = useQuery<Race[]>({
     queryKey: ['races', CURRENT_YEAR],
-    queryFn: async () => {
-      const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`);
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`, { signal });
       if (!res.ok) throw new Error('Failed to load races');
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -63,9 +63,9 @@ const GhostRacePage: React.FC = () => {
   // Available drivers for the round
   const { data: availableDrivers = [] } = useQuery<{ abbreviation: string; full_name: string; team_name: string }[]>({
     queryKey: ['telemetry-drivers', CURRENT_YEAR, selectedRound],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const res = await fetch(`${API_URL}/api/telemetry-drivers/${CURRENT_YEAR}/${selectedRound}`);
+        const res = await fetch(`${API_URL}/api/telemetry-drivers/${CURRENT_YEAR}/${selectedRound}`, { signal });
         if (!res.ok) return [];
         const data = await res.json();
         return Array.isArray(data) ? data : [];
@@ -95,10 +95,11 @@ const GhostRacePage: React.FC = () => {
     telemetry: TelemetryDataPoint[];
   } | null>({
     queryKey: ['ghost-telemetry', CURRENT_YEAR, selectedRound, driverA, driverB],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!driverA || !driverB || driverA === driverB) return null;
       const res = await fetch(
         `${API_URL}/api/telemetry/${CURRENT_YEAR}/${selectedRound}?drivers=${driverA},${driverB}`,
+        { signal },
       );
       if (!res.ok) throw new Error('Telemetry not available');
       const data = await res.json();

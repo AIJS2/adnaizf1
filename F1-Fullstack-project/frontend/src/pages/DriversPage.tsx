@@ -1,9 +1,10 @@
 import { DriverProfile } from '../types/f1';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
 import { Search, ArrowUp, Trophy } from 'lucide-react';
-import { API_URL } from '../config';
+import { fetchChampionship, type ChampionshipPayload } from '../services/api';
 import { teamLogos, getDriverColor } from '../data/teamData';
 import { safeMax, toNumber } from '../utils/data';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -11,44 +12,16 @@ import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTrans
 
 function DriversPage() {
   useDocumentTitle('Driver Standings');
-  const [drivers, setDrivers] = useState<DriverProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const currentYear = new Date().getFullYear();
 
-  const fetchChampionshipData = useCallback(async () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = new AbortController();
+  const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipPayload, Error>({
+    queryKey: ['championship', currentYear],
+    queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
+  });
 
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(`${API_URL}/api/championship/${currentYear}`, {
-        signal: abortControllerRef.current.signal,
-      });
-      if (!response.ok) throw new Error(`Network error: ${response.status}`);
-      const data = await response.json();
-
-      if (data?.error) setError(data.error);
-      else if (data?.drivers) setDrivers(data.drivers);
-      else throw new Error('Invalid data structure from API.');
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(`Failed to fetch data: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [currentYear]);
-
-  useEffect(() => {
-    fetchChampionshipData();
-    return () => {
-      abortControllerRef.current?.abort();
-    };
-  }, [fetchChampionshipData]);
+  const drivers: DriverProfile[] = useMemo(() => data?.drivers ?? [], [data]);
 
   const filteredDrivers = drivers.filter(
     (driver) =>
@@ -75,7 +48,7 @@ function DriversPage() {
     );
   }
 
-  if (error) return <ErrorState message={error} onRetry={fetchChampionshipData} />;
+  if (error) return <ErrorState message={error.message} onRetry={() => { void refetch(); }} />;
 
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans">

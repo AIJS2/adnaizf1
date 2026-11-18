@@ -30,7 +30,7 @@ const TeamProfilePage = () => {
   // Cached + retried by react-query; `enabled` avoids firing for a missing id.
   const { data, isLoading: loading, error } = useQuery<TeamProfilePayload>({
     queryKey: ['teamProfile', currentYear, id],
-    queryFn: () => fetchTeamProfile(currentYear, id as string),
+    queryFn: ({ signal }) => fetchTeamProfile(currentYear, id as string, signal),
     enabled: !!id,
   });
 

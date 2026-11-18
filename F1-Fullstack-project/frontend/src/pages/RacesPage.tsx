@@ -394,8 +394,13 @@ const RacesPage = () => {
 
   const { data: races = [], isLoading: loading, error, refetch: fetchAllRaces } = useQuery({
     queryKey: ['races', CURRENT_YEAR],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const controller = new AbortController();
+      const onParentAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener('abort', onParentAbort, { once: true });
+      }
       const timeoutId = setTimeout(() => controller.abort(), 8000);
       try {
         const response = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`, {
@@ -407,6 +412,7 @@ const RacesPage = () => {
         return data;
       } finally {
         clearTimeout(timeoutId);
+        signal?.removeEventListener('abort', onParentAbort);
       }
     }
   });

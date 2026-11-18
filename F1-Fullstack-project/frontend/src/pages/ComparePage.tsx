@@ -401,10 +401,10 @@ const ComparePage = () => {
     // Simulator page, so the championship payload is shared and never
     // confused with the relational standings.
     queryKey: ['championship', currentYear],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       // Championship endpoint includes session_results needed for real
       // per-race progression; standings endpoint (SQLite) does not.
-      return await fetchChampionship(currentYear);
+      return await fetchChampionship(currentYear, signal);
     },
   });
 

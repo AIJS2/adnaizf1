@@ -194,9 +194,19 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
   };
 
   const fetchIdRef = React.useRef(0);
+  const telemetryAbortRef = React.useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      telemetryAbortRef.current?.abort();
+    };
+  }, []);
 
   const fetchTelemetry = async () => {
     if (!round || !year || selectedDrivers.length === 0) return;
+    telemetryAbortRef.current?.abort();
+    const controller = new AbortController();
+    telemetryAbortRef.current = controller;
     const fetchId = ++fetchIdRef.current;
     
     setLoading(true);
@@ -205,7 +215,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
     try {
       const lapQuery = lap ? `&lap=${lap}` : '';
       const url = `${API_URL}/api/telemetry/${year}/${round}?drivers=${selectedDrivers.join(',')}${lapQuery}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: controller.signal });
       
       let data: TelemetryResponse | undefined;
       let rawText = '';
@@ -246,7 +256,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
         );
       }
     } catch (err) {
-      if (fetchId !== fetchIdRef.current) return;
+      if (controller.signal.aborted || fetchId !== fetchIdRef.current) return;
       console.error("API Error:", err);
       setTelemetryData(null);
       setError(err instanceof Error && err.message === "Failed to fetch" ? "Network Error: Failed to connect to backend (check CORS or if backend is running)." : err instanceof Error ? err.message : String(err));

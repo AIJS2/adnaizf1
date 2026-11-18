@@ -51,18 +51,25 @@ function DashboardPage() {
 
   const { data, error, isLoading: loading, refetch } = useQuery({
     queryKey: ['dashboard', currentYear],
-    queryFn: async () => {
-      const dataCurrent = await fetchDashboardData(currentYear);
+    queryFn: async ({ signal }) => {
+      const dataCurrent = await fetchDashboardData(currentYear, signal);
       const hasStandings = Array.isArray(dataCurrent.driver_standings) && dataCurrent.driver_standings.length > 0;
       if (dataCurrent.status === 'pre_season' || !hasStandings) {
+        const prevController = new AbortController();
+        const onParentAbort = () => prevController.abort();
+        if (signal) {
+          if (signal.aborted) prevController.abort();
+          else signal.addEventListener('abort', onParentAbort, { once: true });
+        }
+        const timeoutId = setTimeout(() => prevController.abort(), 4000);
         try {
-          const dataPrev = await Promise.race([
-            fetchDashboardData(prevYear),
-            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
-          ]);
+          const dataPrev = await fetchDashboardData(prevYear, prevController.signal);
           return { ...dataPrev, year: prevYear, next_race_event: dataCurrent.next_race_event ?? null };
         } catch {
           return dataCurrent;
+        } finally {
+          clearTimeout(timeoutId);
+          signal?.removeEventListener('abort', onParentAbort);
         }
       }
       return dataCurrent;

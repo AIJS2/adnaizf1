@@ -225,18 +225,19 @@ const StatsPage = () => {
   // Fetch championship standings from the backend (relational SQLite / fallback)
   const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipView>({
     queryKey: ['standings', currentYear],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const result = await fetchStandings(currentYear);
+        const result = await fetchStandings(currentYear, signal);
         return {
           drivers: result.drivers ?? [],
           teams: result.teams ?? [],
           session_results: result.session_results ?? [],
           source: (result as { source?: string }).source || 'sqlite_database',
         };
-      } catch {
+      } catch (err) {
+        if (signal?.aborted) throw err;
         // Fallback to fetchChampionship if route differs
-        const result = await fetchChampionship(currentYear);
+        const result = await fetchChampionship(currentYear, signal);
         return {
           drivers: result.drivers ?? [],
           teams: result.teams ?? [],
@@ -256,12 +257,12 @@ const StatsPage = () => {
   // query the Simulator and Compare pages share, so it costs nothing extra.
   const { data: championshipData } = useQuery<ChampionshipPayload>({
     queryKey: ['championship', currentYear],
-    queryFn: () => fetchChampionship(currentYear),
+    queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
   });
 
   const { data: racesData } = useQuery({
     queryKey: ['races', currentYear],
-    queryFn: () => fetchAllRaces(currentYear),
+    queryFn: ({ signal }) => fetchAllRaces(currentYear, signal),
   });
 
   // Prefer the championship session_results; the standings fallback covers

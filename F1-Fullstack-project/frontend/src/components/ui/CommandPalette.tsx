@@ -1,11 +1,13 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { QueryClientContext } from '@tanstack/react-query';
 import {
   Search, X, User, Users, Flag, Trophy, Activity,
   LayoutDashboard, MapPin, CornerDownLeft, Calculator, Radio, Grid3X3, Zap, BookOpen, type LucideIcon
 } from 'lucide-react';
 import { teamLogos, getTeamColor, getDriverColor } from '../../data/teamData';
 import { API_URL } from '../../config';
+import { fetchAllRaces } from '../../services/api';
 import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
 
 const year = new Date().getFullYear();
@@ -700,27 +702,47 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
     };
   }, [isOpen]);
 
+  const queryClient = useContext(QueryClientContext);
+  const hasLoadedDynamicRef = useRef(false);
+
   useEffect(() => {
+    if (!isOpen || hasLoadedDynamicRef.current) return;
     const controller = new AbortController();
     const fetchDynamicItems = async () => {
       try {
         const currentYr = new Date().getFullYear();
-        const res = await fetch(`${API_URL}/api/races/${currentYr}`, { signal: controller.signal });
-        if (!res.ok) return;
-        const racesData = await res.json();
-        if (Array.isArray(racesData) && racesData.length > 0) {
-          const dynamicRaces = racesData.map((r) => {
-            const round = r.round ?? r.round_number;
-            const name = r.name ?? r.event_name;
+        let racesRaw: unknown;
+        if (queryClient) {
+          racesRaw = await queryClient.fetchQuery({
+            queryKey: ['races', currentYr],
+            queryFn: ({ signal }) => fetchAllRaces(currentYr, signal),
+            staleTime: 5 * 60 * 1000,
+          });
+        } else {
+          const res = await fetch(`${API_URL}/api/races/${currentYr}`, { signal: controller.signal });
+          if (!res.ok) return;
+          racesRaw = await res.json();
+        }
+        const racesData = Array.isArray(racesRaw)
+          ? racesRaw
+          : Array.isArray((racesRaw as { races?: unknown[] } | null)?.races)
+            ? (racesRaw as { races: Record<string, unknown>[] }).races
+            : [];
+        if (racesData.length > 0) {
+          hasLoadedDynamicRef.current = true;
+          const dynamicRaces = racesData.map((r: Record<string, unknown>) => {
+            const round = (r.round ?? r.round_number) as number | string | undefined;
+            const name = (r.name ?? r.event_name) as string | undefined;
+            const loc = typeof r.location === 'string' ? r.location : undefined;
             return {
               id: `race-${round}`,
               type: 'Circuits',
               title: name || `Round ${round}`,
-              subtitle: `${r.location || 'F1 Circuit'} · Round ${round}`,
+              subtitle: `${loc || 'F1 Circuit'} · Round ${round}`,
               round,
               link: `/race/${currentYr}/${round}`,
               icon: MapPin,
-              keywords: [name, r.location, `round ${round}`].filter(Boolean),
+              keywords: [name, loc, `round ${round}`].filter((v): v is string => Boolean(v)),
             };
           });
 
@@ -735,7 +757,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
     };
     void fetchDynamicItems();
     return () => controller.abort();
-  }, []);
+  }, [isOpen, queryClient]);
 
   // Filtered results
   const filteredItems = useMemo(() => {

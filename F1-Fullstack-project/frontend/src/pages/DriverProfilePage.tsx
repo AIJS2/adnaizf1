@@ -61,7 +61,7 @@ const DriverProfilePage = () => {
   // Cached + retried by react-query; `enabled` avoids firing for a missing id.
   const { data: profile, isLoading: loading, error } = useQuery<DriverProfilePayload | null>({
     queryKey: ['driverProfile', currentYear, id],
-    queryFn: () => fetchDriverProfile(currentYear, id as string),
+    queryFn: ({ signal }) => fetchDriverProfile(currentYear, id as string, signal),
     enabled: !!id,
   });
 

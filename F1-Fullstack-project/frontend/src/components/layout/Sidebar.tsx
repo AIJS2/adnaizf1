@@ -1,6 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Flag, Activity, Trophy, Users, Search, Calculator, Home, ChevronLeft, Menu, X, Grid3X3, Zap } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Flag,
+  Activity,
+  Trophy,
+  Users,
+  Search,
+  Calculator,
+  Home,
+  ChevronLeft,
+  Menu,
+  X,
+  Grid3X3,
+  Zap,
+  BookOpen,
+} from 'lucide-react';
 import CommandPalette from '../ui/CommandPalette';
 import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
 
@@ -8,67 +23,136 @@ interface NavLinkItem {
   to: string;
   label: string;
   icon: React.ElementType;
+  badge?: string;
 }
 
-const navLinks: NavLinkItem[] = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/races', label: 'Races', icon: Flag },
-  { to: '/stats', label: 'Stats', icon: Trophy },
-  { to: '/compare', label: 'Compare', icon: Users },
-  { to: '/bingo', label: 'Bingo', icon: Grid3X3 },
-  { to: '/ghost', label: 'Ghost Race', icon: Zap },
-  { to: '/simulator', label: 'Simulator', icon: Calculator },
-  { to: '/live', label: 'Live Timing', icon: Activity },
+interface NavSection {
+  title: string;
+  items: NavLinkItem[];
+}
+
+const navSections: NavSection[] = [
+  {
+    title: 'Pit Wall & Timing',
+    items: [
+      { to: '/', label: 'Home', icon: Home },
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/live', label: 'Live Timing', icon: Activity, badge: 'FEED' },
+      { to: '/races', label: 'Races', icon: Flag },
+    ],
+  },
+  {
+    title: 'Championship',
+    items: [
+      { to: '/stats', label: 'Stats', icon: Trophy },
+      { to: '/compare', label: 'Compare', icon: Users },
+    ],
+  },
+  {
+    title: 'Strategy & Labs',
+    items: [
+      { to: '/simulator', label: 'Simulator', icon: Calculator },
+      { to: '/ghost', label: 'Ghost Race', icon: Zap },
+      { to: '/bingo', label: 'Bingo', icon: Grid3X3 },
+      { to: '/guide', label: 'Field Guide', icon: BookOpen },
+    ],
+  },
 ];
 
 const Wordmark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => (
-  <span className="flex items-center gap-2" translate="no">
+  <span className="flex items-center gap-2.5" translate="no">
     <span
       aria-hidden="true"
-      className={`${size === 'md' ? 'h-5 w-2' : 'h-4 w-1.5'} -skew-x-12 bg-red-600`}
+      className={`${
+        size === 'md' ? 'h-6 w-2' : 'h-4 w-1.5'
+      } -skew-x-12 bg-red-600 shadow-[0_0_12px_rgba(225,6,0,0.6)]`}
     />
-    <span className={`${size === 'md' ? 'text-xl' : 'text-lg'} font-black italic tracking-tight text-chalk`}>
-      Analyziz
+    <span className="flex flex-col leading-none">
+      <span
+        className={`${
+          size === 'md' ? 'text-xl' : 'text-lg'
+        } font-black italic tracking-tight text-chalk uppercase`}
+      >
+        Analyziz
+      </span>
+      {size === 'md' && (
+        <span className="text-[9px] font-mono font-bold uppercase tracking-[0.24em] text-neutral-400 mt-0.5">
+          Pit Wall Console
+        </span>
+      )}
     </span>
   </span>
 );
 
 const navItemClass = (isActive: boolean, isCollapsed: boolean) => `
-  relative flex items-center gap-3 h-11 px-3 rounded-md
-  transition-colors duration-150 ease-pit
+  group relative flex items-center gap-3 h-10 px-3 rounded-lg
+  transition-all duration-150 ease-pit
   ${isCollapsed ? 'justify-center' : ''}
-  ${isActive
-    ? 'bg-white/5 text-chalk border border-white/5 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-red-600'
-    : 'text-neutral-400 hover:text-chalk hover:bg-white/5 border border-transparent'}
+  ${
+    isActive
+      ? 'bg-linear-to-r from-red-600/18 via-white/[0.05] to-transparent text-white border border-red-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-red-600'
+      : 'text-neutral-400 hover:text-chalk hover:bg-white/[0.04] border border-transparent'
+  }
 `;
 
-const NavList: React.FC<{ isCollapsed?: boolean; onNavigate?: () => void }> = ({ isCollapsed = false, onNavigate }) => {
+const NavList: React.FC<{ isCollapsed?: boolean; onNavigate?: () => void }> = ({
+  isCollapsed = false,
+  onNavigate,
+}) => {
   const location = useLocation();
   return (
-    <ul className="space-y-1">
-      {navLinks.map(({ to, label, icon: Icon }) => (
-        <li key={to}>
-          <NavLink
-            to={to}
-            end={to === '/'}
-            viewTransition
-            className={({ isActive }) => navItemClass(isActive, isCollapsed)}
-            title={isCollapsed ? label : undefined}
-            aria-label={isCollapsed ? label : undefined}
-            onMouseEnter={() => preloadRouteChunk(to)}
-            onFocus={() => preloadRouteChunk(to)}
-            onClick={() => {
-              applyNavigationDirection(location.pathname, to);
-              onNavigate?.();
-            }}
-          >
-            <Icon size={19} className="shrink-0" aria-hidden="true" />
-            {!isCollapsed && <span className="font-semibold whitespace-nowrap">{label}</span>}
-          </NavLink>
-        </li>
+    <div className="space-y-4">
+      {navSections.map((section) => (
+        <div key={section.title}>
+          {!isCollapsed && (
+            <div className="px-3 mb-1.5 flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
+                {section.title}
+              </span>
+              <span className="flex-1 h-px bg-white/[0.05]" aria-hidden="true" />
+            </div>
+          )}
+          <ul className="space-y-1">
+            {section.items.map(({ to, label, icon: Icon, badge }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  end={to === '/'}
+                  viewTransition
+                  className={({ isActive }) => navItemClass(isActive, isCollapsed)}
+                  title={isCollapsed ? label : undefined}
+                  aria-label={isCollapsed ? label : undefined}
+                  onMouseEnter={() => preloadRouteChunk(to)}
+                  onFocus={() => preloadRouteChunk(to)}
+                  onClick={() => {
+                    applyNavigationDirection(location.pathname, to);
+                    onNavigate?.();
+                  }}
+                >
+                  <Icon
+                    size={18}
+                    className="shrink-0 transition-transform duration-150 group-hover:scale-105"
+                    aria-hidden="true"
+                  />
+                  {!isCollapsed && (
+                    <span className="text-sm font-semibold whitespace-nowrap flex-1">{label}</span>
+                  )}
+                  {!isCollapsed && badge && (
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-red-600/15 border border-red-500/30 px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest text-red-400">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-red-500 motion-safe:animate-pulse"
+                        aria-hidden="true"
+                      />
+                      {badge}
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 };
 
@@ -76,11 +160,11 @@ const SearchButton: React.FC<{ isMac: boolean; onClick: () => void }> = ({ isMac
   <button
     type="button"
     onClick={onClick}
-    className="w-full flex items-center gap-3 h-11 px-3 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 text-neutral-300 hover:text-chalk text-sm font-semibold transition-colors duration-150"
+    className="w-full flex items-center gap-2.5 h-11 px-3 rounded-lg bg-neutral-900/90 hover:bg-neutral-850 border border-white/10 hover:border-red-500/40 text-neutral-300 hover:text-chalk text-xs font-semibold transition-all duration-150 shadow-inner"
   >
-    <Search size={16} className="text-red-500" aria-hidden="true" />
-    <span>Search drivers, teams, races...</span>
-    <kbd className="ml-auto px-1.5 py-0.5 text-[11px] bg-neutral-950 border border-neutral-800 rounded-sm text-neutral-300 font-semibold">
+    <Search size={15} className="text-red-500 shrink-0" aria-hidden="true" />
+    <span className="truncate">Search drivers, teams, races...</span>
+    <kbd className="ml-auto px-1.5 py-0.5 text-[10px] font-mono bg-neutral-950 border border-neutral-800 rounded-sm text-neutral-300 font-bold shrink-0">
       {isMac ? '⌘ K' : 'Ctrl K'}
     </kbd>
   </button>
@@ -113,7 +197,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsSearchOpen(prev => !prev);
+        setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -134,8 +218,8 @@ const Sidebar: React.FC<SidebarProps> = ({
       if (e.key === 'Tab' && drawerRef.current) {
         const focusable = Array.from(
           drawerRef.current.querySelectorAll<HTMLElement>(
-            'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'
-          )
+            'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
+          ),
         );
         if (focusable.length === 0) return;
         const first = focusable[0];
@@ -163,12 +247,16 @@ const Sidebar: React.FC<SidebarProps> = ({
         style={!hideDesktop ? { viewTransitionName: 'persistent-sidebar' } : undefined}
         className={`
           fixed left-0 top-0 h-full z-50 hidden flex-col ${hideDesktop ? '' : 'lg:flex'}
-          bg-neutral-950/90 border-r border-white/10 backdrop-blur-2xl shadow-[4px_0_30px_rgba(0,0,0,0.4)]
+          bg-neutral-950/92 border-r border-white/10 backdrop-blur-2xl shadow-[4px_0_32px_rgba(0,0,0,0.65)]
           transition-[width] duration-200 ease-pit
           ${isCollapsed ? 'w-20' : 'w-72'}
         `}
       >
-        <div className={`flex items-center h-20 border-b border-white/5 ${isCollapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
+        <div
+          className={`flex items-center h-20 border-b border-white/[0.07] ${
+            isCollapsed ? 'justify-center px-2' : 'justify-between px-5'
+          }`}
+        >
           {!isCollapsed && (
             <NavLink
               to="/"
@@ -184,35 +272,50 @@ const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+            className="h-10 w-10 inline-flex items-center justify-center rounded-lg border border-transparent hover:border-white/10 text-neutral-400 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!isCollapsed}
           >
             <ChevronLeft
               size={18}
               aria-hidden="true"
-              className={`transition-transform duration-200 ease-pit ${isCollapsed ? 'rotate-180' : ''}`}
+              className={`transition-transform duration-200 ease-pit ${
+                isCollapsed ? 'rotate-180' : ''
+              }`}
             />
           </button>
         </div>
 
-        <nav aria-label="Main" className="flex-1 overflow-y-auto py-5 px-3">
+        <nav aria-label="Main" className="flex-1 overflow-y-auto py-4 px-3">
           <NavList isCollapsed={isCollapsed} />
         </nav>
 
-        <div className={`border-t border-white/5 ${isCollapsed ? 'p-3 flex justify-center' : 'p-4'}`}>
+        <div
+          className={`border-t border-white/[0.07] bg-neutral-950/60 ${
+            isCollapsed ? 'p-3 flex justify-center' : 'p-4 space-y-2.5'
+          }`}
+        >
           {isCollapsed ? (
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+              className="h-10 w-10 inline-flex items-center justify-center rounded-lg border border-white/10 text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
               aria-label="Search"
               title={isMac ? 'Search (⌘ K)' : 'Search (Ctrl K)'}
             >
               <Search size={18} aria-hidden="true" />
             </button>
           ) : (
-            <SearchButton isMac={isMac} onClick={() => setIsSearchOpen(true)} />
+            <>
+              <SearchButton isMac={isMac} onClick={() => setIsSearchOpen(true)} />
+              <div className="flex items-center justify-between px-1 text-[10px] font-mono text-neutral-400">
+                <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                  FastF1 · OpenF1
+                </span>
+                <span className="font-bold text-neutral-500">2026 FIA</span>
+              </div>
+            </>
           )}
         </div>
       </aside>
@@ -242,7 +345,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           ${isMobileDrawerOpen ? 'translate-x-0 shadow-2xl shadow-black/60' : '-translate-x-full'}
         `}
       >
-        <div className="flex items-center justify-between h-16 px-5 border-b border-white/5">
+        <div className="flex items-center justify-between h-16 px-5 border-b border-white/[0.07]">
           <NavLink
             to="/"
             viewTransition
@@ -254,25 +357,31 @@ const Sidebar: React.FC<SidebarProps> = ({
             className="rounded-xs"
             aria-label="Analyziz home"
           >
-            <Wordmark />
+            <Wordmark size="sm" />
           </NavLink>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onCloseMobileDrawer}
-            className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+            className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
             aria-label="Close navigation"
           >
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <nav aria-label="Mobile main" className="flex-1 overflow-y-auto overscroll-contain py-5 px-3">
+        <nav aria-label="Mobile main" className="flex-1 overflow-y-auto overscroll-contain py-4 px-3">
           <NavList onNavigate={onCloseMobileDrawer} />
         </nav>
 
-        <div className="p-4 border-t border-white/5">
-          <SearchButton isMac={isMac} onClick={() => { setIsSearchOpen(true); onCloseMobileDrawer(); }} />
+        <div className="p-4 border-t border-white/[0.07]">
+          <SearchButton
+            isMac={isMac}
+            onClick={() => {
+              setIsSearchOpen(true);
+              onCloseMobileDrawer();
+            }}
+          />
         </div>
       </aside>
 
@@ -286,23 +395,34 @@ interface MobileHeaderProps {
   onToggleMobileDrawer: () => void;
 }
 
-export const MobileHeader: React.FC<MobileHeaderProps> = ({ isMobileDrawerOpen, onToggleMobileDrawer }) => {
+export const MobileHeader: React.FC<MobileHeaderProps> = ({
+  isMobileDrawerOpen,
+  onToggleMobileDrawer,
+}) => {
   const location = useLocation();
+  const triggerSearch = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+  };
+
   return (
     <header
       style={{ viewTransitionName: 'persistent-mobile-header' }}
-      className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-tarmac/95 backdrop-blur-lg border-b border-neutral-900 pt-[env(safe-area-inset-top)]"
+      className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-tarmac/95 backdrop-blur-xl border-b border-white/10 pt-[env(safe-area-inset-top)]"
     >
       <div className="h-16 flex items-center justify-between px-4">
         <button
           type="button"
           onClick={onToggleMobileDrawer}
-          className="min-h-11 px-3 -ml-2 inline-flex items-center gap-2 rounded-md text-neutral-200 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150 text-xs font-bold uppercase tracking-wider"
+          className="min-h-11 px-3 -ml-2 inline-flex items-center gap-2 rounded-lg text-neutral-200 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150 text-xs font-bold uppercase tracking-wider"
           aria-label={isMobileDrawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={isMobileDrawerOpen}
           aria-controls="mobile-drawer"
         >
-          {isMobileDrawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          {isMobileDrawerOpen ? (
+            <X size={20} aria-hidden="true" />
+          ) : (
+            <Menu size={20} aria-hidden="true" />
+          )}
           <span>Menu</span>
         </button>
         <NavLink
@@ -315,7 +435,14 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({ isMobileDrawerOpen, 
         >
           <Wordmark size="sm" />
         </NavLink>
-        <div className="w-16" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={triggerSearch}
+          className="min-h-11 min-w-11 -mr-2 inline-flex items-center justify-center rounded-lg text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+          aria-label="Open quick search"
+        >
+          <Search size={18} className="text-red-500" aria-hidden="true" />
+        </button>
       </div>
     </header>
   );

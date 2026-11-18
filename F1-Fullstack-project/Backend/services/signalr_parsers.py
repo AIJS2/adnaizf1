@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from typing import Any
+from urllib.parse import urlparse
 
 TEAM_LOOKUP: dict[str, str] = {
     "1": "McLaren",
@@ -600,24 +601,43 @@ def format_extrapolated_clock(clock: dict) -> dict[str, Any]:
     }
 
 
+_SAFE_RADIO_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_./-]+$")
+
+
+def _sanitize_radio_url(raw_path: str, session_path: str) -> str | None:
+    path = raw_path.strip().lstrip("/")
+    if not path or "\\" in path or ".." in path.split("/"):
+        return None
+    if raw_path.strip().lower().startswith(("http://", "https://")):
+        parsed = urlparse(raw_path.strip())
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname != "livetiming.formula1.com"
+            or not parsed.path.startswith("/static/")
+            or ".." in parsed.path.split("/")
+        ):
+            return None
+        return raw_path.strip()
+    if not session_path or ".." in session_path.split("/") or not _SAFE_RADIO_SEGMENT_RE.fullmatch(session_path):
+        return None
+    if not _SAFE_RADIO_SEGMENT_RE.fullmatch(path):
+        return None
+    return f"https://livetiming.formula1.com/static/{session_path}/{path}"
+
+
 def build_radio_entries(
     team_radio: list[dict], session_info: dict
 ) -> tuple[str, Any, Any, list[dict]]:
     """Build playable static F1 team-radio entries from relative capture paths."""
-    session_path = str(session_info.get("Path") or "").strip("/")
+    session_path = str(session_info.get("Path") or "").strip().strip("/")
     meeting = session_info.get("Meeting") or {}
     meeting_key = meeting.get("Key") if isinstance(meeting, dict) else None
     session_key = session_info.get("Key")
     radio: list[dict] = []
     for capture in team_radio:
-        path = str(capture.get("Path") or "").lstrip("/")
-        if not path:
-            continue
-        if path.startswith("http"):
-            url = path
-        elif session_path:
-            url = f"https://livetiming.formula1.com/static/{session_path}/{path}"
-        else:
+        raw_path = str(capture.get("Path") or "")
+        url = _sanitize_radio_url(raw_path, session_path)
+        if not url:
             continue
         number = capture.get("RacingNumber")
         radio.append(

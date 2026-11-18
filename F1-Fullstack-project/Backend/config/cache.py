@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -13,13 +14,19 @@ import redis
 
 _locks_guard = threading.Lock()
 _cache_locks: dict[tuple[int, str], asyncio.Lock] = {}
+_SAFE_KEY_CHARS_RE = re.compile(r"[^A-Za-z0-9_.-]")
 
 
 def _normalize_cache_key(key: str) -> str:
-    clean_name = os.path.basename(str(key).replace("\\", "/"))
-    if not clean_name.endswith(".json"):
-        clean_name += ".json"
-    return clean_name
+    raw_base = os.path.basename(str(key or "").replace("\\", "/"))
+    sanitized = _SAFE_KEY_CHARS_RE.sub("_", raw_base).lstrip(".")
+    if sanitized.lower().endswith(".json"):
+        stem = sanitized[:-5].strip("._-")
+    else:
+        stem = sanitized.strip("._-")
+    if not stem:
+        raise ValueError(f"Invalid empty or traversal cache key: {key!r}")
+    return f"{stem[:180]}.json"
 
 
 def get_dashboard_cache_filename(year: int) -> str:
@@ -497,10 +504,18 @@ def clear_advanced_cache(keys: Optional[List[str]] = None) -> None:
 
 def clear_cache_by_prefix(prefixes: List[str]) -> int:
     """Delete disk-cache files and Redis keys whose basename starts with any of `prefixes`."""
+    safe_prefixes = [
+        cleaned
+        for raw_p in prefixes
+        if (cleaned := _SAFE_KEY_CHARS_RE.sub("", str(raw_p)).lstrip("."))
+    ]
+    if not safe_prefixes:
+        return 0
+
     removed = 0
     try:
         for name in os.listdir(_CACHE_DIR):
-            if any(name.startswith(p) for p in prefixes):
+            if name.endswith(".json") and any(name.startswith(p) for p in safe_prefixes):
                 try:
                     os.remove(os.path.join(_CACHE_DIR, name))
                     removed += 1
@@ -512,12 +527,12 @@ def clear_cache_by_prefix(prefixes: List[str]) -> int:
     client = _get_redis()
     if client is not None:
         try:
-            for p in prefixes:
-                for pattern in (f"{p}*", f"cache/{p}*", f"cache\\{p}*"):
+            for p in safe_prefixes:
+                for pattern in (f"{p}*", f"cache/{p}*"):
                     for key in client.scan_iter(match=pattern):
                         client.delete(key)
         except Exception as e:
-            logging.error(f"Failed to clear Redis cache for prefixes {prefixes}: {e}")
+            logging.error(f"Failed to clear Redis cache for prefixes {safe_prefixes}: {e}")
             _invalidate_redis()
 
     return removed

@@ -133,9 +133,22 @@ def strip_driver_abbreviation(raw_name: str) -> str:
     return raw_name
 
 
+def _coerce_valid_year(year: object) -> Optional[int]:
+    if isinstance(year, bool):
+        return None
+    try:
+        year_int = int(year)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return year_int if 1950 <= year_int <= 2100 else None
+
+
 def _fallback_candidates(year: int):
     """Paths to probe for the on-disk fallback snapshot, best-first."""
-    filename = f"f1_official_standings_{year}.json"
+    year_int = _coerce_valid_year(year)
+    if year_int is None:
+        return []
+    filename = f"f1_official_standings_{year_int}.json"
     return [
         os.path.join(FALLBACK_DIR, filename),
         os.path.join(os.getcwd(), "Backend", "cache", filename),
@@ -231,8 +244,8 @@ def _parse_scraped_tables(teams_html: str, drivers_html: str) -> tuple[dict, dic
 
 
 async def apply_f1_official_standings(data: dict) -> dict:
-    year = data.get("year")
-    if not year:
+    year = _coerce_valid_year(data.get("year"))
+    if year is None:
         return data
 
     official_drivers: dict[str, float] = {}

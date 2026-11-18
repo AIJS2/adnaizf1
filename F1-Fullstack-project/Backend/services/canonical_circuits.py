@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+import re
 import threading
 import unicodedata
 from typing import Any
@@ -14,6 +15,7 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "circuits"
+_SAFE_STEM_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 _CACHE_LOCK = threading.Lock()
 _CIRCUIT_CACHE: dict[str, dict[str, Any] | None] = {}
@@ -129,13 +131,21 @@ def get_canonical_circuit(
                 return _CIRCUIT_CACHE[id_key]
 
         stem = str(identifier).strip()
-        for candidate in (DATA_DIR / f"{stem}.json", DATA_DIR / "by_key" / f"{stem}.json"):
-            if candidate.exists():
-                data = _load_json(candidate)
-                if data is not None:
-                    with _CACHE_LOCK:
-                        _CIRCUIT_CACHE[id_key] = data
-                    return data
+        if _SAFE_STEM_RE.fullmatch(stem):
+            resolved_root = DATA_DIR.resolve()
+            for candidate in (
+                DATA_DIR / f"{stem}.json",
+                DATA_DIR / "by_key" / f"{stem}.json",
+            ):
+                resolved_cand = candidate.resolve()
+                if not resolved_cand.is_relative_to(resolved_root):
+                    continue
+                if resolved_cand.exists():
+                    data = _load_json(resolved_cand)
+                    if data is not None:
+                        with _CACHE_LOCK:
+                            _CIRCUIT_CACHE[id_key] = data
+                        return data
 
     _, round_candidates = _load_catalog()
 

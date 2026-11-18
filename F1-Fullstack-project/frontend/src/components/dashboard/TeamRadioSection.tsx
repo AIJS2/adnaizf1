@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useState, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Pause, AlertCircle, RefreshCw, Volume2, Search, Radio } from 'lucide-react';
@@ -80,6 +80,44 @@ export const driverNames: Record<number, string> = Object.fromEntries(
   Object.entries(driverRadioData).map(([num, info]) => [Number(num), info.name])
 );
 
+const RADIO_ACTIVE_EVENT = 'f1-radio-active-clip';
+
+/**
+ * Validates that a team-radio recording URL uses HTTPS on an approved official
+ * F1 / OpenF1 audio host (or a same-origin `/api/` proxy route).
+ */
+export function isAllowedRadioUrl(raw: string): boolean {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048 || trimmed.startsWith('//')) return false;
+
+  try {
+    const baseOrigin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://localhost';
+
+    if (trimmed.startsWith('/api/')) {
+      const rel = new URL(trimmed, baseOrigin);
+      return rel.origin === baseOrigin && rel.pathname.startsWith('/api/');
+    }
+
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'livetiming.formula1.com' ||
+      host.endsWith('.formula1.com') ||
+      host === 'api.openf1.org' ||
+      host.endsWith('.openf1.org')
+    );
+  } catch {
+    return false;
+  }
+}
+
 const formatAudioTime = (seconds: number) => {
   if (!seconds || isNaN(seconds)) return '0:00';
   const mins = Math.floor(seconds / 60);
@@ -136,26 +174,82 @@ const RadioSkeleton = () => (
 
 // Custom Audio Player Component with Animated Waveform & Seekable Progress
 const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date: string }) => {
+  const playerId = useId();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const isPlayingRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [hasError, setHasError] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
+
+  const isUrlSafe = useMemo(() => isAllowedRadioUrl(url), [url]);
+  const hasError = !isUrlSafe || loadError;
+
+  useEffect(() => {
+    setLoadError(false);
+    setIsPlaying(false);
+    isPlayingRef.current = false;
+    setProgress(0);
+    setCurrentTime(0);
+  }, [url]);
+
+  useEffect(() => {
+    const handleOtherPlay = (event: Event) => {
+      const activeId = (event as CustomEvent<string>).detail;
+      if (
+        activeId !== playerId &&
+        audioRef.current &&
+        (!audioRef.current.paused || isPlayingRef.current)
+      ) {
+        try {
+          audioRef.current.pause();
+        } catch {
+          // Ignore unimplemented media stub in non-browser test environments
+        }
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+      }
+    };
+
+    window.addEventListener(RADIO_ACTIVE_EVENT, handleOtherPlay);
+    const audioEl = audioRef.current;
+    return () => {
+      window.removeEventListener(RADIO_ACTIVE_EVENT, handleOtherPlay);
+      if (audioEl && (!audioEl.paused || isPlayingRef.current)) {
+        try {
+          audioEl.pause();
+        } catch {
+          // Ignore unimplemented media stub in non-browser test environments
+        }
+      }
+      isPlayingRef.current = false;
+    };
+  }, [playerId]);
 
   const togglePlay = () => {
     if (audioRef.current && !hasError) {
       if (isPlaying) {
-        audioRef.current.pause();
+        try {
+          audioRef.current.pause();
+        } catch {
+          // Ignore
+        }
+        isPlayingRef.current = false;
         setIsPlaying(false);
       } else {
+        window.dispatchEvent(
+          new CustomEvent<string>(RADIO_ACTIVE_EVENT, { detail: playerId }),
+        );
         audioRef.current.play().then(() => {
+          isPlayingRef.current = true;
           setIsPlaying(true);
         }).catch(err => {
           console.error("Failed to play audio:", err);
+          isPlayingRef.current = false;
           setIsPlaying(false);
-          setHasError(true);
+          setLoadError(true);
         });
       }
     }
@@ -191,6 +285,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
   };
 
   const handleEnded = () => {
+    isPlayingRef.current = false;
     setIsPlaying(false);
     setProgress(0);
     setCurrentTime(0);
@@ -233,11 +328,20 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
     <div className="flex items-center gap-4 p-4 bg-neutral-900/90 border border-neutral-800 rounded-md hover:border-neutral-700 transition-ui shadow-md group">
       <audio
         ref={audioRef}
-        src={url}
+        preload="none"
+        src={isUrlSafe ? url : undefined}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onEnded={handleEnded}
-        onError={() => setHasError(true)}
+        onPause={() => {
+          isPlayingRef.current = false;
+          setIsPlaying(false);
+        }}
+        onError={() => {
+          isPlayingRef.current = false;
+          setIsPlaying(false);
+          setLoadError(true);
+        }}
       />
 
       <div className="flex flex-col gap-2">
@@ -397,9 +501,10 @@ export default function TeamRadioSection({
 
   const { data, isLoading, error, refetch } = useQuery<TeamRadioResponse, Error>({
     queryKey: ['teamRadio', sessionFilter],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await fetch(
         `${API_URL}/api/team_radio?session_key=${sessionFilter}`,
+        { signal },
       );
       if (!response.ok) throw new Error("Network response was not ok");
       return response.json();

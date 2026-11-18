@@ -4,6 +4,7 @@ import pandas as pd
 from services.fastf1_safe import (
     build_empty_season,
     clean_nans,
+    event_has_sprint,
     has_rows,
     is_valid_year,
     load_event_schedule,
@@ -100,7 +101,8 @@ def _build_driver_standings(
 
         is_last_race = round_number == last_race_round
 
-        for session_type in ("R", "Sprint"):
+        session_types = ("R", "Sprint") if event_has_sprint(race) else ("R",)
+        for session_type in session_types:
             session = load_session_safe(
                 year, round_number, session_type, **RACE_LOAD_KWARGS
             )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import logging
 import math
+import threading
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -104,6 +105,44 @@ def sanitize_event_schedule(schedule: Any) -> Any:
 _CACHE_ENSURE_DONE = False
 _FASTF1_HTTP_TIMEOUT = (10, 30)
 _HTTP_TIMEOUTS_PATCHED = False
+_fastf1_init_lock = threading.Lock()
+_fastf1_locks_guard = threading.Lock()
+_session_load_locks: dict[tuple[int, int, str], threading.Lock] = {}
+_schedule_load_locks: dict[tuple[int, bool], threading.Lock] = {}
+
+
+def _get_session_load_lock(
+    year: int, round_number: int, session_type: str
+) -> threading.Lock:
+    key = (int(year), int(round_number), str(session_type).upper())
+    with _fastf1_locks_guard:
+        lock = _session_load_locks.get(key)
+        if lock is None:
+            if len(_session_load_locks) > 512:
+                evictable = [
+                    k for k, lk in _session_load_locks.items() if not lk.locked()
+                ][:256]
+                for k in evictable:
+                    _session_load_locks.pop(k, None)
+            lock = threading.Lock()
+            _session_load_locks[key] = lock
+        return lock
+
+
+def _get_schedule_load_lock(year: int, include_testing: bool) -> threading.Lock:
+    key = (int(year), bool(include_testing))
+    with _fastf1_locks_guard:
+        lock = _schedule_load_locks.get(key)
+        if lock is None:
+            if len(_schedule_load_locks) > 128:
+                evictable = [
+                    k for k, lk in _schedule_load_locks.items() if not lk.locked()
+                ][:64]
+                for k in evictable:
+                    _schedule_load_locks.pop(k, None)
+            lock = threading.Lock()
+            _schedule_load_locks[key] = lock
+        return lock
 
 
 def _patch_fastf1_http_timeouts() -> None:
@@ -130,55 +169,96 @@ def _patch_fastf1_http_timeouts() -> None:
 
 def _ensure_fastf1_cache() -> None:
     """Point FastF1 at the app's cache dir even when `config.cache` wasn't imported first."""
-    _patch_fastf1_http_timeouts()
     global _CACHE_ENSURE_DONE
-    if _CACHE_ENSURE_DONE:
+    if _CACHE_ENSURE_DONE and _HTTP_TIMEOUTS_PATCHED:
         return
-    try:
-        from config.cache import _FASTF1_CACHE_DIR
+    with _fastf1_init_lock:
+        _patch_fastf1_http_timeouts()
+        if _CACHE_ENSURE_DONE:
+            return
+        try:
+            from config.cache import _FASTF1_CACHE_DIR
 
-        fastf1.Cache.enable_cache(_FASTF1_CACHE_DIR)
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"Could not enable the FastF1 cache: {e}")
-    _CACHE_ENSURE_DONE = True
+            fastf1.Cache.enable_cache(_FASTF1_CACHE_DIR)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Could not enable the FastF1 cache: {e}")
+        _CACHE_ENSURE_DONE = True
+
+
+def event_has_sprint(race: Any) -> bool:
+    """Return True when a schedule row runs a Sprint session.
+
+    Defaults to True when the row omits both `EventFormat` and `Session1..5`
+    columns so minimal synthetic test fixtures continue probing Sprint.
+    """
+    if race is None:
+        return False
+    fmt_raw = race.get("EventFormat") if hasattr(race, "get") else None
+    fmt_str = "" if fmt_raw is None or (isinstance(fmt_raw, float) and math.isnan(fmt_raw)) else str(fmt_raw).strip().lower()
+    session_names: list[str] = []
+    if hasattr(race, "get"):
+        for i in range(1, 6):
+            val = race.get(f"Session{i}")
+            if val is not None:
+                try:
+                    if pd.isna(val):
+                        continue
+                except (TypeError, ValueError):
+                    pass
+                s = str(val).strip().lower()
+                if s:
+                    session_names.append(s)
+
+    if not fmt_str and not session_names:
+        return True
+    if "sprint" in fmt_str:
+        return True
+    return any("sprint" in name for name in session_names)
 
 
 def load_session_safe(
     year: int, round_number: int, session_type: str, **load_kwargs: Any
 ) -> Optional[Any]:
-    """Build and load a FastF1 session, or return None on failure."""
+    """Build and load a FastF1 session under a per-(year, round, type) lock."""
     _ensure_fastf1_cache()
-    try:
-        session = fastf1.get_session(year, round_number, session_type)
-    except ValueError as e:
-        logger.info(f"Session {year}/{round_number}/{session_type} not available: {e}")
-        return None
-    except Exception as e:  # noqa: BLE001
-        logger.warning(
-            f"get_session({year}, {round_number}, {session_type}) failed: "
-            f"{type(e).__name__}: {e}"
-        )
-        return None
+    session_lock = _get_session_load_lock(year, round_number, session_type)
+    with session_lock:
+        try:
+            session = fastf1.get_session(year, round_number, session_type)
+        except ValueError as e:
+            logger.info(f"Session {year}/{round_number}/{session_type} not available: {e}")
+            return None
+        except Exception as e:  # noqa: BLE001
+            logger.warning(
+                f"get_session({year}, {round_number}, {session_type}) failed: "
+                f"{type(e).__name__}: {e}"
+            )
+            return None
 
-    try:
-        session.load(**load_kwargs)
-    except Exception as e:  # noqa: BLE001
-        logger.warning(
-            f"load({year}, {round_number}, {session_type}) "
-            f"{dict(load_kwargs)} failed: {type(e).__name__}: {e}"
-        )
-    return session
+        try:
+            session.load(**load_kwargs)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(
+                f"load({year}, {round_number}, {session_type}) "
+                f"{dict(load_kwargs)} failed: {type(e).__name__}: {e}"
+            )
+        return session
 
 
 def load_event_schedule(year: int, include_testing: bool = False):
-    """Load and sanitize a season schedule, returning None when FastF1 fails."""
+    """Load and sanitize a season schedule under a per-year lock."""
     _ensure_fastf1_cache()
     try:
-        schedule = fastf1.get_event_schedule(year, include_testing=include_testing)
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"get_event_schedule({year}) failed: {type(e).__name__}: {e}")
-        return None
-    return sanitize_event_schedule(schedule)
+        sched_lock = _get_schedule_load_lock(int(year), include_testing)
+    except (TypeError, ValueError):
+        sched_lock = _fastf1_init_lock
+    with sched_lock:
+        try:
+            schedule = fastf1.get_event_schedule(year, include_testing=include_testing)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"get_event_schedule({year}) failed: {type(e).__name__}: {e}")
+            return None
+        return sanitize_event_schedule(schedule)
 
 
 def is_valid_year(year: Any) -> bool:

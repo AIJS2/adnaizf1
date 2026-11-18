@@ -4,6 +4,7 @@ import pandas as pd
 from services.fastf1_safe import (
     build_empty_season,
     clean_nans,
+    event_has_sprint,
     is_valid_year,
     load_event_schedule,
     load_session_safe,
@@ -70,7 +71,8 @@ def _collect_results(year: int, races_to_process: pd.DataFrame):
         except (TypeError, ValueError):
             logging.warning(f"Skipping race with unreadable RoundNumber: {race}")
             continue
-        for session_type in ("R", "Sprint", "Q"):
+        session_types = ("R", "Sprint", "Q") if event_has_sprint(race) else ("R", "Q")
+        for session_type in session_types:
             session = load_session_safe(year, round_number, session_type, **LOAD_KWARGS)
             if session is None:
                 continue

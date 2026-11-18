@@ -1,16 +1,6 @@
 import React from 'react';
 import { LucideIcon } from 'lucide-react';
 
-// ============================================================================
-// Shared empty / unavailable states
-//
-// With mock data gone, every endpoint can legitimately return an empty
-// payload: a pre-season, a race that has not run yet, or a session whose
-// telemetry has not been mirrored yet. These components give each of those
-// cases one consistent, premium-looking presentation instead of a bare table
-// header or a blank chart frame.
-// ============================================================================
-
 interface EmptyStateProps {
   icon?: LucideIcon;
   title: string;
@@ -30,10 +20,11 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   if (compact) {
     return (
       <div
-        className={`flex items-center gap-3 px-4 py-3 text-sm text-neutral-500 italic ${className}`}
+        className={`flex items-center gap-3 px-4 py-3.5 text-sm text-neutral-400 italic bg-neutral-950/40 rounded-lg border border-white/[0.05] ${className}`}
         role="status"
       >
-        {Icon && <Icon className="w-4 h-4 shrink-0 text-neutral-600" aria-hidden="true" />}
+        <span className="h-3.5 w-1 -skew-x-12 bg-red-600/70 shrink-0" aria-hidden="true" />
+        {Icon && <Icon className="w-4 h-4 shrink-0 text-neutral-400" aria-hidden="true" />}
         <span>{title}</span>
       </div>
     );
@@ -41,17 +32,25 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center w-full px-6 py-14 text-center ${className}`}
+      className={`flex flex-col items-center justify-center w-full px-6 py-12 sm:py-14 text-center rounded-xl border border-white/[0.06] bg-neutral-950/45 ${className}`}
       role="status"
     >
+      <div className="mb-3 inline-flex items-center gap-2 rounded-sm bg-white/[0.04] border border-white/10 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-neutral-400">
+        <span className="h-2 w-1 -skew-x-12 bg-red-600" aria-hidden="true" />
+        <span>Pit Wall Telemetry Standby</span>
+      </div>
       {Icon && (
-        <div className="mb-4 flex items-center justify-center w-14 h-14 rounded-lg bg-neutral-900/80 border border-neutral-800">
-          <Icon className="w-7 h-7 text-neutral-600" aria-hidden="true" />
+        <div className="mb-4 flex items-center justify-center w-14 h-14 rounded-xl bg-neutral-900/90 border border-white/10 shadow-inner">
+          <Icon className="w-6 h-6 text-red-400" aria-hidden="true" />
         </div>
       )}
-      <h3 className="text-base font-bold text-neutral-300">{title}</h3>
+      <h3 className="text-base sm:text-lg font-black uppercase italic tracking-tight text-chalk">
+        {title}
+      </h3>
       {description && (
-        <p className="mt-2 max-w-md text-sm text-neutral-500 leading-relaxed">{description}</p>
+        <p className="mt-2 max-w-md text-xs sm:text-sm text-neutral-400 leading-relaxed">
+          {description}
+        </p>
       )}
     </div>
   );

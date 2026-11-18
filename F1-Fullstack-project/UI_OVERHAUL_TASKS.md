@@ -11,7 +11,7 @@
 - [x] **Task 01:** Upgrade `frontend/src/index.css` with F1 Pit Wall Broadcast design tokens (`--color-obsidian`, `--color-graphite`, `--color-telemetry-cyan`), reusable `.pit-panel`, `.pit-panel-interactive`, `.pit-kicker`, `.pit-shimmer`, `.pit-grid-bg`, and `.telemetry-readout` classes, and refined scrollbar & focus-ring treatments
 - [x] **Task 02:** Upgrade `F1AmbientBackground.tsx` and `Layout.tsx` (`PageFallback` & `TopRacingLine`) with subtle carbon telemetry grid geometry, dual-axis kerb vignette, and a Bento-matched racing shimmer skeleton
 - [x] **Task 03:** Overhaul `Sidebar.tsx` and `MobileHeader` into a categorized Pit Wall Mission Control console (`TELEMETRY & TIMING`, `CHAMPIONSHIP`, `STRATEGY & LABS` groups, live telemetry pulse indicator, and refined `Ctrl K` search trigger)
-- [ ] **Task 04:** Redesign `ErrorState.tsx`, `EmptyState.tsx`, and `NotFoundPage.tsx` with FIA Race Control diagnostic styling, skewed kerb status bars, and high-contrast recovery actions
+- [x] **Task 04:** Redesign `ErrorState.tsx`, `EmptyState.tsx`, and `NotFoundPage.tsx` with FIA Race Control diagnostic styling, skewed kerb status bars, and high-contrast recovery actions
 - [ ] **Task 05:** Upgrade `HeroCountdown.tsx` and `CountdownTimer.tsx` into FIA Start-Gantry digital chronometers with top kerb accent bars, colon separators, and live/race-day broadcast badges
 
 ---

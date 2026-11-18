@@ -2,14 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 
 interface HeroCountdownProps {
   targetDate: string | Date;
-  /**
-   * Lifecycle phase of the event:
-   *  - 'future'   - a later race day (plain countdown).
-   *  - 'race_day' - today, but the start time has NOT yet arrived: keep the
-   *                 countdown and let the caller add a RACE DAY badge. Never
-   *                 show LIVE before start time.
-   *  - 'live'     - race underway: show the LIVE badge, hide the countdown.
-   */
   phase?: 'future' | 'race_day' | 'live';
 }
 
@@ -21,13 +13,7 @@ interface TimeLeft {
   isLive: boolean;
 }
 
-/**
- * Derive the countdown from a target timestamp. Used as the lazy `useState`
- * initializer so the very first painted frame already shows the real numbers
- * (a post-mount `useEffect` would flash 00:00:00:00 for one frame).
- */
 function computeTimeLeft(targetTimestamp: number): TimeLeft {
-  // No parseable target: keep the all-zero, non-live state (same as before).
   if (!targetTimestamp) return { days: 0, hours: 0, minutes: 0, seconds: 0, isLive: false };
   const diff = targetTimestamp - Date.now();
   if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, isLive: true };
@@ -40,7 +26,6 @@ function computeTimeLeft(targetTimestamp: number): TimeLeft {
   };
 }
 
-// --- DIGITAL HERO COUNTDOWN COMPONENT ---
 const HeroCountdown: React.FC<HeroCountdownProps> = ({ targetDate, phase = 'future' }) => {
   const targetTimestamp = useMemo(() => {
     if (!targetDate) return 0;
@@ -59,11 +44,9 @@ const HeroCountdown: React.FC<HeroCountdownProps> = ({ targetDate, phase = 'futu
     return () => clearInterval(interval);
   }, [targetTimestamp]);
 
-  // LIVE in the resolved 'live' phase, or dynamically when the timer has counted
-  // down past lights out (even if the initial page phase was 'race_day' or 'future').
   if (phase === 'live' || timeLeft.isLive) {
     return (
-      <div className="inline-flex items-center gap-2.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-black italic px-4 py-2 rounded-md text-sm">
+      <div className="inline-flex items-center gap-3 bg-emerald-500/12 border border-emerald-500/40 text-emerald-300 font-black italic px-4 py-2.5 rounded-lg text-sm shadow-[0_0_24px_-6px_rgba(16,185,129,0.4)]">
         <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
           <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
@@ -73,23 +56,29 @@ const HeroCountdown: React.FC<HeroCountdownProps> = ({ targetDate, phase = 'futu
     );
   }
 
+  const units = [
+    { val: timeLeft.days, label: 'DAYS', accent: 'bg-red-600' },
+    { val: timeLeft.hours, label: 'HRS', accent: 'bg-red-600/80' },
+    { val: timeLeft.minutes, label: 'MIN', accent: 'bg-red-600/65' },
+    { val: timeLeft.seconds, label: 'SEC', accent: 'bg-cyan-400/80' },
+  ];
+
   return (
-    <div className="flex items-stretch gap-1.5 sm:gap-2.5" role="timer" aria-label="Time until the session starts">
-      {[
-        { val: timeLeft.days, label: 'DAYS' },
-        { val: timeLeft.hours, label: 'HRS' },
-        { val: timeLeft.minutes, label: 'MIN' },
-        { val: timeLeft.seconds, label: 'SEC' },
-      ].map((item) => (
+    <div
+      className="flex items-stretch gap-1.5 sm:gap-2.5"
+      role="timer"
+      aria-label="Time until the session starts"
+    >
+      {units.map((item) => (
         <div
           key={item.label}
-          className="relative overflow-hidden bg-neutral-950/90 border border-neutral-800/90 hover:border-neutral-700 rounded-lg px-2.5 py-2 sm:px-4 sm:py-2.5 text-center min-w-[56px] sm:min-w-[68px] shadow-inner transition-colors"
+          className="relative overflow-hidden pit-panel hover:border-red-500/40 rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 text-center min-w-[60px] sm:min-w-[74px] transition-colors"
         >
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-red-600/70" aria-hidden="true" />
-          <div className="font-mono font-black text-2xl sm:text-3xl text-white leading-none sm:leading-tight tabular-nums tracking-tight">
+          <div className={`absolute top-0 left-0 right-0 h-[2px] ${item.accent}`} aria-hidden="true" />
+          <div className="font-mono font-black text-2xl sm:text-3xl text-white leading-none sm:leading-tight tabular-nums telemetry-readout tracking-tight">
             {String(item.val).padStart(2, '0')}
           </div>
-          <div className="text-[10px] tracking-wider text-neutral-400 font-bold mt-1.5 uppercase">
+          <div className="text-[10px] font-mono tracking-[0.18em] text-neutral-400 font-bold mt-1.5 uppercase">
             {item.label}
           </div>
         </div>

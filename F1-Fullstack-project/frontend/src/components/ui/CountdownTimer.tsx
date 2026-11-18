@@ -1,5 +1,3 @@
-// src/components/ui/CountdownTimer.tsx
-
 import React, { useState, useEffect, useCallback } from 'react';
 
 interface CountdownTimerProps {
@@ -12,6 +10,13 @@ interface TimeLeft {
   MENIT?: number;
   DETIK?: number;
 }
+
+const UNIT_LABEL: Record<keyof TimeLeft, string> = {
+  HARI: 'days',
+  JAM: 'hrs',
+  MENIT: 'min',
+  DETIK: 'sec',
+};
 
 const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
   const targetTimestamp =
@@ -43,7 +48,7 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
 
   if (!Object.keys(timeLeft).length) {
     return (
-      <span className="inline-flex items-center gap-2 text-lg font-black italic text-emerald-400">
+      <span className="inline-flex items-center gap-2.5 rounded-lg bg-emerald-500/12 border border-emerald-500/35 px-3.5 py-1.5 text-base sm:text-lg font-black italic text-emerald-400">
         <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
           <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
@@ -56,26 +61,42 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
   const timeKeys = Object.keys(timeLeft) as Array<keyof TimeLeft>;
 
   return (
-    <div className="flex items-start gap-1 sm:gap-2" role="timer" aria-label="Time until the next session">
+    <div
+      className="flex items-center gap-1.5 sm:gap-2"
+      role="timer"
+      aria-label="Time until the next session"
+    >
       {timeKeys.map((interval, index) => (
         <React.Fragment key={interval}>
-          <div className="flex flex-col items-center min-w-11 sm:min-w-14">
-            <span className="text-3xl sm:text-4xl font-black text-chalk leading-none sm:leading-10 tabular-nums">
+          <div className="relative overflow-hidden rounded-lg bg-neutral-900/85 border border-white/10 px-2.5 py-2 flex flex-col items-center min-w-12 sm:min-w-14 shadow-inner">
+            <span
+              className={`absolute inset-x-0 top-0 h-[2px] ${
+                interval === 'DETIK' ? 'bg-cyan-400/80' : 'bg-red-600/80'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="text-2xl sm:text-3xl font-mono font-black text-chalk leading-none tabular-nums telemetry-readout">
               {String(timeLeft[interval] ?? 0).padStart(2, '0')}
             </span>
-            <span className="mt-1.5 text-[11px] font-semibold text-neutral-500" aria-hidden="true">
+            <span
+              className="mt-1 text-[10px] font-mono uppercase tracking-[0.16em] font-bold text-neutral-400"
+              aria-hidden="true"
+            >
               {UNIT_LABEL[interval]}
             </span>
           </div>
           {index < timeKeys.length - 1 && (
-            <span className="text-2xl sm:text-3xl font-light leading-none sm:leading-9 text-neutral-500" aria-hidden="true">:</span>
+            <span
+              className="text-lg sm:text-xl font-mono font-bold leading-none text-red-500/70 select-none"
+              aria-hidden="true"
+            >
+              :
+            </span>
           )}
         </React.Fragment>
       ))}
     </div>
   );
 };
-
-const UNIT_LABEL: Record<keyof TimeLeft, string> = { HARI: 'days', JAM: 'hrs', MENIT: 'min', DETIK: 'sec' };
 
 export default CountdownTimer;

@@ -3,6 +3,7 @@ import { useOutlet, useLocation } from 'react-router-dom';
 import Sidebar, { MobileHeader } from './Sidebar';
 import SiteFooter from './SiteFooter';
 import F1AmbientBackground from './F1AmbientBackground';
+import { RouteErrorBoundary } from '../../ErrorBoundary';
 import { applyNavigationDirection } from '../../utils/routeTransitions';
 
 /**
@@ -119,9 +120,11 @@ const Layout: React.FC = () => {
           style={{ viewTransitionName: 'page-stage' }}
           className="w-full flex-1 flex flex-col page-stage-enter"
         >
-          <Suspense fallback={<PageFallback />}>
-            {outlet}
-          </Suspense>
+          <RouteErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<PageFallback />}>
+              {outlet}
+            </Suspense>
+          </RouteErrorBoundary>
         </div>
 
         {!isLandingPage && location.pathname !== '/guide' && <SiteFooter />}

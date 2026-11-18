@@ -137,7 +137,7 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
               className={`min-h-9 px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${
                 isSelected
                   ? 'bg-neutral-900 text-white border-neutral-600 shadow-sm'
-                  : 'bg-transparent text-neutral-400 border-neutral-800 opacity-65 hover:opacity-100'
+                  : 'bg-neutral-950/60 text-neutral-300 border-neutral-800 hover:text-white hover:border-neutral-600'
               }`}
             >
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />

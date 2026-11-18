@@ -153,17 +153,17 @@ const PracticeResultTable: React.FC<RaceTableProps> = ({ data }) => (
     <table className="w-full text-sm">
       <thead className="text-left text-neutral-400 text-xs uppercase">
         <tr className="bg-neutral-800/50">
-          <th className="p-3 w-8 text-center font-semibold">POS.</th>
-          <th className="p-3 w-8 text-center font-semibold">NO.</th>
-          <th className="p-3 font-semibold">Driver</th>
-          <th className="p-3 font-semibold hidden md:table-cell">Team</th>
-          <th className="p-3 font-semibold text-right">Time</th>
-          <th className="p-3 font-semibold text-right">Laps</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">POS.</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">NO.</th>
+          <th scope="col" className="p-3 font-semibold">Driver</th>
+          <th scope="col" className="p-3 font-semibold hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3 font-semibold text-right">Time</th>
+          <th scope="col" className="p-3 font-semibold text-right">Laps</th>
         </tr>
       </thead>
       <TableBody data={data}>
-        {data?.map(d => (
-          <tr key={d.position} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
+        {data?.map((d, idx) => (
+          <tr key={`${d.driver_number ?? 'drv'}-${d.full_name || idx}`} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
@@ -186,20 +186,20 @@ const QualifyingResultTable: React.FC<RaceTableProps> = ({ data }) => (
     <table className="w-full text-sm">
       <thead className="text-left text-neutral-400 text-xs uppercase">
         <tr className="bg-neutral-800/50">
-          <th className="p-3 w-8 text-center font-semibold">POS.</th>
-          <th className="p-3 w-8 text-center font-semibold">NO.</th>
-          <th className="p-3 font-semibold">Driver</th>
-          <th className="p-3 font-semibold hidden md:table-cell">Team</th>
-          <th className="p-3 font-semibold text-right">Time</th>
-          <th className="p-3 font-semibold text-right">Q1</th>
-          <th className="p-3 font-semibold text-right">Q2</th>
-          <th className="p-3 font-semibold text-right">Q3</th>
-          <th className="p-3 font-semibold text-right">Laps</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">POS.</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">NO.</th>
+          <th scope="col" className="p-3 font-semibold">Driver</th>
+          <th scope="col" className="p-3 font-semibold hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3 font-semibold text-right">Time</th>
+          <th scope="col" className="p-3 font-semibold text-right">Q1</th>
+          <th scope="col" className="p-3 font-semibold text-right">Q2</th>
+          <th scope="col" className="p-3 font-semibold text-right">Q3</th>
+          <th scope="col" className="p-3 font-semibold text-right">Laps</th>
         </tr>
       </thead>
       <TableBody data={data}>
-        {data?.map(d => (
-          <tr key={d.position} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
+        {data?.map((d, idx) => (
+          <tr key={`${d.driver_number ?? 'drv'}-${d.full_name || idx}`} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
@@ -228,20 +228,20 @@ const SprintResultTable: React.FC<RaceTableProps> = ({ data }) => (
     <table className="w-full text-sm">
       <thead className="text-left text-neutral-400 text-xs uppercase">
         <tr className="bg-neutral-800/50">
-          <th className="p-3 w-8 text-center font-semibold">POS.</th>
-          <th className="p-3 w-8 text-center font-semibold">NO.</th>
-          <th className="p-3 font-semibold">Driver</th>
-          <th className="p-3 font-semibold hidden md:table-cell">Team</th>
-          <th className="p-3 font-semibold text-right">Time</th>
-          <th className="p-3 font-semibold text-right">Gap To Fastest</th>
-          <th className="p-3 font-semibold text-right">Interval</th>
-          <th className="p-3 font-semibold text-right">Points</th>
-          <th className="p-3 font-semibold text-right">Laps</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">POS.</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">NO.</th>
+          <th scope="col" className="p-3 font-semibold">Driver</th>
+          <th scope="col" className="p-3 font-semibold hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3 font-semibold text-right">Time</th>
+          <th scope="col" className="p-3 font-semibold text-right">Gap To Fastest</th>
+          <th scope="col" className="p-3 font-semibold text-right">Interval</th>
+          <th scope="col" className="p-3 font-semibold text-right">Points</th>
+          <th scope="col" className="p-3 font-semibold text-right">Laps</th>
         </tr>
       </thead>
       <TableBody data={data}>
-        {data?.map(d => (
-          <tr key={d.position} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
+        {data?.map((d, idx) => (
+          <tr key={`${d.driver_number ?? 'drv'}-${d.full_name || idx}`} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
@@ -263,20 +263,20 @@ const RaceResultTable: React.FC<RaceTableProps> = ({ data }) => (
     <table className="w-full text-sm">
       <thead className="text-left text-neutral-400 text-xs uppercase">
         <tr className="bg-neutral-800/50">
-          <th className="p-3 w-8 text-center font-semibold">POS.</th>
-          <th className="p-3 w-8 text-center font-semibold">NO.</th>
-          <th className="p-3 font-semibold">Driver</th>
-          <th className="p-3 font-semibold hidden md:table-cell">Team</th>
-          <th className="p-3 font-semibold text-right">Time</th>
-          <th className="p-3 font-semibold text-right">Gap To Leader</th>
-          <th className="p-3 font-semibold text-right">Interval</th>
-          <th className="p-3 font-semibold text-right">Points</th>
-          <th className="p-3 font-semibold text-right">Laps</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">POS.</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">NO.</th>
+          <th scope="col" className="p-3 font-semibold">Driver</th>
+          <th scope="col" className="p-3 font-semibold hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3 font-semibold text-right">Time</th>
+          <th scope="col" className="p-3 font-semibold text-right">Gap To Leader</th>
+          <th scope="col" className="p-3 font-semibold text-right">Interval</th>
+          <th scope="col" className="p-3 font-semibold text-right">Points</th>
+          <th scope="col" className="p-3 font-semibold text-right">Laps</th>
         </tr>
       </thead>
       <TableBody data={data}>
-        {data?.map(d => (
-          <tr key={d.position} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
+        {data?.map((d, idx) => (
+          <tr key={`${d.driver_number ?? 'drv'}-${d.full_name || idx}`} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
@@ -298,18 +298,18 @@ const GridTable: React.FC<GridTableProps> = ({ data, posKey = 'grid_position' })
     <table className="w-full text-sm">
       <thead className="text-left text-neutral-400 text-xs uppercase">
         <tr className="bg-neutral-800/50">
-          <th className="p-3 w-8 text-center font-semibold">POS.</th>
-          <th className="p-3 w-8 text-center font-semibold">NO.</th>
-          <th className="p-3 font-semibold">Driver</th>
-          <th className="p-3 font-semibold hidden md:table-cell">Team</th>
-          <th className="p-3 font-semibold text-right">Time</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">POS.</th>
+          <th scope="col" className="p-3 w-8 text-center font-semibold">NO.</th>
+          <th scope="col" className="p-3 font-semibold">Driver</th>
+          <th scope="col" className="p-3 font-semibold hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3 font-semibold text-right">Time</th>
         </tr>
       </thead>
       <TableBody data={data}>
-        {data?.map(d => {
+        {data?.map((d, idx) => {
           const pos = d[posKey] ?? d.position;
           return (
-          <tr key={String(pos)} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
+          <tr key={`${d.driver_number ?? 'drv'}-${d.full_name || String(pos ?? idx)}`} className="border-b border-neutral-800 last:border-b-0 hover:bg-neutral-800/40 transition-colors">
             <td className="p-3 font-bold text-center text-base">{String(pos ?? '-')}</td>
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
@@ -523,13 +523,13 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
             <table className="w-full text-sm">
               <thead className="bg-neutral-800/50 text-neutral-400 text-[11px] tracking-wider uppercase text-left border-b border-neutral-800/80">
                 <tr>
-                  <th className="p-4 font-bold">Driver</th>
-                  <th className="p-4 text-center font-bold">Sector 1</th>
-                  <th className="p-4 text-center font-bold">Sector 2</th>
-                  <th className="p-4 text-center font-bold">Sector 3</th>
-                  <th className="p-4 text-right font-bold">Ideal Lap</th>
-                  <th className="p-4 text-right font-bold">Actual Lap</th>
-                  <th className="p-4 text-right font-bold">Delta (Lost)</th>
+                  <th scope="col" className="p-4 font-bold">Driver</th>
+                  <th scope="col" className="p-4 text-center font-bold">Sector 1</th>
+                  <th scope="col" className="p-4 text-center font-bold">Sector 2</th>
+                  <th scope="col" className="p-4 text-center font-bold">Sector 3</th>
+                  <th scope="col" className="p-4 text-right font-bold">Ideal Lap</th>
+                  <th scope="col" className="p-4 text-right font-bold">Actual Lap</th>
+                  <th scope="col" className="p-4 text-right font-bold">Delta (Lost)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-800/50">

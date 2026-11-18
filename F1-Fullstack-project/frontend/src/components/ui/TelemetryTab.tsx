@@ -397,7 +397,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                       ? 'bg-neutral-800 text-white border-neutral-500 shadow-md' 
                       : isDisabled
                         ? 'bg-transparent text-neutral-500 border-neutral-800/50 opacity-40 cursor-not-allowed'
-                        : 'bg-transparent text-neutral-400 border-neutral-800 opacity-75 hover:opacity-100 hover:bg-neutral-900'
+                        : 'bg-neutral-950/60 text-neutral-300 border-neutral-800 hover:text-white hover:bg-neutral-900'
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />

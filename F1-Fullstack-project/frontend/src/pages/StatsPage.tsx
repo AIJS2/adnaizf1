@@ -16,6 +16,7 @@ import ChampionshipWorm from '../components/ChampionshipWorm';
 import ChampionshipClinchBanner from '../components/championship/ChampionshipClinchBanner';
 import { evaluateChampionship, ChampionshipEntry, ChampionshipRace } from '../utils/championshipMath';
 import { safeMax, toNumber } from '../utils/data';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 type ChampionshipView = {
   drivers: NonNullable<ChampionshipPayload['drivers']>;
@@ -212,6 +213,7 @@ const PodiumCard = ({ entry, rank, type, maxPoints, leaderPoints, isClinched, is
 // --- MAIN STATS PAGE ---
 // =======================================================================
 const StatsPage = () => {
+  useDocumentTitle('Championship Standings & Stats');
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<'drivers' | 'constructors' | 'progression'>(
     location.state?.tab || 'drivers'

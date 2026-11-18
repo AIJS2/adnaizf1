@@ -9,8 +9,10 @@ import { Link } from 'react-router-dom';
 import { API_URL } from '../config';
 import { getTrackMap, getCountryCode } from '../data/trackData';
 import { getTeamColor } from '../data/teamData';
+import { parseRaceDate as parseRaceDateSafe, formatRaceDay } from '../utils/data';
 import { resolveNextRace, countdownTarget } from '../utils/nextRace';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -18,12 +20,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 
 function parseRaceDate(dateStr?: string | null): Date {
-  if (!dateStr) return new Date();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return new Date(`${dateStr}T00:00:00`);
-  }
-  const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? new Date() : d;
+  return parseRaceDateSafe(dateStr) ?? new Date();
 }
 
 function calcCountdownTime(targetDate: Date, now: Date = new Date()) {
@@ -389,6 +386,7 @@ const LoadingSkeleton = () => (
 // --- KOMPONEN UTAMA RacesPage ---
 // =======================================================================
 const RacesPage = () => {
+  useDocumentTitle('Race Calendar');
   const [filter, setFilter] = useState('all');
   const nextRaceRef = useRef(null);
 
@@ -483,7 +481,7 @@ const RacesPage = () => {
   };
 
   if (loading) return <LoadingSkeleton />;
-  if (error) return <ErrorState onRetry={fetchAllRaces} />;
+  if (error) return <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={fetchAllRaces} />;
 
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans relative">
@@ -553,7 +551,7 @@ const RacesPage = () => {
                       <span className="text-neutral-600" aria-hidden="true">|</span>
                       <div className="flex items-center gap-1.5">
                         <Calendar size={13} />
-                        {new Date(nextRace.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                        {formatRaceDay(nextRace.date, { weekday: 'long', month: 'long', day: 'numeric' })}
                       </div>
                     </div>
                   </div>
@@ -561,7 +559,7 @@ const RacesPage = () => {
                 
                 <div className="flex flex-wrap items-center gap-4 shrink-0">
                   <MiniCountdown
-                    targetDate={new Date(countdownTarget(nextRace.date) ?? nextRace.date + 'T00:00:00')}
+                    targetDate={parseRaceDate(countdownTarget(nextRace.date) ?? nextRace.date)}
                     phase={nextRace.phase}
                   />
                   <Link

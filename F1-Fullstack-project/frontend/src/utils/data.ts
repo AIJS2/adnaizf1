@@ -69,3 +69,33 @@ export function safeMax(values: number[], fallback: number = 0): number {
   const finite = values.filter((v) => Number.isFinite(v));
   return finite.length ? Math.max(...finite) : fallback;
 }
+
+/**
+ * Parse either a date-only string ("YYYY-MM-DD") or a full ISO timestamp
+ * ("2026-03-08T04:00:00Z") without producing "Invalid Date". Date-only strings
+ * are anchored to local midnight so the local calendar day never shifts.
+ */
+export function parseRaceDate(raw?: string | Date | null): Date | null {
+  if (!raw) return null;
+  if (raw instanceof Date) {
+    return Number.isNaN(raw.getTime()) ? null : raw;
+  }
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const localDay = new Date(`${trimmed}T00:00:00`);
+    return Number.isNaN(localDay.getTime()) ? null : localDay;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** Format a race date safely, returning '-' when missing or unparseable. */
+export function formatRaceDay(
+  raw?: string | Date | null,
+  options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' },
+): string {
+  const d = parseRaceDate(raw);
+  return d ? d.toLocaleDateString('en-US', options) : '-';
+}
+

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import CountdownTimer from '../components/ui/CountdownTimer';
 import { resolveNextRaceFromSources, countdownTarget, type ResolvedNextRace } from '../utils/nextRace';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   Activity,
   Users,
@@ -241,6 +242,7 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
 }
 
 function LandingPage() {
+  useDocumentTitle();
   const [isMac, setIsMac] = useState(false);
   const currentYear = new Date().getFullYear();
 

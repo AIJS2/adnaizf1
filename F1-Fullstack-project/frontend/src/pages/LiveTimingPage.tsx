@@ -47,6 +47,7 @@ import { useLiveTimingSimulation } from '../hooks/useLiveTimingSimulation';
 import { buildPreviewCircuit } from '../utils/liveCircuit';
 import { getTyreVisualSpec } from '../utils/tyreCompound';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 function parseDurationSeconds(hms?: string): number | null {
   if (!hms) return null;
@@ -100,6 +101,7 @@ const SessionClockDisplay: React.FC<{ clock?: LiveTimingClock; isFinished: boole
 };
 
 const LiveTimingPage: React.FC = () => {
+  useDocumentTitle('Live Timing & Pit Wall');
   const currentYear = useMemo(() => new Date().getFullYear(), []);
 
   const { data: dashboardData } = useQuery({

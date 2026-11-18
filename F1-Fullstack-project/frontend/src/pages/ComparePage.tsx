@@ -15,6 +15,7 @@ import type { ChampionshipPayload, DriverProfilePayload } from '../services/api'
 import { toNumber } from '../utils/data';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import DriverRadarChart from '../components/DriverRadarChart';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 interface CompareDriver {
   id: string;
@@ -389,6 +390,7 @@ const ComparativeMetricBar = ({ metric, driver1, driver2 }: ComparativeMetricBar
 };
 
 const ComparePage = () => {
+  useDocumentTitle('Head-to-Head Driver Comparison');
   const [searchParams, setSearchParams] = useSearchParams();
   const currentYear = new Date().getFullYear();
   const [activeTab, setActiveTab] = useState('overview');

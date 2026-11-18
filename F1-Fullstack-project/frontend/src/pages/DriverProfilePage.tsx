@@ -10,6 +10,7 @@ import IncidentBreakdownModal from '../components/ui/IncidentBreakdownModal';
 import { incidentBreakdownLabel, incidentTooltip } from '../utils/incidents';
 import type { DriverProgressionEntry } from '../types/f1';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 /** Total H2H count for one session, or null when the payload omits that split. */
 const h2hTotal = (
@@ -67,6 +68,7 @@ const DriverProfilePage = () => {
 
   // Which incident breakdown modal is open ('dnf' / 'dns'), if any.
   const [incidentModal, setIncidentModal] = useState<'dnf' | 'dns' | null>(null);
+  useDocumentTitle(profile?.name ? `${profile.name} · Driver Profile` : 'Driver Profile');
 
   const teamColor = profile ? getDriverColor(profile.name, profile.team) : '#EF4444';
   const teamLogo = profile ? teamLogos[profile.team] : null;

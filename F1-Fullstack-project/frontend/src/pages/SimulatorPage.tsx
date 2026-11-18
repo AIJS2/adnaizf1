@@ -1,9 +1,10 @@
-import { DriverProfile, Race, TeamProfile } from '../types/f1';
+import { DriverProfile, Race } from '../types/f1';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { getTeamColor, getDriverColor, teamLogos } from '../data/teamData';
+import { formatRaceDay } from '../utils/data';
 import {
   Calculator,
   Trophy,
@@ -27,6 +28,39 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const driverKey = (d: DriverProfile): string =>
   d.id ?? d.driverId ?? d.name?.toLowerCase().replace(/\s+/g, '_') ?? '';
+
+interface SimulatedConstructorStanding {
+  id: string;
+  name: string;
+  points: number;
+  position: number;
+  driverLastNames: string[];
+}
+
+function buildConstructorStandings(driverRows: DriverProfile[]): SimulatedConstructorStanding[] {
+  const teams: Record<string, SimulatedConstructorStanding> = {};
+  driverRows.forEach((d) => {
+    if (!teams[d.team]) {
+      teams[d.team] = {
+        id: d.team,
+        name: d.team,
+        points: 0,
+        position: 0,
+        driverLastNames: [],
+      };
+    }
+    teams[d.team].points += d.points || 0;
+    const lastName = d.name?.split(' ').pop();
+    if (lastName) {
+      teams[d.team].driverLastNames.push(lastName);
+    }
+  });
+  const sorted = Object.values(teams).sort((a, b) => b.points - a.points);
+  sorted.forEach((t, i) => {
+    t.position = i + 1;
+  });
+  return sorted;
+}
 
 const SimulatorPage = () => {
   useDocumentTitle('Championship Simulator');
@@ -86,12 +120,14 @@ const SimulatorPage = () => {
   }, [isSprintWeekend, sprintWinner]);
 
   const seededRef = useRef(false);
+  const hasActivePicks = Boolean(p1 || p2 || p3 || (isSprintWeekend && sprintWinner));
   useEffect(() => {
-    if (standings.length === 0 || seededRef.current) return;
+    if (standings.length === 0) return;
+    if (seededRef.current && hasActivePicks) return;
     seededRef.current = true;
     setOriginalDrivers(standings);
     setDrivers(JSON.parse(JSON.stringify(standings)));
-  }, [standings]);
+  }, [standings, hasActivePicks]);
 
   const runSimulation = useCallback(() => {
     const simulated: DriverProfile[] = JSON.parse(JSON.stringify(originalDrivers));
@@ -250,33 +286,15 @@ const SimulatorPage = () => {
     if (!loading && !error && originalDrivers.length > 0) runSimulation();
   };
 
-  const originalConstructors = useMemo(() => {
-    const teams: Record<string, TeamProfile> = {};
-    originalDrivers.forEach((d: DriverProfile) => {
-      if (!teams[d.team]) teams[d.team] = { id: d.team, name: d.team, points: 0, drivers: [] };
-      teams[d.team].points = (teams[d.team].points || 0) + (d.points || 0);
-      teams[d.team].drivers?.push(d.name?.split(' ').pop() as unknown as DriverProfile);
-    });
-    const sorted = Object.values(teams).sort((a: TeamProfile, b: TeamProfile) => (b.points || 0) - (a.points || 0));
-    sorted.forEach((t: TeamProfile, i: number) => {
-      t.position = i + 1;
-    });
-    return sorted;
-  }, [originalDrivers]);
+  const originalConstructors = useMemo(
+    () => buildConstructorStandings(originalDrivers),
+    [originalDrivers]
+  );
 
-  const simulatedConstructors = useMemo(() => {
-    const teams: Record<string, TeamProfile> = {};
-    drivers.forEach((d: DriverProfile) => {
-      if (!teams[d.team]) teams[d.team] = { id: d.team, name: d.team, points: 0, drivers: [] };
-      teams[d.team].points = (teams[d.team].points || 0) + (d.points || 0);
-      teams[d.team].drivers?.push(d.name?.split(' ').pop() as unknown as DriverProfile);
-    });
-    const sorted = Object.values(teams).sort((a: TeamProfile, b: TeamProfile) => (b.points || 0) - (a.points || 0));
-    sorted.forEach((t: TeamProfile, i: number) => {
-      t.position = i + 1;
-    });
-    return sorted;
-  }, [drivers]);
+  const simulatedConstructors = useMemo(
+    () => buildConstructorStandings(drivers),
+    [drivers]
+  );
 
   const projectedPodium = drivers.slice(0, 3);
   const biggestSwing = useMemo(() => {
@@ -761,7 +779,7 @@ const SimulatorPage = () => {
 
                   {viewMode === 'constructors' && (
                     <motion.div layout className="flex flex-col gap-3">
-                      {simulatedConstructors.map((team: TeamProfile) => {
+                      {simulatedConstructors.map((team) => {
                         const original = originalConstructors.find((o) => o.id === team.id);
                         const posChange = (original?.position || 0) - (team.position || 0);
                         const ptsGained = (team.points || 0) - (original?.points || 0);
@@ -803,7 +821,7 @@ const SimulatorPage = () => {
                                 {logo && <img src={logo} alt={team.name} width={24} height={24} className="h-5 md:h-6 w-auto object-contain opacity-80" />}
                               </h3>
                               <span className="text-xs md:text-sm font-bold text-neutral-400 tracking-normal truncate">
-                                {(team.drivers || []).join(' / ')}
+                                {team.driverLastNames.join(' / ')}
                               </span>
                             </div>
 
@@ -924,9 +942,7 @@ const SimulatorPage = () => {
                                 </span>
                               )}
                               <span className="shrink-0 font-mono text-[10px] font-bold text-neutral-400">
-                                {r.date
-                                  ? new Date(`${r.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                                  : '-'}
+                                {formatRaceDay(r.date, { month: 'short', day: 'numeric' })}
                               </span>
                             </li>
                           );

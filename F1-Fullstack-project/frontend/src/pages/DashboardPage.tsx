@@ -26,11 +26,13 @@ import { resolveNextRaceFromSources, countdownTarget } from '../utils/nextRace';
 import { evaluateChampionship, ChampionshipEntry, ChampionshipRace } from '../utils/championshipMath';
 import ChampionshipClinchBanner from '../components/championship/ChampionshipClinchBanner';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 // =======================================================================
 // --- MAIN DASHBOARD PAGE ---
 // =======================================================================
 function DashboardPage() {
+  useDocumentTitle('Dashboard');
   const currentYear = new Date().getFullYear();
   const prevYear = currentYear - 1;
   const shouldReduceMotion = useReducedMotion();

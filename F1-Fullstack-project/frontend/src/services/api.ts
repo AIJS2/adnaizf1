@@ -11,14 +11,21 @@ import type {
   DriverProgressionEntry,
   DriverStatsInfo,
   DriverTeammateInfo,
+  GridRow,
   IncidentDetail,
   NumericString,
   Race,
+  RaceControlMessage,
   RaceSummary,
+  SectorMatrixEntry,
   SessionResultEntry,
+  SessionResultRow,
+  SpeedTrapEntry,
   TelemetryFlatPoint,
   TeamProgressionEntry,
   TeamProfile,
+  TyreStrategyEntry,
+  WeatherSample,
 } from '../types/f1';
 
 /** `/api/driver/{year}/{driver_id}` response body. */
@@ -64,6 +71,44 @@ export interface RacesPayload {
 
 /** `/api/race/{year}/{round}` response body. */
 export interface RaceDetailsPayload {
+  status?: string;
+  message?: string;
+  available_tabs?: string[];
+  race_info?: {
+    name?: string;
+    circuit?: string;
+    location?: string;
+    country?: string;
+    date?: string;
+    round?: NumericString;
+  };
+  race_winner?: { full_name?: string; team_name?: string; [key: string]: unknown } | null;
+  pole_position?: { full_name?: string; team_name?: string; time?: string; [key: string]: unknown } | null;
+  fastest_lap?: {
+    full_name?: string;
+    driver?: string;
+    lap_number?: NumericString;
+    lap_time?: string;
+    time?: string;
+    [key: string]: unknown;
+  } | null;
+  results?: SessionResultRow[];
+  qualifying_results?: SessionResultRow[];
+  sprint_results?: SessionResultRow[];
+  sprint_qualifying_results?: SessionResultRow[];
+  practice1_results?: SessionResultRow[];
+  practice2_results?: SessionResultRow[];
+  practice3_results?: SessionResultRow[];
+  starting_grid?: GridRow[];
+  sprint_grid?: GridRow[];
+  tyre_strategy?: TyreStrategyEntry[];
+  speed_traps?: SpeedTrapEntry[];
+  sector_matrix?: SectorMatrixEntry[];
+  weather_info?: WeatherSample[];
+  race_control_messages?: RaceControlMessage[];
+  lap_chart?: Record<string, unknown>[];
+  gap_chart?: Record<string, unknown>[];
+  lap_times_chart?: Record<string, unknown>[];
   [key: string]: unknown;
 }
 

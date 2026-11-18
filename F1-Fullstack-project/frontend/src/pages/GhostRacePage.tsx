@@ -16,6 +16,7 @@ import { getCircuitGeometry, sampleCircuitPosition, CircuitGeometry } from '../d
 import { getDriverColor, DRIVER_TEAM_COLORS_2026 } from '../data/teamData';
 import { generateDemoTelemetry, GhostDriverSample } from '../utils/ghostRaceData';
 import { resolveNextRace } from '../utils/nextRace';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -27,6 +28,7 @@ const PRESETS = [
 ];
 
 const GhostRacePage: React.FC = () => {
+  useDocumentTitle('Ghost Race Replay');
   // Calendar data for round/circuit selector
   const { data: races = [] } = useQuery<Race[]>({
     queryKey: ['races', CURRENT_YEAR],

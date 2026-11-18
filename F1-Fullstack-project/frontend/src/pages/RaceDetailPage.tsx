@@ -8,6 +8,7 @@ import { Trophy, Calendar, Activity, TrendingUp, Wrench, Route, Gauge, Sun, List
 import { API_URL } from '../config';
 import { TrackMap } from '../components/ui/TrackMap';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 // Lazy loaded heavy chart and telemetry components
 const TelemetryTab = lazy(() => import('../components/ui/TelemetryTab'));
@@ -107,6 +108,7 @@ function RaceDetailPage() {
 
   const raceData = data?.raceData || null;
   const schedule = data?.schedule || [];
+  useDocumentTitle(raceData?.race_info?.name ? `${raceData.race_info.name} · Race Telemetry` : 'Race Telemetry');
 
   // Compute available tabs early so keyboard nav can reference them
   const baseAvailableTabs = useMemo(() =>

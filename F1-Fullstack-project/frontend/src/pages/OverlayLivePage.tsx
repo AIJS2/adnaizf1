@@ -24,6 +24,7 @@ import { getTyreVisualSpec } from '../utils/tyreCompound';
 import { LiveCircuitMap } from '../components/ui/LiveCircuitMap';
 import { Track3D } from '../components/ui/Track3D';
 import type { LiveTimingData, LiveTimingLine } from '../types/f1';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 function sortLines(lines: LiveTimingLine[]): LiveTimingLine[] {
   return [...lines].sort((a, b) => {
@@ -148,6 +149,7 @@ function DriverRow({ row, leader }: { row: LiveTimingLine; leader: boolean }) {
 }
 
 const OverlayLivePage: React.FC = () => {
+  useDocumentTitle('Stream Overlay · Live Timing');
   const [searchParams] = useSearchParams();
   const previewBackground = searchParams.get('preview') === '1';
   const { data, connectionStatus, gaveUp } = useLiveTimingFeed();

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, ChevronRight, Clock, MapPin, Trophy } from 'lucide-react';
 import type { RaceSummary } from '../../types/f1';
+import { formatRaceDay } from '../../utils/data';
 
 export type { RaceSummary };
 
@@ -65,7 +66,7 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
 
             <div className="flex items-center justify-between text-xs text-neutral-400 mt-2">
               <span className="flex items-center gap-1">
-                <MapPin size={12} className="text-neutral-500" /> {race.location} &bull; {new Date(`${race.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                <MapPin size={12} className="text-neutral-500" /> {race.location} &bull; {formatRaceDay(race.date, { month: 'short', day: 'numeric' })}
               </span>
 
               {isFinished && race.winner && (

@@ -11,6 +11,7 @@ import type { TeamProfilePayload } from '../services/api';
 import IncidentBreakdownModal from '../components/ui/IncidentBreakdownModal';
 import { incidentBreakdownLabel } from '../utils/incidents';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 /** One card of the team Key Stats grid; DNF/DNS cards become clickable above zero. */
 interface TeamStatCard {
@@ -35,6 +36,7 @@ const TeamProfilePage = () => {
   });
 
   const profile = data ?? null;
+  useDocumentTitle(profile?.name ? `${profile.name} · Constructor Profile` : 'Constructor Profile');
 
   // Which incident breakdown modal is open ('dnf' / 'dns'), if any.
   const [incidentModal, setIncidentModal] = useState<'dnf' | 'dns' | null>(null);

@@ -43,6 +43,7 @@ import {
 } from '../utils/bingo';
 import { BingoCircuitBadge } from '../components/ui/BingoCircuitBadge';
 import { CircuitLookup } from '../data/circuitPaths';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -78,6 +79,7 @@ function eventIcon(label: string, isFree: boolean, isCustom: boolean) {
 }
 
 const BingoPage = () => {
+  useDocumentTitle('Race-Day Bingo');
   const shouldReduceMotion = useReducedMotion();
 
   const { data: races = [], isError: scheduleError } = useQuery<Race[]>({

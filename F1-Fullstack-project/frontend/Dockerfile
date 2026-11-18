@@ -16,12 +16,16 @@ RUN npm run build
 # Stage 2: Serve the application using Nginx
 FROM nginx:alpine
 
-RUN mkdir -p /var/cache/nginx/f1_api_cache && chown -R nginx:nginx /var/cache/nginx
+RUN mkdir -p /var/cache/nginx/f1_api_cache \
+    && chown -R nginx:nginx /var/cache/nginx \
+    && chmod -R 750 /var/cache/nginx/f1_api_cache
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
+
+STOPSIGNAL SIGQUIT
 
 CMD ["nginx", "-g", "daemon off;"]

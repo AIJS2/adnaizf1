@@ -2,7 +2,22 @@ services:
   redis:
     image: redis:7-alpine
     container_name: f1-redis
-    # Redis is kept internal to the Docker network by default.
+    # Redis is kept internal to the Docker network by default with bounded LRU memory.
+    command:
+      [
+        "redis-server",
+        "--save",
+        "60",
+        "1",
+        "--loglevel",
+        "warning",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - redis_data:/data
     restart: unless-stopped
@@ -24,6 +39,11 @@ services:
     container_name: f1-backend
     expose:
       - "8000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
     env_file:
       - path: ./Backend/.env
         required: false
@@ -63,6 +83,9 @@ services:
     container_name: f1-frontend
     ports:
       - "5173:80"
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     depends_on:
       backend:
         condition: service_healthy

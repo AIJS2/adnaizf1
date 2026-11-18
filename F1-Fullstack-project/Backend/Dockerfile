@@ -48,13 +48,13 @@ ENV HOME=/app \
     F1_SCRAPE_FALLBACK_DIR=/app/cache \
     MPLCONFIGDIR=/app/.config/matplotlib
 
-COPY --chown=appuser:appuser . .
+# Keep application source root-owned (read-only to appuser); grant write access
+# strictly to runtime cache, logs, and matplotlib config directories.
+COPY . .
 
-# Observability writes to /app/logs and FastF1/SQLite cache to /app/cache —
-# all writable directories and SQLite DB files must exist and belong to appuser.
 RUN mkdir -p /app/cache/fastf1 /app/logs /app/.config/matplotlib \
-    && chown -R appuser:appuser /app \
-    && chmod -R 775 /app/cache /app/logs
+    && chown -R appuser:appuser /app/cache /app/logs /app/.config \
+    && chmod -R 750 /app/cache /app/logs
 
 EXPOSE 8000
 

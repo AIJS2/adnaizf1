@@ -37,7 +37,7 @@
 
 ## C. Frontend Performance, Bundle Optimization & Modern Architecture
 
-- [ ] **Task 21:** Extract `WeatherChart` from `RaceTables.tsx` and lazy-load `WeatherChart` (`RaceDetailPage`) and `ChampionshipWorm` (`StatsPage`) plus disable production sourcemaps in `vite.config.js`
+- [x] **Task 21:** Extract `WeatherChart` from `RaceTables.tsx` and lazy-load `WeatherChart` (`RaceDetailPage`) and `ChampionshipWorm` (`StatsPage`) plus disable production sourcemaps in `vite.config.js`
 - [ ] **Task 22:** Propagate `AbortSignal` across TanStack Query callers, convert `CommandPalette` to lazy `enabled: isOpen` query, migrate `DriversPage` & `TeamsPage` to shared React Query cache, and add `AbortController` cleanup to `TelemetryTab` & `DashboardPage`
 - [ ] **Task 23:** Memoize `TrackDominationMap` polylines & pre-joined SVG point strings, memoize `TelemetryTab` driver styles, wrap heavy telemetry charts in `React.memo`, and throttle `setActiveDistance` via `requestAnimationFrame`
 - [ ] **Task 24:** Decouple static circuit SVG geometry from the 60fps replay loop in `GhostRacePage.tsx`, cache path length & start/finish normal in `LiveCircuitMap.tsx`, and stabilize timestamp dependencies in `CountdownTimer.tsx`

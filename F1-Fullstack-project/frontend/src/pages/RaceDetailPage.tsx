@@ -15,8 +15,9 @@ const LapChartComponent = lazy(() => import('../components/race/LapChart'));
 const GapChartComponent = lazy(() => import('../components/race/GapChart'));
 const LapTimesChartComponent = lazy(() => import('../components/race/LapTimesChart'));
 const RaceControlMessages = lazy(() => import('../components/race/RaceControlMessages'));
+const WeatherChart = lazy(() => import('../components/race/WeatherChart'));
 
-import { PracticeResultTable, QualifyingResultTable, SprintQualifyingResultTable, SprintResultTable, RaceResultTable, GridTable, TyreStrategyTable, SpeedSectorsTable, WeatherChart } from '../components/race/RaceTables';
+import { PracticeResultTable, QualifyingResultTable, SprintQualifyingResultTable, SprintResultTable, RaceResultTable, GridTable, TyreStrategyTable, SpeedSectorsTable } from '../components/race/RaceTables';
 import { type SummaryCardData } from '../components/race/RaceMiniComponents';
 import type { Race, SessionResultRow, SectorMatrixEntry } from '../types/f1';
 

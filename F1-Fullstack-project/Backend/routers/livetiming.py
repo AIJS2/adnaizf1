@@ -75,6 +75,7 @@ _LIVE_DATA_WAIT_SECONDS = 8.0
 _LIVE_RECHECK_SECONDS = 15.0
 MAX_WS_CLIENTS = 100
 MAX_WS_PER_IP = 10
+_MAX_SIGNALR_FRAME_BYTES = 16 * 1024 * 1024
 
 _SESSION_INFO_STATIC_URL = "https://livetiming.formula1.com/static/SessionInfo.json"
 _NEGOTIATE_URL = "https://livetiming.formula1.com/signalrcore/negotiate"
@@ -437,7 +438,7 @@ def _fetch_latest_session_snapshot_sync() -> dict[str, Any] | None:
             additional_headers=headers,
             open_timeout=10,
             close_timeout=3,
-            max_size=None,
+            max_size=_MAX_SIGNALR_FRAME_BYTES,
         ) as connection:
             connection.send(
                 json.dumps({"protocol": "json", "version": 1}) + _RECORD_SEPARATOR
@@ -531,7 +532,7 @@ def _start_signalr() -> None:
                 additional_headers=headers,
                 open_timeout=15,
                 close_timeout=5,
-                max_size=None,
+                max_size=_MAX_SIGNALR_FRAME_BYTES,
             ) as connection:
                 connection.send(
                     json.dumps({"protocol": "json", "version": 1})

@@ -41,6 +41,8 @@ from services.signalr_parsers import (
 logger = logging.getLogger(__name__)
 
 _HEX_COLOR_RE = re.compile(r"^[0-9A-Fa-f]{6}$")
+_MAX_COMPRESSED_B64_CHARS = 2 * 1024 * 1024
+_MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024
 
 # Last non-empty radio capture published by any LiveTimingState instance.
 # Team radio is intentionally kept across ``reset()`` so the REST fallback can
@@ -331,8 +333,30 @@ class LiveTimingState:
     @staticmethod
     def _decode_compressed_payload(payload: Any) -> Any:
         if isinstance(payload, str):
+            if len(payload) > _MAX_COMPRESSED_B64_CHARS:
+                logger.warning(
+                    "Dropping oversized compressed SignalR payload (%d chars)",
+                    len(payload),
+                )
+                return None
             try:
-                raw = zlib.decompress(base64.b64decode(payload), -zlib.MAX_WBITS)
+                compressed = base64.b64decode(payload)
+                decompressor = zlib.decompressobj(-zlib.MAX_WBITS)
+                raw = decompressor.decompress(
+                    compressed, _MAX_DECOMPRESSED_BYTES + 1
+                )
+                if (
+                    len(raw) > _MAX_DECOMPRESSED_BYTES
+                    or decompressor.unconsumed_tail
+                ):
+                    logger.warning(
+                        "Dropping SignalR payload exceeding %d decompressed bytes",
+                        _MAX_DECOMPRESSED_BYTES,
+                    )
+                    return None
+                raw += decompressor.flush(1024)
+                if len(raw) > _MAX_DECOMPRESSED_BYTES:
+                    return None
                 return json.loads(raw.decode("utf-8"))
             except Exception:
                 return None

@@ -23,6 +23,31 @@ def _cacheable_telemetry(payload: Any) -> bool:
     return isinstance(payload, dict) and bool(payload.get("telemetry"))
 
 
+def _canonicalize_driver_order(driver_list: list[str]) -> list[str]:
+    """Keep driver_list[0] as delta reference while sorting comparison drivers."""
+    if len(driver_list) <= 2:
+        return list(driver_list)
+    return [driver_list[0], *sorted(driver_list[1:])]
+
+
+def _restore_driver_order(payload: Any, requested: list[str]) -> Any:
+    if not isinstance(payload, dict) or "drivers" not in payload:
+        return payload
+    present = payload.get("drivers")
+    if not isinstance(present, list) or len(present) <= 2:
+        return payload
+    present_set = set(present)
+    ordered = [d for d in requested if d in present_set]
+    for d in present:
+        if d not in ordered:
+            ordered.append(d)
+    if ordered == present:
+        return payload
+    out = dict(payload)
+    out["drivers"] = ordered
+    return out
+
+
 @router.get("/api/telemetry/{year}/{round_number}")
 @limiter.limit("100/minute")
 async def get_telemetry_compare(
@@ -53,26 +78,29 @@ async def get_telemetry_compare(
             "message": "No drivers were selected for comparison.",
         }
 
+    cache_drivers = _canonicalize_driver_order(driver_list)
     cache_file = (
-        f"telemetry_v2_{year}_{round_number}_{'_'.join(driver_list)}_lap{lap}.json"
+        f"telemetry_v2_{year}_{round_number}_{'_'.join(cache_drivers)}_lap{lap}.json"
     )
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file, 24)
     if cached_data:
         logging.info("[Telemetry] Serving cached payload.")
-        return cached_data
+        return _restore_driver_order(cached_data, driver_list)
 
     async def _compute():
         return await asyncio.to_thread(
-            process_telemetry_compare, year, round_number, driver_list, lap
+            process_telemetry_compare, year, round_number, cache_drivers, lap
         )
 
     try:
-        return await fetch_with_coalescing(
+        res = await fetch_with_coalescing(
             cache_file,
             _compute,
             hours=24,
             should_cache=_cacheable_telemetry,
+            skip_initial_read=True,
         )
+        return _restore_driver_order(res, driver_list)
     except Exception as e:
         logging.error(f"Error processing telemetry: {e}", exc_info=True)
         return {
@@ -108,6 +136,7 @@ async def get_telemetry_drivers(
             _compute,
             hours=24,
             should_cache=lambda val: isinstance(val, list) and len(val) > 0,
+            skip_initial_read=True,
         )
         return res or []
     except Exception as e:

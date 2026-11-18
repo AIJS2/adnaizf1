@@ -80,7 +80,11 @@ async def _get_cache_lock(key: str) -> asyncio.Lock:
         lock = _cache_locks.get(lock_id)
         if lock is None:
             if len(_cache_locks) > 2048:
-                _cache_locks.clear()
+                evictable = [
+                    k for k, lk in _cache_locks.items() if not lk.locked()
+                ][:1024]
+                for k in evictable:
+                    _cache_locks.pop(k, None)
             lock = asyncio.Lock()
             _cache_locks[lock_id] = lock
         return lock
@@ -429,12 +433,14 @@ async def fetch_with_coalescing(
     fetch: Any,
     hours: int = CACHE_DURATION_HOURS,
     should_cache: Callable[[Any], bool] = is_cacheable_payload,
+    skip_initial_read: bool = False,
 ) -> Any:
     """Single-flight coalesced fetch that guards against cache stampedes."""
     norm_key = _normalize_cache_key(key)
-    cached = await asyncio.to_thread(get_advanced_cache, norm_key, hours)
-    if cached is not None:
-        return cached
+    if not skip_initial_read:
+        cached = await asyncio.to_thread(get_advanced_cache, norm_key, hours)
+        if cached is not None:
+            return cached
 
     lock = await _get_cache_lock(norm_key)
     async with lock:

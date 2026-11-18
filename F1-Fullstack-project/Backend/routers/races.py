@@ -30,7 +30,9 @@ async def get_all_races_for_year(
     async def _compute_races():
         return await asyncio.to_thread(compute_fastf1_all_races, year)
 
-    res = await fetch_with_coalescing(cache_file, _compute_races)
+    res = await fetch_with_coalescing(
+        cache_file, _compute_races, skip_initial_read=True
+    )
     if not res:
         res = await asyncio.to_thread(_read_cache, cache_file)
     logging.info(f"[Races] Computation complete for {year}.")

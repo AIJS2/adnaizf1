@@ -67,7 +67,10 @@ async def load_championship_standings(year: int) -> Any:
         return is_cacheable_payload(payload)
 
     result = await fetch_with_coalescing(
-        cache_file, _compute_championship, should_cache=_should_cache
+        cache_file,
+        _compute_championship,
+        should_cache=_should_cache,
+        skip_initial_read=True,
     )
     if isinstance(result, dict) and "_stale_fallback" in result:
         cleaned = dict(result)

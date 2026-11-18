@@ -51,7 +51,9 @@ async def get_all_standings(
         db_fallback = await asyncio.to_thread(get_championship_from_db, year)
         return db_fallback or champ
 
-    return await fetch_with_coalescing(cache_file, _fetch, should_cache=_cacheable)
+    return await fetch_with_coalescing(
+        cache_file, _fetch, should_cache=_cacheable, skip_initial_read=True
+    )
 
 
 @router.get("/drivers/{year}")
@@ -83,7 +85,9 @@ async def get_driver_standings(
             return {"year": year, "drivers": db_drivers, "source": "sqlite_database"}
         return {"year": year, "drivers": drivers_list, "source": "fallback"}
 
-    return await fetch_with_coalescing(cache_file, _fetch, should_cache=_cacheable)
+    return await fetch_with_coalescing(
+        cache_file, _fetch, should_cache=_cacheable, skip_initial_read=True
+    )
 
 
 @router.get("/constructors/{year}")
@@ -115,4 +119,6 @@ async def get_constructor_standings(
             return {"year": year, "teams": db_teams, "source": "sqlite_database"}
         return {"year": year, "teams": teams_list, "source": "fallback"}
 
-    return await fetch_with_coalescing(cache_file, _fetch, should_cache=_cacheable)
+    return await fetch_with_coalescing(
+        cache_file, _fetch, should_cache=_cacheable, skip_initial_read=True
+    )

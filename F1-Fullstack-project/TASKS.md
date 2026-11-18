@@ -51,4 +51,4 @@
 - [x] **Task 27:** Add route-scoped `RouteErrorBoundary` inside `Layout.tsx` to preserve Pit Wall navigation on view errors, fix duplicate `key={0}` rows & add `<th scope="col">` in `RaceTables.tsx`, and fix translucent pill contrast
 - [x] **Task 28:** Replace unsound `as unknown as DriverProfile` casts in `SimulatorPage.tsx`, type `RaceDetailsPayload` in `services/api.ts`, fix ISO date `"Invalid Date"` formatting via shared `parseRaceDate()`, and add `useDocumentTitle()` to all remaining routes
 - [x] **Task 29:** Expand backend local security & regression unit test suites (`test_security.py`, `test_live_timing.py`, `test_coalescing.py`, `test_telemetry_and_details_unit.py`) covering all patched vulnerabilities and edge cases
-- [ ] **Task 30:** Add frontend unit & integration test suites covering `config.ts`, `ErrorBoundary.tsx`, `useLiveTimingFeed.ts`, `BingoPage` / `bingo.ts` storage hardening, and `TeamRadioSection` URL allowlisting
+- [x] **Task 30:** Add frontend unit & integration test suites covering `config.ts`, `ErrorBoundary.tsx`, `useLiveTimingFeed.ts`, `BingoPage` / `bingo.ts` storage hardening, and `TeamRadioSection` URL allowlisting

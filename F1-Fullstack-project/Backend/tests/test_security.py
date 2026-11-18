@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 import unittest
 from typing import cast
@@ -18,7 +19,11 @@ from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
 import main  # noqa: E402
 import routers.livetiming as livetiming  # noqa: E402
+from config.cache import _normalize_cache_key, clear_cache_by_prefix  # noqa: E402
 from config.limiter import get_real_client_ip  # noqa: E402
+from services.canonical_circuits import get_canonical_circuit  # noqa: E402
+from services.signalr_parsers import build_radio_entries  # noqa: E402
+from services.standings_db import get_sqlite_conn  # noqa: E402
 from utils.auth import require_api_key  # noqa: E402
 
 RACE_DETAILS = {
@@ -351,6 +356,140 @@ class SecurityHardeningTests(unittest.TestCase):
             ) as ws:
                 payload = ws.receive_json()
         self.assertEqual(payload["status"], "no_session")
+
+    def test_websocket_per_ip_limit_and_disconnect_cleanup(self):
+        with (
+            patch("routers.livetiming._is_test_environment", return_value=False),
+            patch("routers.livetiming._check_live_session", return_value=False),
+            patch("routers.livetiming._ensure_previous_session_hydrated_bg"),
+            patch("routers.livetiming._ws_client_ip", return_value="198.51.100.88"),
+        ):
+            with patch.dict(
+                livetiming._client_ip_counts,
+                {"198.51.100.88": livetiming.MAX_WS_PER_IP},
+                clear=False,
+            ):
+                with self.assertRaises(WebSocketDisconnect) as ctx:
+                    with self.client.websocket_connect("/ws/livetiming") as ws:
+                        ws.receive_json()
+                self.assertEqual(ctx.exception.code, 1013)
+
+            livetiming._client_ip_counts.pop("198.51.100.88", None)
+            with self.client.websocket_connect("/ws/livetiming") as ws:
+                payload = ws.receive_json()
+                self.assertEqual(payload["status"], "no_session")
+                self.assertEqual(
+                    livetiming._client_ip_counts.get("198.51.100.88"), 1
+                )
+            self.assertNotIn("198.51.100.88", livetiming._client_ip_counts)
+
+    def test_path_traversal_and_storage_injection_rejected(self):
+        self.assertEqual(_normalize_cache_key("../../secret.json"), "secret.json")
+        for bad_key in ("", "..", "../..", "....", "/"):
+            with self.subTest(bad_key=bad_key):
+                with self.assertRaises(ValueError):
+                    _normalize_cache_key(bad_key)
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch(
+            "config.cache._CACHE_DIR", tmpdir
+        ):
+            keep_file = os.path.join(tmpdir, "dashboard_cache_2026.json")
+            with open(keep_file, "w", encoding="utf-8") as fh:
+                fh.write('{"ok": true}')
+            removed = clear_cache_by_prefix(["..", "/", "\\", "..."])
+            self.assertEqual(removed, 0)
+            self.assertTrue(os.path.exists(keep_file))
+
+        self.assertIsNone(get_canonical_circuit("../../etc/passwd"))
+
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "file:../../outside.db"}, clear=False
+        ):
+            self.assertIsNone(get_sqlite_conn())
+        with patch.dict(
+            os.environ,
+            {"DATABASE_URL": "C:/Windows/System32/drivers/etc/hosts"},
+            clear=False,
+        ):
+            self.assertIsNone(get_sqlite_conn())
+
+    def test_signalr_radio_url_origin_allowlist(self):
+        session_info = {
+            "Path": "2026/2026-03-08_Australian_Grand_Prix/2026-03-08_Race/",
+            "Key": 9001,
+            "Meeting": {"Key": 1200},
+        }
+        captures = [
+            {"Utc": "2026-03-08T05:10:00Z", "RacingNumber": "1", "Path": "TeamRadio/VER_01.mp3"},
+            {
+                "Utc": "2026-03-08T05:11:00Z",
+                "RacingNumber": "4",
+                "Path": "https://livetiming.formula1.com/static/2026/Race/TeamRadio/NOR_01.mp3",
+            },
+            {
+                "Utc": "2026-03-08T05:12:00Z",
+                "RacingNumber": "16",
+                "Path": "http://livetiming.formula1.com/static/2026/Race/TeamRadio/LEC_01.mp3",
+            },
+            {
+                "Utc": "2026-03-08T05:13:00Z",
+                "RacingNumber": "44",
+                "Path": "https://evil.example.com/static/2026/Race/TeamRadio/HAM_01.mp3",
+            },
+            {
+                "Utc": "2026-03-08T05:14:00Z",
+                "RacingNumber": "63",
+                "Path": "../../etc/passwd",
+            },
+        ]
+        _, _, _, radio = build_radio_entries(captures, session_info)
+        self.assertEqual(len(radio), 2)
+        self.assertEqual(
+            radio[0]["recording_url"],
+            "https://livetiming.formula1.com/static/2026/2026-03-08_Australian_Grand_Prix/2026-03-08_Race/TeamRadio/VER_01.mp3",
+        )
+        self.assertEqual(
+            radio[1]["recording_url"],
+            "https://livetiming.formula1.com/static/2026/Race/TeamRadio/NOR_01.mp3",
+        )
+
+    def test_production_redaction_and_error_envelope_no_store_headers(self):
+        with (
+            patch.dict(os.environ, {"ENVIRONMENT": "production"}, clear=False),
+            patch.object(main, "_is_production", True),
+        ):
+            health_resp = self.client.get("/health")
+            self.assertEqual(health_resp.status_code, 200)
+            self.assertNotIn("url", health_resp.json().get("cache", {}))
+
+            root_resp = self.client.get("/")
+            self.assertEqual(root_resp.status_code, 200)
+            self.assertNotIn("docs", root_resp.json())
+            self.assertNotIn("frontend", root_resp.json())
+
+        with patch(
+            "routers.championship.load_championship_standings",
+            return_value={"error": "Upstream outage"},
+        ):
+            champ_err = self.client.get("/api/championship/2026")
+            self.assertEqual(champ_err.status_code, 200)
+            self.assertIn(
+                "no-store", champ_err.headers.get("cache-control", "").lower()
+            )
+
+        with (
+            patch("routers.dashboard.get_advanced_cache", return_value=None),
+            patch("routers.dashboard._read_cache", return_value=None),
+            patch(
+                "routers.dashboard.compute_fastf1_dashboard",
+                return_value={"error": "Upstream outage"},
+            ),
+        ):
+            dash_err = self.client.get("/api/dashboard/2026")
+            self.assertEqual(dash_err.status_code, 200)
+            self.assertIn(
+                "no-store", dash_err.headers.get("cache-control", "").lower()
+            )
 
 
 if __name__ == "__main__":

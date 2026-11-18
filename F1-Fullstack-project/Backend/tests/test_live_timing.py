@@ -6,10 +6,14 @@ the WebSocket broadcast loop is replaced with a deterministic one-shot sender.
 
 from __future__ import annotations
 
+import base64
+from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 import time
 import unittest
 from unittest.mock import patch
+import zlib
 
 import httpx
 
@@ -855,6 +859,67 @@ class SignalRHandshakeAndFullParityTests(unittest.TestCase):
             is_live = livetiming._check_f1_static_session_live()
         livetiming._static_session_cache = None
         self.assertFalse(is_live)
+
+    def test_compressed_payload_zlib_bomb_and_size_guards(self):
+        def encode_raw_deflate(raw_bytes: bytes) -> str:
+            comp = zlib.compressobj(level=6, wbits=-zlib.MAX_WBITS)
+            packed = comp.compress(raw_bytes) + comp.flush()
+            return base64.b64encode(packed).decode("ascii")
+
+        valid_b64 = encode_raw_deflate(
+            json.dumps({"Entries": {"1": {"X": 100, "Y": 200}}}).encode("utf-8")
+        )
+        decoded = LiveTimingState._decode_compressed_payload(valid_b64)
+        self.assertEqual(decoded, {"Entries": {"1": {"X": 100, "Y": 200}}})
+
+        with patch("services.livetiming_service._MAX_COMPRESSED_B64_CHARS", 32):
+            self.assertIsNone(
+                LiveTimingState._decode_compressed_payload("A" * 64)
+            )
+
+        bomb_b64 = encode_raw_deflate(b"{" + (b" " * 4096) + b"}")
+        with patch("services.livetiming_service._MAX_DECOMPRESSED_BYTES", 1024):
+            self.assertIsNone(
+                LiveTimingState._decode_compressed_payload(bomb_b64)
+            )
+
+    def test_previous_livetiming_coalesces_hydration_and_respects_cooldown(self):
+        calls = 0
+
+        def slow_empty_fetch():
+            nonlocal calls
+            calls += 1
+            time.sleep(0.05)
+            return None
+
+        saved_last = livetiming._state.last_session
+        saved_attempt = livetiming._last_hydration_attempt
+        try:
+            livetiming._state.last_session = None
+            livetiming._last_hydration_attempt = 0.0
+            with (
+                patch("routers.livetiming._is_test_environment", return_value=False),
+                patch(
+                    "routers.livetiming._fetch_latest_session_snapshot_sync",
+                    side_effect=slow_empty_fetch,
+                ),
+            ):
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    results = list(
+                        pool.map(
+                            lambda _: livetiming._hydrate_previous_session_coalesced_sync(),
+                            range(4),
+                        )
+                    )
+                self.assertEqual(len(results), 4)
+                self.assertEqual(calls, 1)
+
+                # Immediate follow-up within _HYDRATION_RETRY_COOLDOWN must not re-fetch
+                livetiming._hydrate_previous_session_coalesced_sync()
+                self.assertEqual(calls, 1)
+        finally:
+            livetiming._state.last_session = saved_last
+            livetiming._last_hydration_attempt = saved_attempt
 
 
 if __name__ == "__main__":

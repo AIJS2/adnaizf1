@@ -12,9 +12,13 @@ Unit tests for Wave 2 Backend God Nodes and core services:
 - services.scraper (strip_driver_abbreviation, _fallback_candidates)
 """
 
+import json
 import logging
 import os
+from pathlib import Path
+import sqlite3
 import sys
+import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -52,6 +56,7 @@ from services.profiles_service import (
 from services.race_details_service import (
     _compute_race_details,
     _empty_race_payload,
+    _format_points,
     _get_fallback_upcoming_race,
     _race_status,
     compute_fastf1_race_details,
@@ -354,6 +359,101 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
         )
         handler.emit(record)
         self.assertTrue(callable(setup_observability))
+
+    def test_fia_half_points_warm_cache_driver_codes_and_seed_standings_roundtrip(self):
+        from scripts.seed_standings import init_schema, seed_data
+        from services.standings_db import get_sqlite_conn
+        from warm_cache import _extract_driver_codes
+
+        self.assertEqual(_format_points(25.0), 25)
+        self.assertIsInstance(_format_points(25.0), int)
+        self.assertEqual(_format_points(12.5), 12.5)
+        self.assertEqual(_format_points(0.5), 0.5)
+        self.assertEqual(_format_points(None), 0)
+        self.assertEqual(_format_points(float("nan")), 0)
+
+        self.assertEqual(
+            _extract_driver_codes(
+                [
+                    {"abbreviation": "ver", "name": "Max Verstappen"},
+                    {"driver": "NOR"},
+                    "lec",
+                    {"abbreviation": "VER"},
+                ]
+            ),
+            ["VER", "NOR", "LEC"],
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            db_file = tmp_path / "seeded_test.db"
+            cache_file = tmp_path / "championship_cache_2026.json"
+            wrapped_payload = {
+                "_meta": {"cached_at": "2026-03-08T15:00:00Z"},
+                "_payload": {
+                    "year": 2026,
+                    "teams": [
+                        {
+                            "id": "mclaren",
+                            "name": "McLaren",
+                            "position": 1,
+                            "points": 43.5,
+                            "wins": 1,
+                            "podiums": 2,
+                        }
+                    ],
+                    "drivers": [
+                        {
+                            "id": "lando_norris",
+                            "name": "Lando Norris",
+                            "abbreviation": "NOR",
+                            "driver_number": 4,
+                            "team": "McLaren",
+                            "position": 1,
+                            "points": 25.5,
+                            "wins": 1,
+                            "podiums": 1,
+                        }
+                    ],
+                },
+            }
+            cache_file.write_text(json.dumps(wrapped_payload), encoding="utf-8")
+
+            conn = sqlite3.connect(db_file)
+            try:
+                init_schema(conn)
+                self.assertTrue(seed_data(conn, cache_file=cache_file, year=2026))
+
+                empty_cache = tmp_path / "empty_cache.json"
+                empty_cache.write_text(
+                    json.dumps({"_payload": {"year": 2026, "teams": [], "drivers": []}}),
+                    encoding="utf-8",
+                )
+                self.assertFalse(seed_data(conn, cache_file=empty_cache, year=2026))
+            finally:
+                conn.close()
+
+            with patch.dict(
+                os.environ,
+                {"DATABASE_URL": str(db_file), "F1_CACHE_DIR": str(tmp_path)},
+                clear=False,
+            ):
+                drivers = get_driver_standings_from_db(2026)
+                teams = get_constructor_standings_from_db(2026)
+                self.assertEqual(len(drivers), 1)
+                self.assertEqual(drivers[0]["abbreviation"], "NOR")
+                self.assertEqual(drivers[0]["points"], 25.5)
+                self.assertEqual(len(teams), 1)
+                self.assertEqual(teams[0]["name"], "McLaren")
+                self.assertEqual(teams[0]["points"], 43.5)
+
+                ro_conn = get_sqlite_conn()
+                self.assertIsNotNone(ro_conn)
+                try:
+                    with self.assertRaises(sqlite3.OperationalError):
+                        ro_conn.execute("DELETE FROM standings")
+                finally:
+                    ro_conn.close()
 
 
 if __name__ == "__main__":

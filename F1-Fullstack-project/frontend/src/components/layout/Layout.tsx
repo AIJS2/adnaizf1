@@ -12,23 +12,29 @@ import { applyNavigationDirection } from '../../utils/routeTransitions';
  */
 const PageFallback: React.FC = () => (
   <div
-    className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 md:py-8 space-y-6 motion-safe:animate-pulse"
+    className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 md:py-8 space-y-6"
     role="status"
     aria-label="Loading page..."
   >
-    <div className="flex items-center justify-between pb-4 border-b border-neutral-900">
-      <div className="h-8 bg-neutral-900/80 border border-neutral-800 rounded-lg w-52" />
-      <div className="h-8 bg-neutral-900/60 border border-neutral-800 rounded-lg w-32" />
+    <div className="flex items-center justify-between pb-4 border-b border-white/10">
+      <div className="flex items-center gap-3">
+        <span className="h-6 w-2 -skew-x-12 bg-red-600" aria-hidden="true" />
+        <div className="h-8 pit-shimmer border border-white/10 rounded-md w-56" />
+      </div>
+      <div className="h-8 pit-shimmer border border-white/10 rounded-md w-36" />
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-24 bg-neutral-900/60 border border-neutral-800/80 rounded-xl" />
+        <div key={i} className="h-24 pit-panel pit-shimmer rounded-xl p-4 flex flex-col justify-between">
+          <div className="h-2.5 w-20 bg-white/10 rounded-xs" />
+          <div className="h-6 w-28 bg-white/15 rounded-xs" />
+        </div>
       ))}
     </div>
-    <div className="h-72 sm:h-96 bg-neutral-900/50 border border-neutral-800/80 rounded-2xl w-full" />
+    <div className="h-72 sm:h-96 pit-panel pit-shimmer rounded-2xl w-full" />
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="h-80 bg-neutral-900/50 border border-neutral-800/80 rounded-xl w-full" />
-      <div className="h-80 bg-neutral-900/50 border border-neutral-800/80 rounded-xl w-full" />
+      <div className="h-80 pit-panel pit-shimmer rounded-xl w-full" />
+      <div className="h-80 pit-panel pit-shimmer rounded-xl w-full" />
     </div>
   </div>
 );
@@ -48,7 +54,7 @@ const TopRacingLine: React.FC<{ pulseKey: number }> = ({ pulseKey }) => {
     >
       <div
         key={pulseKey}
-        className="h-full w-full bg-linear-to-r from-transparent via-red-600 to-amber-400 animate-top-pulse"
+        className="h-full w-full bg-linear-to-r from-transparent via-red-600 to-cyan-400 shadow-[0_0_12px_rgba(225,6,0,0.85)] animate-top-pulse"
       />
     </div>
   );

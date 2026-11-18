@@ -107,13 +107,15 @@ function TeamsPage() {
                           src={logo}
                           width={160}
                           height={160}
+                          loading="lazy"
+                          decoding="async"
                           className="absolute -right-4 -bottom-6 h-32 md:h-40 w-auto opacity-5 pointer-events-none grayscale group-hover:grayscale-0 group-hover:opacity-15 transition-ui duration-500"
                           alt=""
                         />
                       )}
                       <div className="flex flex-col min-w-0 gap-2 z-20">
                         <div className="flex items-center gap-3 min-w-0">
-                          {logo && <img src={logo} width={28} height={24} className="h-6 w-auto brightness-200 opacity-90 drop-shadow-md shrink-0" alt="" />}
+                          {logo && <img src={logo} width={28} height={24} loading="lazy" decoding="async" className="h-6 w-auto brightness-200 opacity-90 drop-shadow-md shrink-0" alt="" />}
                           <h2 className="text-xl sm:text-2xl md:text-3xl font-black uppercase tracking-tighter italic text-white group-hover:text-red-400 transition-colors truncate">
                             {team.name}
                           </h2>

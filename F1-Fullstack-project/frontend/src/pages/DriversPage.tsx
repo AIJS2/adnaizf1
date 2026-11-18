@@ -115,6 +115,8 @@ function DriversPage() {
                           src={logo}
                           width={160}
                           height={160}
+                          loading="lazy"
+                          decoding="async"
                           className="absolute -right-4 -bottom-6 h-32 md:h-40 w-auto opacity-5 pointer-events-none grayscale group-hover:grayscale-0 group-hover:opacity-10 transition-ui duration-500"
                           alt=""
                         />
@@ -127,7 +129,7 @@ function DriversPage() {
                           {isP1 && <Trophy size={22} className="text-yellow-400 fill-yellow-400/20 shrink-0" aria-hidden="true" />}
                         </div>
                         <div className="flex items-center gap-2 min-w-0">
-                          {logo && <img src={logo} width={20} height={16} className="h-4 w-auto brightness-200 opacity-80 shrink-0" alt="" />}
+                          {logo && <img src={logo} width={20} height={16} loading="lazy" decoding="async" className="h-4 w-auto brightness-200 opacity-80 shrink-0" alt="" />}
                           <span className="text-xs md:text-sm font-bold text-neutral-300 tracking-normal truncate">{driver.team}</span>
                         </div>
                       </div>

@@ -247,7 +247,7 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
           
           {/* Track Outline Watermark */}
           {trackImage && (
-            <img src={trackImage} alt={`${race.location} track layout`} width={240} height={160}
+            <img src={trackImage} alt={`${race.location} track layout`} width={240} height={160} loading="lazy" decoding="async"
               className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4/5 h-auto opacity-[0.03] group-hover:opacity-10 pointer-events-none transition-ui duration-500 invert" 
             />
           )}
@@ -312,7 +312,7 @@ const RaceCard = ({ race, isNextRace, nextRacePhase = 'future', index }: { race:
             <div className="flex flex-col gap-2 relative">
               {/* Small track icon right side */}
               {trackImage && (
-                <img src={trackImage} alt="" aria-hidden="true" width={64} height={44} className="absolute -right-2 top-0 w-16 h-auto opacity-30 drop-shadow-md group-hover:opacity-50 transition-ui invert" />
+                <img src={trackImage} alt="" aria-hidden="true" width={64} height={44} loading="lazy" decoding="async" className="absolute -right-2 top-0 w-16 h-auto opacity-30 drop-shadow-md group-hover:opacity-50 transition-ui invert" />
               )}
                
               {race.status === 'Finished' ? (

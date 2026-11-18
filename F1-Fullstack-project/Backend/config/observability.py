@@ -40,11 +40,25 @@ class InterceptHandler(logging.Handler):
         )
 
 
+def _safe_sample_rate(env_name: str, default: float) -> float:
+    raw = (os.getenv(env_name) or "").strip()
+    if not raw:
+        return default
+    try:
+        val = float(raw)
+    except ValueError:
+        return default
+    return max(0.0, min(1.0, val))
+
+
 def setup_observability() -> None:
     from dotenv import load_dotenv
 
-    load_dotenv()
-    env = os.getenv("ENVIRONMENT", "development").lower()
+    pre_env = os.getenv("ENVIRONMENT", "").strip().lower()
+    if pre_env not in ("test", "testing"):
+        load_dotenv(encoding="utf-8-sig")
+
+    env = os.getenv("ENVIRONMENT", "development").strip().lower()
     is_test = env in ("test", "testing")
 
     logger.remove()
@@ -58,16 +72,23 @@ def setup_observability() -> None:
 
     logger.add(sys.stderr, format=log_format, level="INFO", colorize=True)
 
-    os.makedirs("logs", exist_ok=True)
-    logger.add(
-        "logs/app.log",
-        rotation="10 MB",
-        retention=5,
-        compression="zip",
-        level="INFO",
-        serialize=True,
-        enqueue=not is_test,
-    )
+    if not is_test:
+        log_dir = (os.getenv("LOG_DIR") or "logs").strip() or "logs"
+        try:
+            os.makedirs(log_dir, exist_ok=True)
+            logger.add(
+                os.path.join(log_dir, "app.log"),
+                rotation="10 MB",
+                retention=5,
+                compression="zip",
+                level="INFO",
+                serialize=True,
+                enqueue=True,
+            )
+        except OSError as exc:
+            logger.warning(
+                f"File logging unavailable at '{log_dir}/app.log' ({exc}); continuing with stderr only."
+            )
 
     logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
 
@@ -92,8 +113,8 @@ def setup_observability() -> None:
         )
         return
 
-    traces_rate = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
-    profiles_rate = float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1"))
+    traces_rate = _safe_sample_rate("SENTRY_TRACES_SAMPLE_RATE", 0.2)
+    profiles_rate = _safe_sample_rate("SENTRY_PROFILES_SAMPLE_RATE", 0.1)
 
     try:
         sentry_sdk.init(

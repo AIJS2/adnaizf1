@@ -12,7 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv()
+if os.getenv("ENVIRONMENT", "").strip().lower() not in ("test", "testing"):
+    load_dotenv(encoding="utf-8-sig")
 
 from config.cache import (  # noqa: E402
     get_advanced_cache_swr,

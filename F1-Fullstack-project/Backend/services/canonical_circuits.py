@@ -18,9 +18,26 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "circuits"
 _SAFE_STEM_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 _CACHE_LOCK = threading.Lock()
+_MAX_CIRCUIT_CACHE_ENTRIES = 256
 _CIRCUIT_CACHE: dict[str, dict[str, Any] | None] = {}
 _ALL_CIRCUITS: list[dict[str, Any]] | None = None
 _ROUND_CIRCUITS: list[dict[str, Any]] | None = None
+
+
+def _copy_circuit(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    return dict(data) if isinstance(data, dict) else None
+
+
+def _store_circuit_cache(
+    key: str, data: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    stored = _copy_circuit(data)
+    with _CACHE_LOCK:
+        if key not in _CIRCUIT_CACHE and len(_CIRCUIT_CACHE) >= _MAX_CIRCUIT_CACHE_ENTRIES:
+            oldest_key = next(iter(_CIRCUIT_CACHE))
+            _CIRCUIT_CACHE.pop(oldest_key, None)
+        _CIRCUIT_CACHE[key] = stored
+    return _copy_circuit(stored)
 
 _ALIAS_MAP = {
     "interlagos": "sao paulo",
@@ -93,7 +110,7 @@ def get_canonical_circuit(
     if loc_term or cty_term or id_term:
         with _CACHE_LOCK:
             if context_key in _CIRCUIT_CACHE:
-                return _CIRCUIT_CACHE[context_key]
+                return _copy_circuit(_CIRCUIT_CACHE[context_key])
 
         candidates, _ = _load_catalog()
 
@@ -109,9 +126,7 @@ def get_canonical_circuit(
                     or f" {term} " in f" {loc} "
                     or f" {term} " in f" {name} "
                 ):
-                    with _CACHE_LOCK:
-                        _CIRCUIT_CACHE[context_key] = data
-                    return data
+                    return _store_circuit_cache(context_key, data)
 
         if cty_term:
             country_matches = [
@@ -120,15 +135,13 @@ def get_canonical_circuit(
             # Deduplicate identical circuits stored under both root and by_key/
             unique_locations = {_norm(d.get("location")) for d in country_matches}
             if country_matches and len(unique_locations) == 1:
-                with _CACHE_LOCK:
-                    _CIRCUIT_CACHE[context_key] = country_matches[0]
-                return country_matches[0]
+                return _store_circuit_cache(context_key, country_matches[0])
 
     if identifier is not None:
         id_key = f"id:{str(identifier).strip()}"
         with _CACHE_LOCK:
             if id_key in _CIRCUIT_CACHE:
-                return _CIRCUIT_CACHE[id_key]
+                return _copy_circuit(_CIRCUIT_CACHE[id_key])
 
         stem = str(identifier).strip()
         if _SAFE_STEM_RE.fullmatch(stem):
@@ -143,9 +156,7 @@ def get_canonical_circuit(
                 if resolved_cand.exists():
                     data = _load_json(resolved_cand)
                     if data is not None:
-                        with _CACHE_LOCK:
-                            _CIRCUIT_CACHE[id_key] = data
-                        return data
+                        return _store_circuit_cache(id_key, data)
 
     _, round_candidates = _load_catalog()
 
@@ -161,7 +172,7 @@ def get_canonical_circuit(
                 or f" {term} " in f" {loc} "
                 or f" {term} " in f" {nm} "
             ):
-                return data
+                return _copy_circuit(data)
 
     for term in (cty_term, loc_term, id_term):
         if not term or len(term) < 3:
@@ -176,7 +187,7 @@ def get_canonical_circuit(
                 or f" {term} " in f" {loc} "
                 or f" {term} " in f" {nm} "
             ):
-                return data
+                return _copy_circuit(data)
 
     return None
 

@@ -16,6 +16,29 @@ router = APIRouter()
 
 _active_refreshes: set[str] = set()
 _active_refreshes_lock = threading.Lock()
+_compute_locks: dict[str, threading.Lock] = {}
+
+
+def _get_compute_lock(refresh_key: str) -> threading.Lock:
+    with _active_refreshes_lock:
+        lock = _compute_locks.get(refresh_key)
+        if lock is None:
+            if len(_compute_locks) > 256:
+                evictable = [
+                    k for k, lk in _compute_locks.items() if not lk.locked()
+                ][:128]
+                for k in evictable:
+                    _compute_locks.pop(k, None)
+            lock = threading.Lock()
+            _compute_locks[refresh_key] = lock
+        return lock
+
+
+def _compute_race_details_locked(
+    year: int, round_number: int, cache_file: str, refresh_key: str
+):
+    with _get_compute_lock(refresh_key):
+        return compute_fastf1_race_details(year, round_number, cache_file)
 
 
 def _run_background_revalidation(
@@ -25,7 +48,7 @@ def _run_background_revalidation(
         logging.info(
             f"[SWR Background] Starting revalidation for {year} Round {round_number}..."
         )
-        compute_fastf1_race_details(year, round_number, cache_file)
+        _compute_race_details_locked(year, round_number, cache_file, refresh_key)
         logging.info(
             f"[SWR Background] Revalidation complete for {year} Round {round_number}."
         )
@@ -138,7 +161,7 @@ async def get_race_details(
 
         logging.info(f"Cold start: computing race details {year}-{round_number}...")
         final_data = await asyncio.to_thread(
-            compute_fastf1_race_details, year, round_number, cache_file
+            _compute_race_details_locked, year, round_number, cache_file, refresh_key
         )
 
     if isinstance(final_data, dict) and (

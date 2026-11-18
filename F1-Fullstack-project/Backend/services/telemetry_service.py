@@ -374,56 +374,78 @@ def _assemble_payload(
                 round_number, norm_dists, location=location
             )
 
-    data_points = []
-    for idx, (_, row) in enumerate(merged.iterrows()):
-        pt = {"distance": int(row["BinnedDist"])}
-        ref_elapsed = float(row.get(f"Elapsed_{ref_driver}", 0))
+    n_rows = len(merged)
+    dists = [int(v) for v in merged["BinnedDist"].to_numpy()]
 
-        max_speed = -1
-        dominant = valid_drivers[0]
+    if canonical_coords is not None:
+        xs_list = canonical_coords[0].astype(np.float64).tolist()
+        ys_list = canonical_coords[1].astype(np.float64).tolist()
+    else:
+        x_col = f"X_{valid_drivers[0]}"
+        y_col = f"Y_{valid_drivers[0]}"
+        xs_list = (
+            pd.to_numeric(merged[x_col], errors="coerce").fillna(0.0).astype(np.float64).tolist()
+            if x_col in merged.columns
+            else [0.0] * n_rows
+        )
+        ys_list = (
+            pd.to_numeric(merged[y_col], errors="coerce").fillna(0.0).astype(np.float64).tolist()
+            if y_col in merged.columns
+            else [0.0] * n_rows
+        )
 
-        if canonical_coords is not None:
-            pt["x"] = float(canonical_coords[0][idx])
-            pt["y"] = float(canonical_coords[1][idx])
-        else:
-            pt["x"] = float(row.get(f"X_{valid_drivers[0]}", 0))
-            pt["y"] = float(row.get(f"Y_{valid_drivers[0]}", 0))
+    def _col_float_arr(col_name: str) -> np.ndarray:
+        if col_name not in merged.columns:
+            return np.zeros(n_rows, dtype=np.float64)
+        return (
+            pd.to_numeric(merged[col_name], errors="coerce")
+            .fillna(0.0)
+            .to_numpy(dtype=np.float64)
+        )
 
-        for drv in valid_drivers:
-            speed = round(float(row.get(f"Speed_{drv}", 0)), 1)
-            elapsed = float(row.get(f"Elapsed_{drv}", 0))
-            g = row.get(f"nGear_{drv}", 0)
-
-            pt[f"speed_{drv}"] = speed
-            pt[f"throttle_{drv}"] = round(float(row.get(f"Throttle_{drv}", 0)), 1)
-            pt[f"brake_{drv}"] = 1 if row.get(f"Brake_{drv}", 0) > 0 else 0
-            pt[f"gear_{drv}"] = int(g) if pd.notna(g) else 0
-            pt[f"drs_{drv}"] = 1 if row.get(f"DRSActive_{drv}", 0) >= 0.5 else 0
-
-            if drv != ref_driver:
-                pt[f"delta_{drv}"] = round(elapsed - ref_elapsed, 3)
-
-            if speed > max_speed:
-                max_speed = speed
-                dominant = drv
-
-        pt["dominant_driver"] = dominant
-        data_points.append(pt)
+    ref_elapsed_arr = _col_float_arr(f"Elapsed_{ref_driver}")
+    drv_channels: dict[str, dict[str, list]] = {}
+    for drv in valid_drivers:
+        speed_arr = np.round(_col_float_arr(f"Speed_{drv}"), 1)
+        throttle_arr = np.round(_col_float_arr(f"Throttle_{drv}"), 1)
+        brake_arr = (_col_float_arr(f"Brake_{drv}") > 0.0).astype(np.int64)
+        gear_col = f"nGear_{drv}"
+        gear_arr = (
+            pd.to_numeric(merged[gear_col], errors="coerce")
+            .fillna(0)
+            .to_numpy(dtype=np.int64)
+            if gear_col in merged.columns
+            else np.zeros(n_rows, dtype=np.int64)
+        )
+        drs_arr = (_col_float_arr(f"DRSActive_{drv}") >= 0.5).astype(np.int64)
+        channels: dict[str, list] = {
+            "speed": speed_arr.tolist(),
+            "throttle": throttle_arr.tolist(),
+            "brake": brake_arr.tolist(),
+            "gear": gear_arr.tolist(),
+            "drs": drs_arr.tolist(),
+        }
+        if drv != ref_driver:
+            elapsed_arr = _col_float_arr(f"Elapsed_{drv}")
+            channels["delta"] = np.round(elapsed_arr - ref_elapsed_arr, 3).tolist()
+        drv_channels[drv] = channels
 
     # --- Smooth Dominant Driver (Mini-Sectors) ---
     chunk_size = 250
-    chunks = {}
-    for pt in data_points:
-        c_idx = pt["distance"] // chunk_size
-        if c_idx not in chunks:
-            chunks[c_idx] = {drv: [] for drv in valid_drivers}
+    chunks: dict[int, dict[str, list[float]]] = {}
+    for idx, dist_val in enumerate(dists):
+        c_idx = dist_val // chunk_size
+        bucket = chunks.get(c_idx)
+        if bucket is None:
+            bucket = {drv: [] for drv in valid_drivers}
+            chunks[c_idx] = bucket
         for drv in valid_drivers:
-            chunks[c_idx][drv].append(pt.get(f"speed_{drv}", 0))
+            bucket[drv].append(drv_channels[drv]["speed"][idx])
 
-    chunk_winners = {}
+    chunk_winners: dict[int, str] = {}
     for c_idx, drv_speeds in chunks.items():
         best_drv = valid_drivers[0]
-        best_avg = -1
+        best_avg = -1.0
         for drv, speeds in drv_speeds.items():
             if speeds:
                 avg = sum(speeds) / len(speeds)
@@ -432,9 +454,25 @@ def _assemble_payload(
                     best_drv = drv
         chunk_winners[c_idx] = best_drv
 
-    for pt in data_points:
-        c_idx = pt["distance"] // chunk_size
-        pt["dominant_driver"] = chunk_winners.get(c_idx, valid_drivers[0])
+    data_points = []
+    for idx in range(n_rows):
+        dist_val = dists[idx]
+        pt = {
+            "distance": dist_val,
+            "x": xs_list[idx],
+            "y": ys_list[idx],
+        }
+        for drv in valid_drivers:
+            ch = drv_channels[drv]
+            pt[f"speed_{drv}"] = ch["speed"][idx]
+            pt[f"throttle_{drv}"] = ch["throttle"][idx]
+            pt[f"brake_{drv}"] = ch["brake"][idx]
+            pt[f"gear_{drv}"] = ch["gear"][idx]
+            pt[f"drs_{drv}"] = ch["drs"][idx]
+            if drv != ref_driver:
+                pt[f"delta_{drv}"] = ch["delta"][idx]
+        pt["dominant_driver"] = chunk_winners.get(dist_val // chunk_size, valid_drivers[0])
+        data_points.append(pt)
 
     return clean_nans(
         {

@@ -7,7 +7,7 @@
 
 ## A. Local Security Audit, Vulnerability Remediation & Hardening (OWASP Top 10)
 
-- [ ] **Task 01:** Redact hardcoded third-party API credentials in `opencode.json` using environment variable placeholders and enforce ignore rules in `.gitignore` and `.dockerignore`
+- [x] **Task 01:** Redact hardcoded third-party API credentials in `opencode.json` using environment variable placeholders and enforce ignore rules in `.gitignore` and `.dockerignore`
 - [ ] **Task 02:** Harden `setup_observability()` with BOM-safe `.env` loading (`utf-8-sig`), test-mode isolation, and resilient `stderr` fallback when `logs/app.log` is locked or read-only
 - [ ] **Task 03:** Fix CIDR subnet matching (`ipaddress.ip_network`) for `TRUSTED_PROXIES` and enforce strict IP validation against `X-Real-IP` / `X-Forwarded-For` spoofing in `Backend/config/limiter.py`
 - [ ] **Task 04:** Harden `require_api_key` in `Backend/utils/auth.py` to block `.env.example` placeholder secrets (`replace_with_*`) and enforce minimum entropy/length bounds

@@ -59,9 +59,12 @@ _STATIC_SESSION_TTL = 30.0
 _static_session_lock = threading.Lock()
 
 _hydration_lock = threading.Lock()
+_hydration_done_event = threading.Event()
+_hydration_done_event.set()
 _hydration_in_progress = False
 _last_hydration_attempt = 0.0
 _HYDRATION_RETRY_COOLDOWN = 60.0
+_async_hydration_locks: dict[int, asyncio.Lock] = {}
 
 _SIGNALR_IDLE_GRACE_SECONDS = 60.0
 _signalr_idle_lock = threading.Lock()
@@ -205,6 +208,7 @@ def _check_f1_static_session_live() -> bool | None:
         ):
             return _static_session_cache[1]
 
+    resp = None
     try:
         resp = requests.get(
             _SESSION_INFO_STATIC_URL,
@@ -255,6 +259,11 @@ def _check_f1_static_session_live() -> bool | None:
     except Exception as exc:  # noqa: BLE001
         logger.debug("Static SessionInfo check skipped: %s", exc)
         return None
+    finally:
+        if resp is not None:
+            close_fn = getattr(resp, "close", None)
+            if callable(close_fn):
+                close_fn()
 
 
 def _check_live_session() -> bool:
@@ -324,6 +333,7 @@ def _negotiate_signalr() -> tuple[str, dict[str, str]]:
     """Negotiate SignalR Core v1 token and AWS sticky-session cookies."""
     headers: dict[str, str] = {"User-Agent": _SIGNALR_USER_AGENT}
     ws_url = _CONNECTION_URL
+    session = None
     try:
         session = requests.Session()
         session.headers.update(
@@ -360,6 +370,11 @@ def _negotiate_signalr() -> tuple[str, dict[str, str]]:
             headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookie_items)
     except (requests.RequestException, ValueError) as e:
         _note_signalr_failure(f"negotiate failed: {type(e).__name__}: {e}")
+    finally:
+        if session is not None:
+            close_fn = getattr(session, "close", None)
+            if callable(close_fn):
+                close_fn()
     return ws_url, headers
 
 
@@ -494,29 +509,64 @@ def _fetch_latest_session_snapshot_sync() -> dict[str, Any] | None:
     return None
 
 
+def _hydrate_previous_session_coalesced_sync() -> dict[str, Any] | None:
+    """Single-flight, cooldown-bounded previous-session SignalR hydration."""
+    global _hydration_in_progress, _last_hydration_attempt
+    if _is_test_environment():
+        return None
+
+    existing = _state.last_session_snapshot()
+    if existing and existing.get("lines"):
+        return existing
+
+    wait_for_inflight = False
+    now = time.monotonic()
+    with _hydration_lock:
+        existing = _state.last_session_snapshot()
+        if existing and existing.get("lines"):
+            return existing
+        if _hydration_in_progress:
+            wait_for_inflight = True
+        elif (
+            _last_hydration_attempt > 0.0
+            and (now - _last_hydration_attempt) < _HYDRATION_RETRY_COOLDOWN
+        ):
+            return existing
+        else:
+            _hydration_in_progress = True
+            _last_hydration_attempt = now
+            _hydration_done_event.clear()
+
+    if wait_for_inflight:
+        _hydration_done_event.wait(timeout=20.0)
+        return _state.last_session_snapshot()
+
+    try:
+        hydrated = _fetch_latest_session_snapshot_sync()
+        return hydrated or _state.last_session_snapshot()
+    finally:
+        with _hydration_lock:
+            _hydration_in_progress = False
+            _hydration_done_event.set()
+
+
 def _ensure_previous_session_hydrated_bg() -> None:
     """Trigger non-blocking background hydration when last_session is cold."""
-    global _hydration_in_progress, _last_hydration_attempt
     if _is_test_environment():
         return
     if _state.last_session is not None:
         return
     now = time.monotonic()
     with _hydration_lock:
-        if _hydration_in_progress or (now - _last_hydration_attempt) < _HYDRATION_RETRY_COOLDOWN:
+        if _hydration_in_progress or (
+            _last_hydration_attempt > 0.0
+            and (now - _last_hydration_attempt) < _HYDRATION_RETRY_COOLDOWN
+        ):
             return
-        _hydration_in_progress = True
-        _last_hydration_attempt = now
 
-    def _worker() -> None:
-        global _hydration_in_progress
-        try:
-            _fetch_latest_session_snapshot_sync()
-        finally:
-            with _hydration_lock:
-                _hydration_in_progress = False
-
-    threading.Thread(target=_worker, daemon=True).start()
+    threading.Thread(
+        target=_hydrate_previous_session_coalesced_sync, daemon=True
+    ).start()
 
 
 def _start_signalr() -> None:
@@ -911,6 +961,18 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
             _schedule_signalr_stop()
 
 
+def _get_async_hydration_lock() -> asyncio.Lock:
+    loop_id = id(asyncio.get_running_loop())
+    with _hydration_lock:
+        lock = _async_hydration_locks.get(loop_id)
+        if lock is None:
+            if len(_async_hydration_locks) > 32:
+                _async_hydration_locks.clear()
+            lock = asyncio.Lock()
+            _async_hydration_locks[loop_id] = lock
+        return lock
+
+
 @router.get("/api/livetiming/previous")
 @limiter.limit("60/minute")
 async def get_previous_livetiming(request: Request) -> dict[str, Any]:
@@ -920,9 +982,13 @@ async def get_previous_livetiming(request: Request) -> dict[str, Any]:
         return clean_nans(existing)
 
     if not _is_test_environment():
-        hydrated = await asyncio.to_thread(_fetch_latest_session_snapshot_sync)
-        if hydrated and hydrated.get("lines"):
-            return clean_nans(hydrated)
+        async with _get_async_hydration_lock():
+            rechecked = _state.last_session_snapshot()
+            if rechecked and rechecked.get("lines"):
+                return clean_nans(rechecked)
+            hydrated = await asyncio.to_thread(_hydrate_previous_session_coalesced_sync)
+            if hydrated and hydrated.get("lines"):
+                return clean_nans(hydrated)
 
     snapshot = _state.last_session_snapshot()
     if snapshot:

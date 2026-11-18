@@ -23,17 +23,22 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
   eliminatedNames,
 }) => {
   const shouldReduceMotion = useReducedMotion();
+  const leaderPoints = drivers.length > 0 ? parseFloat(String(drivers[0].points)) || 0 : 0;
 
   return (
-    <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 h-full shadow-2xl flex flex-col relative overflow-hidden">
-      <div className="flex justify-between items-center mb-5 border-b border-neutral-800/80 pb-4 relative z-10">
+    <div className="pit-panel rounded-xl p-6 h-full flex flex-col relative overflow-hidden">
+      <div className="h-0.5 w-full bg-gradient-to-r from-red-600 via-red-500/40 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+      <div className="flex justify-between items-center mb-5 border-b border-white/10 pb-4 relative z-10">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
+          <div className="w-9 h-9 rounded-lg bg-red-600/10 border border-red-500/25 flex items-center justify-center text-red-500">
             <Trophy size={16} />
           </div>
-          <h3 className="text-xl font-black uppercase tracking-tight text-white">Driver Standings</h3>
+          <div>
+            <span className="pit-kicker text-neutral-400">WDC Classification</span>
+            <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">Driver Standings</h3>
+          </div>
         </div>
-        <Link to="/stats" className="text-xs font-bold uppercase tracking-wider text-red-500 hover:text-red-400 transition-colors flex items-center group">
+        <Link to="/stats" className="text-xs font-mono font-bold uppercase tracking-wider text-red-500 hover:text-red-400 transition-colors flex items-center group">
           View All <ChevronRight size={14} className="ml-0.5 group-hover:translate-x-1 transition-transform" />
         </Link>
       </div>
@@ -44,6 +49,8 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
           const teamColor = getDriverColor(driver.name, driver.team);
           const driverId = driver.id || driver.name.toLowerCase().replace(/\s+/g, '_');
           const isLeader = index === 0;
+          const driverPts = parseInt(String(driver.points), 10) || 0;
+          const gapToLeader = Math.max(0, Math.round(leaderPoints - driverPts));
 
           const isChampion = Boolean(championName && championName === driver.name);
 
@@ -56,7 +63,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
             ? 'bg-slate-400/5 border-slate-400/20 hover:bg-slate-400/10 hover:border-slate-400/40'
             : index === 2
             ? 'bg-amber-600/5 border-amber-600/20 hover:bg-amber-600/10 hover:border-amber-600/40'
-            : 'border-transparent hover:border-neutral-700 hover:bg-neutral-800/60';
+            : 'border-white/5 bg-neutral-950/40 hover:border-white/15 hover:bg-neutral-900/70';
 
           return (
             <motion.div
@@ -71,15 +78,15 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
             >
               <Link
                 to={`/driver/${driverId}`}
-                className={`flex items-center justify-between text-sm py-2.5 px-3 rounded-md border transition-ui group cursor-pointer ${bgClass}`}
+                className={`flex items-center justify-between text-sm py-2.5 px-3 rounded-lg border transition-ui group cursor-pointer ${bgClass}`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className={`font-mono font-black text-xs w-5 text-center ${
+                  <span className={`font-mono font-black text-xs w-5 text-center telemetry-readout ${
                     index === 0 ? 'text-yellow-400 drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]' : index === 1 ? 'text-slate-300' : index === 2 ? 'text-amber-600' : 'text-neutral-500'
                   }`}>
                     {index + 1}
                   </span>
-                  <span className="w-1.5 h-4 rounded-full shrink-0" style={{ backgroundColor: teamColor, boxShadow: `0 0 8px ${teamColor}80` }} />
+                  <span className="w-1.5 h-5 rounded-full shrink-0" style={{ backgroundColor: teamColor, boxShadow: `0 0 8px ${teamColor}80` }} />
                   {logo ? (
                     <img
                       src={logo}
@@ -93,24 +100,29 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                     {driver.name}
                   </span>
                   {championName && championName === driver.name ? (
-                    <span className="hidden sm:inline-flex items-center gap-1 bg-yellow-500/25 text-yellow-300 text-[10px] font-black px-1.5 py-0.5 rounded-sm border border-yellow-400/50 uppercase tracking-wider shadow-xs">
+                    <span className="hidden sm:inline-flex items-center gap-1 bg-yellow-500/25 text-yellow-300 text-[10px] font-mono font-black px-1.5 py-0.5 rounded-sm border border-yellow-400/50 uppercase tracking-wider shadow-xs">
                       <Crown size={10} /> WDC CHAMPION
                     </span>
                   ) : isLeader ? (
-                    <span className="hidden sm:inline-block bg-yellow-500/20 text-yellow-400 text-[11px] font-black px-1.5 py-0.5 rounded-sm border border-yellow-500/40 uppercase ">
+                    <span className="hidden sm:inline-block bg-yellow-500/20 text-yellow-400 text-[10px] font-mono font-black px-1.5 py-0.5 rounded-sm border border-yellow-500/40 uppercase">
                       <Crown size={10} className="inline-block mr-1 -mt-0.5" />P1
                     </span>
                   ) : eliminatedNames?.has(driver.name) ? (
-                    <span className="hidden sm:inline-block bg-neutral-900 text-neutral-500 text-[9px] font-bold px-1 py-0.5 rounded-sm border border-neutral-800 uppercase">
+                    <span className="hidden sm:inline-block bg-neutral-900 text-neutral-500 text-[9px] font-mono font-bold px-1 py-0.5 rounded-sm border border-neutral-800 uppercase">
                       OUT
                     </span>
                   ) : null}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 font-mono">
-                  <span className="font-extrabold text-white text-base">{parseInt(String(driver.points), 10)}</span>
-                  <span className="text-[11px] text-neutral-500 uppercase font-sans font-bold">PTS</span>
-                  <ChevronRight size={14} className="text-neutral-600 group-hover:text-white transition-colors ml-1" />
+                <div className="flex items-center gap-2 shrink-0 font-mono telemetry-readout">
+                  {!isLeader && gapToLeader > 0 && (
+                    <span className="hidden md:inline-block text-[10px] font-bold text-neutral-500 bg-neutral-950/90 border border-white/5 px-1.5 py-0.5 rounded-sm">
+                      -{gapToLeader}
+                    </span>
+                  )}
+                  <span className="font-extrabold text-white text-base">{driverPts}</span>
+                  <span className="text-[10px] text-neutral-500 uppercase font-mono font-bold">PTS</span>
+                  <ChevronRight size={14} className="text-neutral-600 group-hover:text-white transition-colors ml-0.5" />
                 </div>
               </Link>
             </motion.div>

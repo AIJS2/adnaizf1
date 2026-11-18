@@ -515,19 +515,26 @@ function DashboardPage() {
               animate="visible"
               custom={2}
               variants={sectionVariants}
-              className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-2xl p-5 sm:p-6 md:p-8 shadow-2xl relative overflow-hidden"
+              className="pit-panel rounded-2xl p-5 sm:p-6 md:p-8 relative overflow-hidden"
             >
+              {/* Top dual-constructor laser bar */}
+              <div
+                className="h-1 w-full absolute top-0 left-0 right-0 z-20"
+                style={{ background: `linear-gradient(90deg, ${p1TeamColor} 0%, ${p2TeamColor} 100%)` }}
+                aria-hidden="true"
+              />
               {/* Title Fight dramatic background gradients */}
               <div className="absolute top-0 left-0 w-1/3 h-full opacity-20 pointer-events-none blur-3xl transition-colors duration-1000" style={{ backgroundColor: p1TeamColor }} />
               <div className="absolute top-0 right-0 w-1/3 h-full opacity-20 pointer-events-none blur-3xl transition-colors duration-1000" style={{ backgroundColor: p2TeamColor }} />
 
               <div className="flex items-center justify-between mb-6 relative z-10">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-red-600/10 border border-red-500/30 flex items-center justify-center text-red-500 ">
-                    <Swords size={20} className="" />
+                  <div className="w-10 h-10 rounded-lg bg-red-600/10 border border-red-500/30 flex items-center justify-center text-red-500">
+                    <Swords size={20} />
                   </div>
                   <div>
-                    <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight text-white flex items-center gap-2">
+                    <span className="pit-kicker text-neutral-400 mb-0.5">WDC Head-to-Head Telemetry</span>
+                    <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight text-white flex items-center gap-2 font-display">
                       {wdcCalc.isClinched ? (
                         <>Championship <span className="text-yellow-400">Clinched</span></>
                       ) : (
@@ -541,7 +548,7 @@ function DashboardPage() {
                     </p>
                   </div>
                 </div>
-                <Link to="/simulator" className="text-xs uppercase font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 group bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 transition-colors">
+                <Link to="/simulator" className="text-xs uppercase font-bold font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 group bg-emerald-500/10 px-3.5 py-2 rounded-lg border border-emerald-500/25 transition-colors">
                   <Calculator size={14} />
                   Predict <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
                 </Link>
@@ -551,25 +558,25 @@ function DashboardPage() {
                 {/* P1 Driver Card */}
                 <Link
                   to={`/driver/${p1Name ? p1Name.toLowerCase().replace(/\s+/g, '_') : 'unknown'}`}
-                  className="group bg-neutral-950/70 hover:bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-600 rounded-xl p-5 transition-ui duration-300 flex items-center justify-between relative overflow-hidden shadow-lg"
+                  className="group bg-neutral-950/80 hover:bg-neutral-900/95 border border-white/10 hover:border-white/25 rounded-xl p-5 transition-ui duration-300 flex items-center justify-between relative overflow-hidden shadow-lg"
                 >
                   <div 
                     className="absolute left-0 top-0 bottom-0 w-2 group-hover:w-3 transition-ui duration-300" 
                     style={{ backgroundColor: p1TeamColor, boxShadow: `0 0 15px ${p1TeamColor}80` }} 
                   />
                   <div className="flex items-center gap-4 ml-2">
-                    <div className="text-4xl font-black font-mono drop-shadow-md italic pr-1 text-chalk">P1</div>
+                    <div className="text-4xl font-black font-mono drop-shadow-md italic pr-1 text-chalk telemetry-readout">P1</div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-extrabold text-white text-xl group-hover:text-red-400 transition-colors uppercase tracking-tight">
                           {p1Name || 'Unknown Driver'}
                         </h3>
                         {wdcCalc.isClinched ? (
-                          <span className="text-[11px] font-black bg-yellow-500/25 text-yellow-300 px-2 py-0.5 rounded-full border border-yellow-400/50 flex items-center gap-1">
+                          <span className="text-[10px] font-mono font-black bg-yellow-500/25 text-yellow-300 px-2 py-0.5 rounded-sm border border-yellow-400/50 flex items-center gap-1">
                             <Crown size={10} /> WORLD CHAMPION
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold bg-yellow-500/10 text-yellow-400 px-2 py-0.5 rounded-full border border-yellow-500/30 flex items-center gap-1">
+                          <span className="text-[10px] font-mono font-bold bg-yellow-500/10 text-yellow-400 px-2 py-0.5 rounded-sm border border-yellow-500/30 flex items-center gap-1">
                             <Crown size={10} /> LEADER
                           </span>
                         )}
@@ -581,33 +588,33 @@ function DashboardPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <AnimatedNumber value={Math.round(p1Points)} className="text-4xl font-black font-mono text-white tracking-tighter" />
-                    <span className="text-[11px] text-neutral-500 font-bold uppercase tracking-widest block">PTS</span>
+                    <AnimatedNumber value={Math.round(p1Points)} className="text-4xl font-black font-mono text-white tracking-tighter telemetry-readout" />
+                    <span className="text-[10px] font-mono text-neutral-500 font-bold uppercase tracking-widest block">PTS</span>
                   </div>
                 </Link>
 
                 {/* P2 Driver Card */}
                 <Link
                   to={`/driver/${p2Name ? p2Name.toLowerCase().replace(/\s+/g, '_') : 'unknown'}`}
-                  className="group bg-neutral-950/70 hover:bg-neutral-900/90 border border-neutral-800/80 hover:border-neutral-600 rounded-xl p-5 transition-ui duration-300 flex items-center justify-between relative overflow-hidden shadow-lg"
+                  className="group bg-neutral-950/80 hover:bg-neutral-900/95 border border-white/10 hover:border-white/25 rounded-xl p-5 transition-ui duration-300 flex items-center justify-between relative overflow-hidden shadow-lg"
                 >
                   <div 
                     className="absolute left-0 top-0 bottom-0 w-2 group-hover:w-3 transition-ui duration-300" 
                     style={{ backgroundColor: p2TeamColor, boxShadow: `0 0 15px ${p2TeamColor}80` }} 
                   />
                   <div className="flex items-center gap-4 ml-2">
-                    <div className="text-4xl font-black font-mono drop-shadow-md italic pr-1 text-chalk">P2</div>
+                    <div className="text-4xl font-black font-mono drop-shadow-md italic pr-1 text-chalk telemetry-readout">P2</div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-extrabold text-white text-xl group-hover:text-red-400 transition-colors uppercase tracking-tight">
                           {p2Name || 'Unknown Driver'}
                         </h3>
                         {eliminatedDriverNames.has(p2Name) ? (
-                          <span className="text-[11px] font-bold bg-neutral-800/80 text-neutral-400 px-2 py-0.5 rounded-full border border-neutral-700 flex items-center gap-1">
+                          <span className="text-[10px] font-mono font-bold bg-neutral-800/80 text-neutral-400 px-2 py-0.5 rounded-sm border border-neutral-700 flex items-center gap-1">
                             ELIMINATED
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold bg-red-500/10 text-red-400 px-2 py-0.5 rounded-full border border-red-500/30 flex items-center gap-1">
+                          <span className="text-[10px] font-mono font-bold bg-red-500/10 text-red-400 px-2 py-0.5 rounded-sm border border-red-500/30 flex items-center gap-1">
                             <Target size={10} /> HUNTING
                           </span>
                         )}
@@ -619,17 +626,17 @@ function DashboardPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <AnimatedNumber value={Math.round(p2Points)} className="text-4xl font-black font-mono text-white tracking-tighter" />
-                    <span className="text-[11px] text-neutral-500 font-bold uppercase tracking-widest block">PTS</span>
+                    <AnimatedNumber value={Math.round(p2Points)} className="text-4xl font-black font-mono text-white tracking-tighter telemetry-readout" />
+                    <span className="text-[10px] font-mono text-neutral-500 font-bold uppercase tracking-widest block">PTS</span>
                   </div>
                 </Link>
               </div>
 
               {/* Duel Gap Bar */}
-              <div className="bg-neutral-950/90 border border-neutral-800 rounded-xl p-4 md:p-5 relative z-10 shadow-inner">
-                <div className="flex justify-between items-center text-xs font-mono text-neutral-300 mb-3">
+              <div className="bg-neutral-950/90 border border-white/10 rounded-xl p-4 md:p-5 relative z-10 shadow-inner">
+                <div className="flex justify-between items-center text-xs font-mono text-neutral-300 mb-3 telemetry-readout">
                   <span className="font-black text-white text-sm tracking-tight">{p1Name || 'Unknown Driver'} <span className="text-neutral-500 ml-1">({p1DuelPct}%)</span></span>
-                  <span className={`px-3 py-1 rounded-full font-black text-[11px] tracking-widest border ${
+                  <span className={`px-3 py-1 rounded-sm font-black text-[11px] tracking-widest border ${
                     wdcCalc.isClinched
                       ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
                       : 'bg-neutral-900 text-red-500 border-red-500/30'
@@ -638,7 +645,7 @@ function DashboardPage() {
                   </span>
                   <span className="font-black text-white text-sm tracking-tight"><span className="text-neutral-500 mr-1">({100 - p1DuelPct}%)</span> {p2Name || 'Unknown Driver'}</span>
                 </div>
-                <div className="w-full bg-neutral-900 rounded-full h-3 overflow-hidden flex border border-neutral-800">
+                <div className="w-full bg-neutral-900 rounded-full h-3 overflow-hidden flex border border-white/10">
                   <div 
                     className="h-full transition-ui duration-1000 relative" 
                     style={{ width: `${p1DuelPct}%`, backgroundColor: p1TeamColor }} 
@@ -740,12 +747,16 @@ function DashboardPage() {
         >
           <Link
             to="/races"
-            className="group relative bg-neutral-900/60 backdrop-blur-xs border border-neutral-800 hover:border-red-500/50 rounded-xl p-5 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(239,68,68,0.15)] flex flex-col justify-between overflow-hidden"
+            className="group relative pit-panel pit-panel-interactive rounded-xl p-5 flex flex-col justify-between overflow-hidden"
           >
+            <div className="h-0.5 w-full bg-red-600/80 absolute top-0 left-0 right-0" aria-hidden="true" />
             <Gauge size={80} className="absolute -right-6 -bottom-6 text-red-500/5 group-hover:text-red-500/10 transition-colors pointer-events-none" />
             <div className="relative z-10">
-              <div className="w-11 h-11 rounded-lg bg-red-600/10 border border-red-500/30 flex items-center justify-center text-red-500 mb-4 group-hover:scale-105 transition-transform">
-                <Gauge size={22} />
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-11 h-11 rounded-lg bg-red-600/10 border border-red-500/30 flex items-center justify-center text-red-500 group-hover:scale-105 transition-transform">
+                  <Gauge size={22} />
+                </div>
+                <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase tracking-widest telemetry-readout">MOD-01</span>
               </div>
               <h3 className="text-base font-black text-white group-hover:text-red-400 transition-colors uppercase tracking-tight">
                 Telemetry
@@ -754,19 +765,23 @@ function DashboardPage() {
                 Compare speed traces, throttle maps, brake zones & active aero / MOM deployment lap by lap.
               </p>
             </div>
-            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-black text-red-500 uppercase tracking-widest relative z-10">
+            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-mono font-black text-red-500 uppercase tracking-widest relative z-10">
               Launch <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
             </div>
           </Link>
 
           <Link
             to="/compare"
-            className="group relative bg-neutral-900/60 backdrop-blur-xs border border-neutral-800 hover:border-purple-500/50 rounded-xl p-5 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(168,85,247,0.15)] flex flex-col justify-between overflow-hidden"
+            className="group relative pit-panel pit-panel-interactive rounded-xl p-5 flex flex-col justify-between overflow-hidden"
           >
+            <div className="h-0.5 w-full bg-purple-500/80 absolute top-0 left-0 right-0" aria-hidden="true" />
             <Swords size={80} aria-hidden="true" className="absolute -right-6 -bottom-6 text-purple-500/5 group-hover:text-purple-500/10 transition-colors pointer-events-none" />
             <div className="relative z-10">
-              <div className="w-11 h-11 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 mb-4 group-hover:scale-105 transition-transform">
-                <Swords size={22} aria-hidden="true" />
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-11 h-11 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 group-hover:scale-105 transition-transform">
+                  <Swords size={22} aria-hidden="true" />
+                </div>
+                <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase tracking-widest telemetry-readout">MOD-02</span>
               </div>
               <h3 className="text-base font-black text-white group-hover:text-purple-400 transition-colors uppercase tracking-tight">
                 Driver Duel
@@ -775,19 +790,23 @@ function DashboardPage() {
                 Pit two drivers head-to-head! Compare career stats, win rates and race-by-race results.
               </p>
             </div>
-            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-black text-purple-400 uppercase tracking-widest relative z-10">
+            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-mono font-black text-purple-400 uppercase tracking-widest relative z-10">
               Compare <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
             </div>
           </Link>
 
           <Link
             to="/simulator"
-            className="group relative bg-neutral-900/60 backdrop-blur-xs border border-neutral-800 hover:border-emerald-500/50 rounded-xl p-5 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(16,185,129,0.15)] flex flex-col justify-between overflow-hidden"
+            className="group relative pit-panel pit-panel-interactive rounded-xl p-5 flex flex-col justify-between overflow-hidden"
           >
+            <div className="h-0.5 w-full bg-emerald-500/80 absolute top-0 left-0 right-0" aria-hidden="true" />
             <Calculator size={80} aria-hidden="true" className="absolute -right-6 -bottom-6 text-emerald-500/5 group-hover:text-emerald-500/10 transition-colors pointer-events-none" />
             <div className="relative z-10">
-              <div className="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4 group-hover:scale-105 transition-transform">
-                <Calculator size={22} aria-hidden="true" />
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+                  <Calculator size={22} aria-hidden="true" />
+                </div>
+                <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase tracking-widest telemetry-readout">MOD-03</span>
               </div>
               <h3 className="text-base font-black text-white group-hover:text-emerald-400 transition-colors uppercase tracking-tight">
                 Simulator
@@ -796,19 +815,23 @@ function DashboardPage() {
                 Run championship outcomes, podium scenarios and see mathematical points implications.
               </p>
             </div>
-            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-black text-emerald-400 uppercase tracking-widest relative z-10">
+            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-mono font-black text-emerald-400 uppercase tracking-widest relative z-10">
               Simulate <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
             </div>
           </Link>
 
           <Link
             to="/stats"
-            className="group relative bg-neutral-900/60 backdrop-blur-xs border border-neutral-800 hover:border-yellow-500/50 rounded-xl p-5 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(234,179,8,0.15)] flex flex-col justify-between overflow-hidden"
+            className="group relative pit-panel pit-panel-interactive rounded-xl p-5 flex flex-col justify-between overflow-hidden"
           >
+            <div className="h-0.5 w-full bg-yellow-500/80 absolute top-0 left-0 right-0" aria-hidden="true" />
             <Crown size={80} aria-hidden="true" className="absolute -right-6 -bottom-6 text-yellow-500/5 group-hover:text-yellow-500/10 transition-colors pointer-events-none" />
             <div className="relative z-10">
-              <div className="w-11 h-11 rounded-lg bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center text-yellow-400 mb-4 group-hover:scale-105 transition-transform">
-                <Crown size={22} />
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-11 h-11 rounded-lg bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center text-yellow-400 group-hover:scale-105 transition-transform">
+                  <Crown size={22} />
+                </div>
+                <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase tracking-widest telemetry-readout">MOD-04</span>
               </div>
               <h3 className="text-base font-black text-white group-hover:text-yellow-400 transition-colors uppercase tracking-tight">
                 Standings
@@ -817,19 +840,23 @@ function DashboardPage() {
                 Complete Driver and Constructor World Championship tables, points histories and margins.
               </p>
             </div>
-            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-black text-yellow-400 uppercase tracking-widest relative z-10">
+            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-mono font-black text-yellow-400 uppercase tracking-widest relative z-10">
               View Standings <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
             </div>
           </Link>
 
           <Link
             to="/live"
-            className="group relative bg-neutral-900/60 backdrop-blur-xs border border-neutral-800 hover:border-cyan-500/50 rounded-xl p-5 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(6,182,212,0.15)] flex flex-col justify-between overflow-hidden"
+            className="group relative pit-panel pit-panel-interactive rounded-xl p-5 flex flex-col justify-between overflow-hidden"
           >
+            <div className="h-0.5 w-full bg-cyan-400/80 absolute top-0 left-0 right-0" aria-hidden="true" />
             <Activity size={80} aria-hidden="true" className="absolute -right-6 -bottom-6 text-cyan-500/5 group-hover:text-cyan-500/10 transition-colors pointer-events-none" />
             <div className="relative z-10">
-              <div className="w-11 h-11 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 mb-4 group-hover:scale-105 transition-transform">
-                <Activity size={22} />
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-11 h-11 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
+                  <Activity size={22} />
+                </div>
+                <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase tracking-widest telemetry-readout">MOD-05</span>
               </div>
               <h3 className="text-base font-black text-white group-hover:text-cyan-400 transition-colors uppercase tracking-tight">
                 Live Timing
@@ -838,7 +865,7 @@ function DashboardPage() {
                 Real-time pit-wall feed with driver gaps, sector splits and track status during active sessions.
               </p>
             </div>
-            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-black text-cyan-400 uppercase tracking-widest relative z-10">
+            <div className="mt-5 flex items-center gap-1.5 text-[11px] font-mono font-black text-cyan-400 uppercase tracking-widest relative z-10">
               Launch Feed <ChevronRight size={14} className="group-hover:translate-x-1.5 transition-transform" />
             </div>
           </Link>

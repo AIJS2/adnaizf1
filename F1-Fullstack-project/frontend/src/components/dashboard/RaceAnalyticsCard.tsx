@@ -12,15 +12,19 @@ interface RaceAnalyticsCardProps {
 }
 
 const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) => (
-  <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 h-full shadow-2xl flex flex-col">
-    <div className="flex justify-between items-center mb-5 border-b border-neutral-800/80 pb-4">
+  <div className="pit-panel rounded-xl p-6 h-full flex flex-col relative overflow-hidden">
+    <div className="h-0.5 w-full bg-gradient-to-r from-cyan-400 via-cyan-500/40 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+    <div className="flex justify-between items-center mb-5 border-b border-white/10 pb-4">
       <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
+        <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400">
           <Calendar size={16} />
         </div>
-        <h3 className="text-xl font-black uppercase tracking-tight text-white">Race Calendar & Results</h3>
+        <div>
+          <span className="pit-kicker text-neutral-400">FIA Season Schedule</span>
+          <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">Race Calendar & Results</h3>
+        </div>
       </div>
-      <Link to="/races" className="text-xs font-bold uppercase tracking-wider text-red-500 hover:text-red-400 transition-colors flex items-center group">
+      <Link to="/races" className="text-xs font-mono font-bold uppercase tracking-wider text-red-500 hover:text-red-400 transition-colors flex items-center group">
         Full Season <ChevronRight size={14} className="ml-0.5 group-hover:translate-x-1 transition-transform" />
       </Link>
     </div>
@@ -35,11 +39,11 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
           <Link
             key={race.name + index}
             to={`/race/${year}/${race.round}`}
-            className="group block bg-neutral-950/60 hover:bg-neutral-900 border border-neutral-800/80 hover:border-neutral-700 rounded-lg p-4 transition-ui duration-200"
+            className="group block bg-neutral-950/60 hover:bg-neutral-900/90 border border-white/10 hover:border-white/25 rounded-lg p-4 transition-ui duration-200 relative overflow-hidden"
           >
             <div className="flex justify-between items-start mb-1.5">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono font-bold bg-neutral-900 text-neutral-400 border border-neutral-800 px-2 py-0.5 rounded-sm uppercase">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] font-mono font-bold bg-neutral-900 text-neutral-300 border border-white/10 px-2 py-0.5 rounded-sm uppercase shrink-0 telemetry-readout">
                   Rnd {race.round}
                 </span>
                 <p className="font-extrabold text-white text-sm uppercase tracking-tight group-hover:text-red-400 transition-colors truncate">
@@ -48,24 +52,24 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
               </div>
 
               {isFinished && (
-                <span className="text-[11px] font-bold text-neutral-400 bg-neutral-900 px-2 py-0.5 rounded-sm border border-neutral-800">
+                <span className="text-[10px] font-mono font-bold text-neutral-400 bg-neutral-900 px-2 py-0.5 rounded-sm border border-white/10 shrink-0">
                   FINISHED
                 </span>
               )}
               {isOngoing && (
-                <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/30 motion-safe:animate-pulse flex items-center gap-1">
+                <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/30 motion-safe:animate-pulse flex items-center gap-1 shrink-0">
                   <Clock size={10} /> ONGOING
                 </span>
               )}
               {isUpcoming && (
-                <span className="text-[11px] font-bold text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-sm border border-sky-500/30">
+                <span className="text-[10px] font-mono font-bold text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-sm border border-cyan-500/30 shrink-0">
                   UPCOMING
                 </span>
               )}
             </div>
 
             <div className="flex items-center justify-between text-xs text-neutral-400 mt-2">
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-1 font-mono text-[11px]">
                 <MapPin size={12} className="text-neutral-500" /> {race.location} &bull; {formatRaceDay(race.date, { month: 'short', day: 'numeric' })}
               </span>
 

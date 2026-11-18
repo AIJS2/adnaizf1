@@ -26,6 +26,7 @@ _DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "circuit_paths.js
 _lock = threading.Lock()
 _circuits: Optional[dict[str, dict]] = None
 _alias_index: Optional[dict[str, str]] = None
+_resolved_cache: dict[str, dict[str, Any]] = {}
 
 
 def _normalize(value: Any) -> str:
@@ -144,6 +145,25 @@ def _apply_canonical_svg_geometry(circuit: dict[str, Any]) -> dict[str, Any]:
     return circuit
 
 
+def _resolve_by_key(
+    circuit_key: str, circuits: dict[str, dict]
+) -> dict[str, Any]:
+    with _lock:
+        cached = _resolved_cache.get(circuit_key)
+        if cached is not None:
+            return dict(cached)
+
+    circuit = dict(circuits[circuit_key])
+    circuit["key"] = circuit_key
+    resolved = _apply_canonical_svg_geometry(circuit)
+
+    with _lock:
+        if len(_resolved_cache) > 128:
+            _resolved_cache.clear()
+        _resolved_cache[circuit_key] = dict(resolved)
+    return dict(resolved)
+
+
 def resolve_circuit(session_info: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Return the bundled outline for the circuit in *session_info*.
 
@@ -163,9 +183,7 @@ def resolve_circuit(session_info: dict[str, Any]) -> Optional[dict[str, Any]]:
 
         exact = aliases.get(normalized)
         if exact:
-            circuit = dict(circuits[exact])
-            circuit["key"] = exact
-            return _apply_canonical_svg_geometry(circuit)
+            return _resolve_by_key(exact, circuits)
 
         # Match whole aliases inside a longer string ("United States Grand
         # Prix" -> "united states"), preferring the most specific alias.
@@ -177,8 +195,6 @@ def resolve_circuit(session_info: dict[str, Any]) -> Optional[dict[str, Any]]:
         ]
         if matches:
             best = max(matches, key=len)
-            circuit = dict(circuits[aliases[best]])
-            circuit["key"] = aliases[best]
-            return _apply_canonical_svg_geometry(circuit)
+            return _resolve_by_key(aliases[best], circuits)
 
     return None

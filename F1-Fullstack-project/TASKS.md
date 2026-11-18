@@ -28,7 +28,7 @@
 - [x] **Task 14:** Fix destructive `_cache_locks.clear()` eviction in `config/cache.py`, canonicalize multi-driver telemetry cache keys, and eliminate redundant pre-coalescing cache reads across routers
 - [x] **Task 15:** Upgrade `services/scraper.py` to cache-first fallback lookup with a pooled lifecycle-managed `httpx.AsyncClient` + response size cap, and add short-TTL single-flight microcaching to `/api/team_radio`
 - [x] **Task 16:** Add fine-grained per-session locking in `fastf1_safe.py` and skip unnecessary non-Sprint session loads in `championship_service.py` and `dashboard_service.py`
-- [ ] **Task 17:** Add per-socket send timeouts in LiveTiming broadcast loop, thread-safe SignalR start/stop lifecycle with `threading.Event`, cached canonical SVG geometry, and vectorized NumPy car projection
+- [x] **Task 17:** Add per-socket send timeouts in LiveTiming broadcast loop, thread-safe SignalR start/stop lifecycle with `threading.Event`, cached canonical SVG geometry, and vectorized NumPy car projection
 - [ ] **Task 18:** Coordinate background SWR revalidation in `routers/race_details.py` under per-key cache locks, vectorize `telemetry_service._assemble_payload`, and bound `canonical_circuits` cache with defensive copies
 - [ ] **Task 19:** Fix `TypeError` crash in `warm_cache.py` telemetry warmer (`list[dict]` handling) and fix destructive `scripts/seed_standings.py` `_payload` envelope unwrapping with atomic SQLite transactions
 - [ ] **Task 20:** Preserve FIA half-points in `race_details_service.py`, guard `tests_chaos_probe.py` for CLI-only execution, align `pyproject.toml`, and enforce strict offline `ENVIRONMENT="test"` isolation across backend tests

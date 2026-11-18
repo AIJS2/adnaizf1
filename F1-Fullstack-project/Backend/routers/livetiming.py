@@ -40,6 +40,8 @@ _client_ips: dict[WebSocket, str] = {}
 _clients_lock = threading.Lock()
 _signalr_thread: threading.Thread | None = None
 _signalr_running = False
+_signalr_lifecycle_lock = threading.Lock()
+_signalr_stop_event = threading.Event()
 _signalr_connected = False
 _signalr_auth_failed = False
 _signalr_last_error = ""
@@ -76,6 +78,7 @@ STATUS_UNAVAILABLE = "unavailable_subscription"
 
 _LIVE_DATA_WAIT_SECONDS = 8.0
 _LIVE_RECHECK_SECONDS = 15.0
+_WS_SEND_TIMEOUT_SECONDS = 3.0
 MAX_WS_CLIENTS = 100
 MAX_WS_PER_IP = 10
 _MAX_SIGNALR_FRAME_BYTES = 16 * 1024 * 1024
@@ -573,7 +576,7 @@ def _start_signalr() -> None:
     global _signalr_connected, _signalr_auth_failed, _signalr_error_logged
 
     backoff = 2.0
-    while _signalr_running:
+    while _signalr_running and not _signalr_stop_event.is_set():
         ws_url, headers = _negotiate_signalr()
 
         try:
@@ -627,7 +630,7 @@ def _start_signalr() -> None:
                 backoff = 2.0
                 logger.info("Connected to F1 Live Timing SignalR (anonymous)")
 
-                while _signalr_running:
+                while _signalr_running and not _signalr_stop_event.is_set():
                     try:
                         raw = connection.recv(timeout=1.0)
                     except TimeoutError:
@@ -648,29 +651,34 @@ def _start_signalr() -> None:
         finally:
             _signalr_connected = False
 
-        if _signalr_running:
+        if _signalr_running and not _signalr_stop_event.is_set():
             logger.debug("SignalR reconnecting in %.1fs...", backoff)
-            time.sleep(backoff)
+            if _signalr_stop_event.wait(timeout=backoff):
+                break
             backoff = min(backoff * 1.5, 30.0)
 
 
 def _ensure_signalr() -> None:
     global _signalr_thread, _signalr_running, _signalr_error_logged
 
-    _signalr_running = True
-    if _signalr_thread is not None and _signalr_thread.is_alive():
-        return
-    _signalr_error_logged = False
-    _signalr_thread = threading.Thread(target=_start_signalr, daemon=True)
-    _signalr_thread.start()
+    with _signalr_lifecycle_lock:
+        _signalr_running = True
+        _signalr_stop_event.clear()
+        if _signalr_thread is not None and _signalr_thread.is_alive():
+            return
+        _signalr_error_logged = False
+        _signalr_thread = threading.Thread(target=_start_signalr, daemon=True)
+        _signalr_thread.start()
 
 
 def _stop_signalr() -> None:
     global _signalr_running
 
     _cancel_signalr_stop()
-    was_running = _signalr_running
-    _signalr_running = False
+    with _signalr_lifecycle_lock:
+        was_running = _signalr_running
+        _signalr_running = False
+        _signalr_stop_event.set()
     if was_running:
         logger.info("SignalR worker stopped")
 
@@ -792,7 +800,13 @@ async def _broadcast_loop(initial_status: str) -> None:
         clients = list(_connected_clients)
         if clients:
             results = await asyncio.gather(
-                *[ws.send_text(msg_bytes) for ws in clients], return_exceptions=True
+                *[
+                    asyncio.wait_for(
+                        ws.send_text(msg_bytes), timeout=_WS_SEND_TIMEOUT_SECONDS
+                    )
+                    for ws in clients
+                ],
+                return_exceptions=True,
             )
             disconnected = {
                 ws

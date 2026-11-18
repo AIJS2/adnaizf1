@@ -15,6 +15,8 @@ import zlib
 from datetime import datetime, timezone
 from typing import Any
 
+import numpy as np
+
 from services import canonical_circuits, circuit_map_service
 from services.signalr_parsers import (
     AVERAGE_LAP_SECONDS,
@@ -778,6 +780,22 @@ class LiveTimingState:
         can_ys = canonical.get("y") if isinstance(canonical, dict) else None
         can_ds = canonical.get("norm_distance") if isinstance(canonical, dict) else None
         can_rot = float(canonical.get("rotation", 0.0)) if isinstance(canonical, dict) else 0.0
+        has_can_track = (
+            isinstance(can_xs, list)
+            and isinstance(can_ys, list)
+            and isinstance(can_ds, list)
+            and len(can_xs) == len(can_ys) == len(can_ds)
+            and len(can_xs) > 3
+        )
+        if has_can_track:
+            can_x_arr = np.asarray(can_xs, dtype=np.float64)
+            can_y_arr = np.asarray(can_ys, dtype=np.float64)
+            can_d_arr = np.asarray(can_ds, dtype=np.float64)
+            rad = math.radians(can_rot)
+            cos_a, sin_a = math.cos(rad), math.sin(rad)
+        else:
+            can_x_arr = can_y_arr = can_d_arr = None
+            cos_a = sin_a = 0.0
 
         running_gap = 0.0
         for index, line in enumerate(lines):
@@ -815,25 +833,21 @@ class LiveTimingState:
             rnum = line.get("racing_number")
             pos_entry = self.position_data.get(str(rnum)) if rnum else None
             if (
-                isinstance(pos_entry, dict)
-                and isinstance(can_xs, list)
-                and isinstance(can_ys, list)
-                and isinstance(can_ds, list)
-                and len(can_xs) == len(can_ys) == len(can_ds)
-                and len(can_xs) > 3
+                has_can_track
+                and isinstance(pos_entry, dict)
+                and can_x_arr is not None
+                and can_y_arr is not None
+                and can_d_arr is not None
             ):
                 px = pos_entry.get("X")
                 py = pos_entry.get("Y")
                 if isinstance(px, (int, float)) and isinstance(py, (int, float)) and (px != 0 or py != 0):
-                    rad = math.radians(can_rot)
-                    cos_a, sin_a = math.cos(rad), math.sin(rad)
                     rx = float(px) * cos_a - float(py) * sin_a
                     ry = -(float(px) * sin_a + float(py) * cos_a)
-                    best_i = min(
-                        range(len(can_xs)),
-                        key=lambda i: (can_xs[i] - rx) ** 2 + (can_ys[i] - ry) ** 2,
-                    )
-                    line["progress"] = float(can_ds[best_i])
+                    dx = can_x_arr - rx
+                    dy = can_y_arr - ry
+                    best_i = int(np.argmin(dx * dx + dy * dy))
+                    line["progress"] = float(can_d_arr[best_i])
 
         weather = format_weather(self.weather_data)
 

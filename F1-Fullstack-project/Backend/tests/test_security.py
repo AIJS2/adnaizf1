@@ -191,6 +191,24 @@ class SecurityHardeningTests(unittest.TestCase):
                 )
                 self.assertEqual(placeholder_resp.status_code, 503)
 
+            with patch.dict(
+                os.environ,
+                {"API_KEY": "replace_with_random_32_byte_hex_secret"},
+                clear=False,
+            ):
+                env_example_resp = self.client.get(
+                    "/api/race/2026/1?refresh=true",
+                    headers={"X-API-Key": "replace_with_random_32_byte_hex_secret"},
+                )
+                self.assertEqual(env_example_resp.status_code, 503)
+
+            with patch.dict(os.environ, {"API_KEY": "short"}, clear=False):
+                short_resp = self.client.get(
+                    "/api/race/2026/1?refresh=true",
+                    headers={"X-API-Key": "short"},
+                )
+                self.assertEqual(short_resp.status_code, 503)
+
             valid_key_resp = self.client.get(
                 "/api/race/2026/1?refresh=true",
                 headers={"X-API-Key": "test-api-key"},

@@ -84,16 +84,19 @@ function DashboardPage() {
     return (
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 md:py-8 space-y-6">
-          <div className="motion-safe:animate-pulse space-y-6">
+          <div className="space-y-6" role="status" aria-label="Loading dashboard telemetry">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 bg-neutral-900/60 border border-neutral-800 rounded-xl" />
+                <div key={i} className="h-24 pit-panel pit-shimmer rounded-xl p-4 flex flex-col justify-between">
+                  <div className="h-2.5 w-24 bg-white/10 rounded-xs" />
+                  <div className="h-5 w-36 bg-white/15 rounded-xs" />
+                </div>
               ))}
             </div>
-            <div className="h-[420px] bg-neutral-900/60 border border-neutral-800 rounded-2xl w-full" />
+            <div className="h-[420px] pit-panel pit-shimmer rounded-2xl w-full" />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="h-[400px] bg-neutral-900/60 border border-neutral-800 rounded-xl w-full" />
-              <div className="h-[400px] bg-neutral-900/60 border border-neutral-800 rounded-xl w-full" />
+              <div className="h-[400px] pit-panel pit-shimmer rounded-xl w-full" />
+              <div className="h-[400px] pit-panel pit-shimmer rounded-xl w-full" />
             </div>
           </div>
         </div>
@@ -215,18 +218,19 @@ function DashboardPage() {
           animate="visible"
           custom={0}
           variants={sectionVariants}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4"
         >
           <Link
             to="/races"
-            className="relative overflow-hidden bg-neutral-900/60 hover:bg-neutral-900/90 border border-neutral-800/80 hover:border-red-500/50 rounded-xl p-4 flex items-center gap-3.5 backdrop-blur-xl shadow-lg transition-all duration-200 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+            className="relative overflow-hidden pit-panel pit-panel-interactive rounded-xl p-4 flex items-center gap-3.5 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
           >
-            <div className="w-11 h-11 rounded-lg bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0 group-hover:scale-105 transition-transform">
+            <span className="absolute inset-x-0 top-0 h-[2px] bg-linear-to-r from-red-600 via-red-500/60 to-transparent" aria-hidden="true" />
+            <div className="w-11 h-11 rounded-lg bg-red-600/12 border border-red-500/25 flex items-center justify-center text-red-500 shrink-0 group-hover:scale-105 transition-transform">
               <Calendar size={19} aria-hidden="true" />
             </div>
             <div className="min-w-0 relative z-10 flex-1">
-              <span className="text-[11px] uppercase font-black tracking-widest text-neutral-400 block group-hover:text-red-400 transition-colors">Season Calendar</span>
-              <p className="text-base font-black text-white truncate drop-shadow-sm">
+              <span className="text-[10px] font-mono uppercase font-black tracking-[0.18em] text-neutral-400 block group-hover:text-red-400 transition-colors">Season Calendar</span>
+              <p className="text-base font-black text-white truncate drop-shadow-sm telemetry-readout mt-0.5">
                 {lastRace ? <>{lastRace.round} <span className="text-neutral-400 font-medium">/ {dashboardData?.total_races || 24}</span> Races</> : `${dashboardData?.year ?? currentYear} FIA F1 Season`}
               </p>
               {lastRace && <p className="text-xs text-neutral-400 mt-0.5 truncate group-hover:text-neutral-300 transition-colors">Next: {upcomingRace?.name || 'End of Season'}</p>}
@@ -235,20 +239,21 @@ function DashboardPage() {
 
           <Link
             to="/stats"
-            className="relative overflow-hidden bg-neutral-900/60 hover:bg-neutral-900/90 border border-neutral-800/80 hover:border-yellow-500/50 rounded-xl p-4 flex items-center gap-3.5 backdrop-blur-xl shadow-lg transition-all duration-200 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-yellow-500"
+            className="relative overflow-hidden pit-panel pit-panel-interactive rounded-xl p-4 flex items-center gap-3.5 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-yellow-500"
           >
-            <div className="w-11 h-11 rounded-lg bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center text-yellow-400 shrink-0 group-hover:scale-105 transition-transform">
+            <span className="absolute inset-x-0 top-0 h-[2px] bg-linear-to-r from-yellow-400 via-amber-500/60 to-transparent" aria-hidden="true" />
+            <div className="w-11 h-11 rounded-lg bg-yellow-500/12 border border-yellow-500/25 flex items-center justify-center text-yellow-400 shrink-0 group-hover:scale-105 transition-transform">
               <Crown size={19} aria-hidden="true" />
             </div>
             <div className="min-w-0 relative z-10 flex-1">
-              <span className="text-[11px] uppercase font-black tracking-widest text-neutral-400 block group-hover:text-yellow-400 transition-colors">
+              <span className="text-[10px] font-mono uppercase font-black tracking-[0.18em] text-neutral-400 block group-hover:text-yellow-400 transition-colors">
                 {wdcCalc.isClinched ? `${dashboardData?.year ?? currentYear} WDC Champion` : 'Drivers Leader'}
               </span>
-              <p className="text-base font-black text-white truncate drop-shadow-sm">
+              <p className="text-base font-black text-white truncate drop-shadow-sm telemetry-readout mt-0.5">
                 {p1Driver ? `${p1Name || 'Unknown Driver'} (${parseInt(String(p1Driver.points), 10)} PTS)` : '-'}
               </p>
               {p2Driver && p2Name && (
-                <p className="text-xs text-neutral-400 mt-0.5 truncate group-hover:text-neutral-300 transition-colors">
+                <p className="text-xs text-neutral-400 mt-0.5 truncate group-hover:text-neutral-300 transition-colors telemetry-readout">
                   {wdcCalc.isClinched
                     ? `Clinched (+${wdcCalc.gap} PTS • ${wdcCalc.maxRemainingPoints} pts left)`
                     : `+${Math.round(p1Points - p2Points)} PTS ahead of ${p2Name.split(' ').pop()}`}
@@ -259,20 +264,21 @@ function DashboardPage() {
 
           <Link
             to="/stats"
-            className="relative overflow-hidden bg-neutral-900/60 hover:bg-neutral-900/90 border border-neutral-800/80 hover:border-cyan-500/50 rounded-xl p-4 flex items-center gap-3.5 backdrop-blur-xl shadow-lg transition-all duration-200 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-500"
+            className="relative overflow-hidden pit-panel pit-panel-interactive rounded-xl p-4 flex items-center gap-3.5 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-500"
           >
-            <div className="w-11 h-11 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0 group-hover:scale-105 transition-transform">
+            <span className="absolute inset-x-0 top-0 h-[2px] bg-linear-to-r from-cyan-400 via-cyan-500/60 to-transparent" aria-hidden="true" />
+            <div className="w-11 h-11 rounded-lg bg-cyan-500/12 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0 group-hover:scale-105 transition-transform">
               <Shield size={19} aria-hidden="true" />
             </div>
             <div className="min-w-0 relative z-10 flex-1">
-              <span className="text-[11px] uppercase font-black tracking-widest text-neutral-400 block group-hover:text-cyan-400 transition-colors">
+              <span className="text-[10px] font-mono uppercase font-black tracking-[0.18em] text-neutral-400 block group-hover:text-cyan-400 transition-colors">
                 {wccCalc.isClinched ? `${dashboardData?.year ?? currentYear} WCC Champion` : 'Constructors Leader'}
               </span>
-              <p className="text-base font-black text-white truncate drop-shadow-sm">
+              <p className="text-base font-black text-white truncate drop-shadow-sm telemetry-readout mt-0.5">
                 {p1Team ? `${p1Team.name} (${parseInt(String(p1Team.points), 10)} PTS)` : '-'}
               </p>
               {p2Team && (
-                <p className="text-xs text-neutral-400 mt-0.5 truncate group-hover:text-neutral-300 transition-colors">
+                <p className="text-xs text-neutral-400 mt-0.5 truncate group-hover:text-neutral-300 transition-colors telemetry-readout">
                   {wccCalc.isClinched
                     ? `Clinched (+${wccCalc.gap} PTS • ${wccCalc.maxRemainingPoints} pts left)`
                     : `+${teamGap} PTS ahead of ${p2Team.name}`}
@@ -283,14 +289,15 @@ function DashboardPage() {
 
           <Link
             to="/races"
-            className="relative overflow-hidden bg-neutral-900/60 hover:bg-neutral-900/90 border border-neutral-800/80 hover:border-orange-500/50 rounded-xl p-4 flex items-center gap-3.5 backdrop-blur-xl shadow-lg transition-all duration-200 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-orange-500"
+            className="relative overflow-hidden pit-panel pit-panel-interactive rounded-xl p-4 flex items-center gap-3.5 group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-orange-500"
           >
-            <div className="w-11 h-11 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400 shrink-0 group-hover:scale-105 transition-transform">
+            <span className="absolute inset-x-0 top-0 h-[2px] bg-linear-to-r from-orange-500 via-amber-500/60 to-transparent" aria-hidden="true" />
+            <div className="w-11 h-11 rounded-lg bg-orange-500/12 border border-orange-500/25 flex items-center justify-center text-orange-400 shrink-0 group-hover:scale-105 transition-transform">
               <Flame size={19} aria-hidden="true" />
             </div>
             <div className="min-w-0 relative z-10 flex-1">
-              <span className="text-[11px] uppercase font-black tracking-widest text-neutral-400 block group-hover:text-orange-400 transition-colors">Last GP Winner</span>
-              <p className="text-base font-black text-white truncate drop-shadow-sm">
+              <span className="text-[10px] font-mono uppercase font-black tracking-[0.18em] text-neutral-400 block group-hover:text-orange-400 transition-colors">Last GP Winner</span>
+              <p className="text-base font-black text-white truncate drop-shadow-sm mt-0.5">
                 {lastRace?.winner ? `${lastRace.winner}` : (dashboardData?.last_race_name || '-')}
               </p>
               {lastRace && <p className="text-xs text-neutral-400 mt-0.5 truncate group-hover:text-neutral-300 transition-colors">{lastRace.name}</p>}
@@ -324,11 +331,12 @@ function DashboardPage() {
           animate="visible"
           custom={1}
           variants={sectionVariants}
-          className="relative rounded-2xl bg-linear-to-br from-neutral-900/95 via-neutral-900/80 to-neutral-950 border border-neutral-800/90 shadow-2xl p-5 sm:p-7 md:p-8 xl:p-9 overflow-hidden group"
+          className="relative rounded-2xl pit-panel p-5 sm:p-7 md:p-8 xl:p-9 overflow-hidden group"
         >
+          <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-red-600 via-red-500/70 to-cyan-400/50" aria-hidden="true" />
           {/* Subtle Ambient Red Glow */}
-          <div className="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-red-600/10 blur-[100px]" aria-hidden="true" />
-          <div className="pointer-events-none absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-red-500/5 blur-[120px]" aria-hidden="true" />
+          <div className="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-red-600/12 blur-[100px]" aria-hidden="true" />
+          <div className="pointer-events-none absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-cyan-500/6 blur-[120px]" aria-hidden="true" />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch relative z-10">
             {/* Left Column: Command & Countdown (7 cols on lg/xl) */}
@@ -336,30 +344,30 @@ function DashboardPage() {
               <div>
                 {/* Top Meta Bar */}
                 <div className="flex flex-wrap items-center gap-2 mb-3.5">
-                  <span className="bg-red-600/20 text-red-400 border border-red-500/30 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full flex items-center gap-1.5 shadow-xs">
+                  <span className="bg-red-600/20 text-red-400 border border-red-500/35 text-[11px] font-mono font-black uppercase tracking-wider px-3 py-1 rounded-sm flex items-center gap-1.5 shadow-xs">
                     <Zap size={12} className="fill-red-500" />
                     Next Grand Prix Hub &bull; {nextEvent?.round ? `Round ${nextEvent.round}` : 'Upcoming'}
                   </span>
 
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-950/80 border border-neutral-800 text-neutral-300 text-xs font-bold">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-neutral-950/85 border border-white/10 text-neutral-200 text-xs font-bold">
                     {countryCode && <CountryFlag code={countryCode} alt="" className="w-4 h-auto rounded-xs shadow-xs" />}
                     <span>{nextEvent?.location || circuitSpec.circuitName}</span>
                   </div>
 
                   {heroPhase === 'race_day' && (
-                    <span className="bg-amber-500/20 text-amber-300 border border-amber-500/50 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full flex items-center gap-1.5 motion-safe:animate-pulse">
+                    <span className="bg-amber-500/20 text-amber-300 border border-amber-500/50 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-sm flex items-center gap-1.5 motion-safe:animate-pulse">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> Race Day · Today
                     </span>
                   )}
                   {heroPhase === 'live' && (
-                    <span className="bg-green-500/20 text-green-400 border border-green-500/50 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full flex items-center gap-1.5 motion-safe:animate-pulse">
+                    <span className="bg-green-500/20 text-green-400 border border-green-500/50 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-sm flex items-center gap-1.5 motion-safe:animate-pulse">
                       <span className="w-1.5 h-1.5 rounded-full bg-green-400" /> Live On Track
                     </span>
                   )}
                 </div>
 
                 {/* Grand Prix Title */}
-                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl font-black italic tracking-tight text-white leading-[1.08] drop-shadow-md">
+                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl font-black italic uppercase tracking-tight text-white leading-[1.05] drop-shadow-md">
                   {heroRaceName}
                 </h1>
 
@@ -367,7 +375,7 @@ function DashboardPage() {
                 <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-base text-neutral-300 font-medium">
                   <span className="font-bold text-white">{circuitSpec.circuitName}</span>
                   <span className="text-neutral-600 hidden sm:inline">&bull;</span>
-                  <span className="text-neutral-400 text-xs sm:text-sm">{circuitSpec.laps} Laps ({circuitSpec.raceDistance})</span>
+                  <span className="text-neutral-400 text-xs sm:text-sm font-mono">{circuitSpec.laps} Laps ({circuitSpec.raceDistance})</span>
                   {nextSessionLabel && (
                     <>
                       <span className="text-neutral-600 hidden sm:inline">&bull;</span>
@@ -382,7 +390,7 @@ function DashboardPage() {
               {/* Countdown Timer */}
               {targetCountdownDate && (
                 <div className="pt-1">
-                  <div className="text-[11px] font-black uppercase tracking-widest text-neutral-400 mb-2 flex items-center gap-1.5">
+                  <div className="text-[10px] font-mono font-black uppercase tracking-[0.2em] text-neutral-400 mb-2 flex items-center gap-1.5">
                     <Activity size={12} className="text-red-500" />
                     <span>Countdown To Track Action</span>
                   </div>
@@ -394,19 +402,19 @@ function DashboardPage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link 
                   to={nextEvent?.round ? `/race/${dashboardData?.year}/${nextEvent.round}` : `/races`}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white rounded-lg font-bold text-sm tracking-wide transition-all duration-200 shadow-lg shadow-red-600/30 hover:shadow-red-600/50"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white rounded-lg font-black uppercase tracking-wider text-xs sm:text-sm transition-all duration-200 shadow-lg shadow-red-600/30 hover:shadow-red-600/50"
                 >
                   <Flag size={16} /> View Race Details
                 </Link>
                 <Link 
                   to="/races"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-neutral-900/90 hover:bg-neutral-850 active:bg-neutral-900 text-neutral-200 hover:text-white border border-neutral-700 hover:border-neutral-600 rounded-lg font-bold text-sm tracking-wide transition-all duration-200"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-neutral-900/90 hover:bg-neutral-850 active:bg-neutral-900 text-neutral-200 hover:text-white border border-white/10 hover:border-red-500/40 rounded-lg font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200"
                 >
-                  <Gauge size={16} /> Open Telemetry
+                  <Gauge size={16} className="text-red-400" /> Open Telemetry
                 </Link>
                 <Link
                   to="/simulator"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-400 hover:text-emerald-300 transition-colors ml-auto sm:ml-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 hover:text-emerald-300 transition-colors ml-auto sm:ml-0"
                 >
                   <Calculator size={14} /> Simulate Outcome <ChevronRight size={14} />
                 </Link>
@@ -414,10 +422,10 @@ function DashboardPage() {
             </div>
 
             {/* Right Column: Circuit Telemetry Pod (5 cols on lg/xl) */}
-            <div className="lg:col-span-5 flex flex-col justify-between bg-neutral-950/70 border border-neutral-800/80 rounded-xl p-4 sm:p-5 md:p-6 backdrop-blur-xl relative overflow-hidden shadow-inner">
+            <div className="lg:col-span-5 flex flex-col justify-between bg-neutral-950/80 border border-white/10 rounded-xl p-4 sm:p-5 md:p-6 backdrop-blur-xl relative overflow-hidden shadow-inner pit-grid-bg">
               {/* Circuit Pod Header */}
-              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-3 relative z-10">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-neutral-300">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-3 relative z-10">
+                <div className="flex items-center gap-2 text-xs font-mono font-black uppercase tracking-wider text-neutral-300">
                   <Activity size={14} className="text-red-500" />
                   <span>Circuit Telemetry</span>
                 </div>
@@ -426,7 +434,7 @@ function DashboardPage() {
                   <div
                     role="tablist"
                     aria-label="Dashboard Circuit View Modes"
-                    className="inline-flex items-center p-0.5 rounded-full bg-neutral-900/90 border border-neutral-800 shadow-inner"
+                    className="inline-flex items-center p-0.5 rounded-lg bg-neutral-900/95 border border-white/10 shadow-inner"
                   >
                     {(['Turns', 'Sectors', 'DRS'] as const).map((mode) => {
                       const isActive = dashTrackMode === mode;
@@ -437,7 +445,7 @@ function DashboardPage() {
                           role="tab"
                           aria-selected={isActive}
                           onClick={() => setDashTrackMode(mode)}
-                          className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                             isActive
                               ? 'bg-red-600 text-white shadow-xs'
                               : 'text-neutral-400 hover:text-white'
@@ -465,22 +473,22 @@ function DashboardPage() {
               </div>
 
               {/* Circuit Telemetry Metric Badges */}
-              <div className="grid grid-cols-4 gap-2 pt-3 border-t border-neutral-800/80 relative z-10">
-                <div className="bg-neutral-900/80 border border-neutral-800 rounded-lg p-2 sm:p-2.5 text-center">
-                  <span className="block text-[10px] font-bold text-neutral-500 uppercase tracking-widest">LENGTH</span>
-                  <span className="font-mono font-black text-xs sm:text-sm text-white mt-0.5 block">{circuitSpec.length}</span>
+              <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/10 relative z-10">
+                <div className="bg-neutral-900/90 border border-white/10 rounded-lg p-2 sm:p-2.5 text-center">
+                  <span className="block text-[9px] font-mono font-bold text-neutral-500 uppercase tracking-widest">LENGTH</span>
+                  <span className="font-mono font-black text-xs sm:text-sm text-white mt-0.5 block telemetry-readout">{circuitSpec.length}</span>
                 </div>
-                <div className="bg-neutral-900/80 border border-neutral-800 rounded-lg p-2 sm:p-2.5 text-center">
-                  <span className="block text-[10px] font-bold text-neutral-500 uppercase tracking-widest">TURNS</span>
-                  <span className="font-mono font-black text-xs sm:text-sm text-white mt-0.5 block">{circuitSpec.turns}</span>
+                <div className="bg-neutral-900/90 border border-white/10 rounded-lg p-2 sm:p-2.5 text-center">
+                  <span className="block text-[9px] font-mono font-bold text-neutral-500 uppercase tracking-widest">TURNS</span>
+                  <span className="font-mono font-black text-xs sm:text-sm text-white mt-0.5 block telemetry-readout">{circuitSpec.turns}</span>
                 </div>
-                <div className="bg-neutral-900/80 border border-neutral-800 rounded-lg p-2 sm:p-2.5 text-center">
-                  <span className="block text-[10px] font-bold text-neutral-500 uppercase tracking-widest">LAPS</span>
-                  <span className="font-mono font-black text-xs sm:text-sm text-white mt-0.5 block">{circuitSpec.laps}</span>
+                <div className="bg-neutral-900/90 border border-white/10 rounded-lg p-2 sm:p-2.5 text-center">
+                  <span className="block text-[9px] font-mono font-bold text-neutral-500 uppercase tracking-widest">LAPS</span>
+                  <span className="font-mono font-black text-xs sm:text-sm text-white mt-0.5 block telemetry-readout">{circuitSpec.laps}</span>
                 </div>
-                <div className="bg-neutral-900/80 border border-neutral-800 rounded-lg p-2 sm:p-2.5 text-center">
-                  <span className="block text-[10px] font-bold text-neutral-500 uppercase tracking-widest">RECORD</span>
-                  <span className="font-mono font-black text-xs sm:text-xs text-red-400 mt-0.5 block truncate" title={circuitSpec.lapRecord || 'Official'}>
+                <div className="bg-neutral-900/90 border border-white/10 rounded-lg p-2 sm:p-2.5 text-center">
+                  <span className="block text-[9px] font-mono font-bold text-neutral-500 uppercase tracking-widest">RECORD</span>
+                  <span className="font-mono font-black text-xs sm:text-xs text-red-400 mt-0.5 block truncate telemetry-readout" title={circuitSpec.lapRecord || 'Official'}>
                     {circuitSpec.lapRecord ? circuitSpec.lapRecord.split(' ')[0] : 'N/A'}
                   </span>
                 </div>

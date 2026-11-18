@@ -19,7 +19,7 @@
 ## II. Entry Console, Bento Pit Wall Dashboard & Command Palette
 
 - [x] **Task 06:** Overhaul `LandingPage.tsx` into an F1 Pit Wall Entry Console with a realistic 5-pod FIA Start Gantry housing, live season status ribbon, and categorized Bento telemetry module cards
-- [ ] **Task 07:** Overhaul `DashboardPage.tsx` Season Pulse KPI strip and Next Grand Prix Hero Bento Hub with telemetry HUD readouts, circuit spec badges, and integrated track-map mode controls
+- [x] **Task 07:** Overhaul `DashboardPage.tsx` Season Pulse KPI strip and Next Grand Prix Hero Bento Hub with telemetry HUD readouts, circuit spec badges, and integrated track-map mode controls
 - [ ] **Task 08:** Upgrade `DashboardPage.tsx` Title Fight Duel & Last Race Podium Bento panels plus `DriverStandingsList.tsx`, `TeamCard.tsx`, and `RaceAnalyticsCard.tsx` with constructor livery rails and gap-to-leader delta pills
 - [ ] **Task 09:** Polish `CommandPalette.tsx` modal with a Pit Wall HUD header, category filter pills (`All`, `Pages`, `Drivers`, `Teams`, `Circuits`), constructor color accents, and keyboard navigation hints
 

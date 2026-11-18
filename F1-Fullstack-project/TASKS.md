@@ -11,7 +11,7 @@
 - [x] **Task 02:** Harden `setup_observability()` with BOM-safe `.env` loading (`utf-8-sig`), test-mode isolation, and resilient `stderr` fallback when `logs/app.log` is locked or read-only
 - [x] **Task 03:** Fix CIDR subnet matching (`ipaddress.ip_network`) for `TRUSTED_PROXIES` and enforce strict IP validation against `X-Real-IP` / `X-Forwarded-For` spoofing in `Backend/config/limiter.py`
 - [x] **Task 04:** Harden `require_api_key` in `Backend/utils/auth.py` to block `.env.example` placeholder secrets (`replace_with_*`) and enforce minimum entropy/length bounds
-- [ ] **Task 05:** Fix WebSocket `/ws/livetiming` per-IP connection tracking behind trusted reverse proxies, close pre-accept slot race, and clean up IP counters on dead-socket eviction
+- [x] **Task 05:** Fix WebSocket `/ws/livetiming` per-IP connection tracking behind trusted reverse proxies, close pre-accept slot race, and clean up IP counters on dead-socket eviction
 - [ ] **Task 06:** Bound SignalR client WebSocket frame sizes (`max_size`) and replace unbounded `zlib.decompress` with `max_length`-guarded decompression in `livetiming_service.py`
 - [ ] **Task 07:** Patch path traversal, SQLite write exposure, cache-key/glob injection, and unvalidated SignalR `recording_url` origins across `canonical_circuits.py`, `standings_db.py`, `cache.py`, `scraper.py`, and `signalr_parsers.py`
 - [ ] **Task 08:** Tighten FastAPI production CORS policy, redact internal infrastructure URLs on `/health` and `/`, sanitize upstream OpenF1 error reflections, and prevent HTTP 200 error payload caching (`Cache-Control: no-store`)

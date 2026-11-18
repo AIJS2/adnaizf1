@@ -24,7 +24,7 @@ from websockets.exceptions import (
 )
 from websockets.sync.client import connect as ws_connect
 
-from config.limiter import limiter
+from config.limiter import limiter, resolve_client_ip
 from services.fastf1_safe import clean_nans, load_event_schedule
 from services.livetiming_service import LiveTimingState
 from services.signalr_parsers import FINISHED_SESSION_STATUSES, format_weather
@@ -36,6 +36,8 @@ _state = LiveTimingState()
 _state.is_live = False
 _connected_clients: set[WebSocket] = set()
 _client_ip_counts: dict[str, int] = {}
+_client_ips: dict[WebSocket, str] = {}
+_clients_lock = threading.Lock()
 _signalr_thread: threading.Thread | None = None
 _signalr_running = False
 _signalr_connected = False
@@ -747,7 +749,8 @@ async def _broadcast_loop(initial_status: str) -> None:
                 if isinstance(res, Exception)
             }
             if disconnected:
-                _connected_clients.difference_update(disconnected)
+                for dead_ws in disconnected:
+                    _unregister_ws_client(dead_ws)
 
         if not _connected_clients:
             break
@@ -798,7 +801,34 @@ def _is_allowed_ws_origin(websocket: WebSocket) -> bool:
 
 def _ws_client_ip(websocket: WebSocket) -> str:
     client = getattr(websocket, "client", None)
-    return str(getattr(client, "host", None) or "unknown")
+    peer = str(getattr(client, "host", None) or "unknown")
+    return resolve_client_ip(peer, websocket.headers)
+
+
+def _try_register_ws_client(
+    websocket: WebSocket, client_ip: str, *, enforce_ip_limit: bool
+) -> bool:
+    with _clients_lock:
+        if len(_connected_clients) >= MAX_WS_CLIENTS:
+            return False
+        if enforce_ip_limit and _client_ip_counts.get(client_ip, 0) >= MAX_WS_PER_IP:
+            return False
+        _connected_clients.add(websocket)
+        _client_ips[websocket] = client_ip
+        _client_ip_counts[client_ip] = _client_ip_counts.get(client_ip, 0) + 1
+        return True
+
+
+def _unregister_ws_client(websocket: WebSocket) -> None:
+    with _clients_lock:
+        _connected_clients.discard(websocket)
+        client_ip = _client_ips.pop(websocket, None)
+        if client_ip is not None:
+            remaining_for_ip = _client_ip_counts.get(client_ip, 1) - 1
+            if remaining_for_ip <= 0:
+                _client_ip_counts.pop(client_ip, None)
+            else:
+                _client_ip_counts[client_ip] = remaining_for_ip
 
 
 @router.websocket("/ws/livetiming")
@@ -811,20 +841,19 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
 
     client_ip = _ws_client_ip(websocket)
     is_test = _is_test_environment()
-    if len(_connected_clients) >= MAX_WS_CLIENTS or (
-        not is_test and _client_ip_counts.get(client_ip, 0) >= MAX_WS_PER_IP
+    if not _try_register_ws_client(
+        websocket, client_ip, enforce_ip_limit=not is_test
     ):
         await websocket.close(code=1013, reason="Try Again Later")
         return
 
-    await websocket.accept()
-    if len(_connected_clients) >= MAX_WS_CLIENTS:
-        await websocket.close(code=1013, reason="Try Again Later")
-        return
+    try:
+        await websocket.accept()
+    except Exception:
+        _unregister_ws_client(websocket)
+        raise
 
     _cancel_signalr_stop()
-    _connected_clients.add(websocket)
-    _client_ip_counts[client_ip] = _client_ip_counts.get(client_ip, 0) + 1
 
     need_signalr_wait = False
     async with _init_lock:
@@ -875,12 +904,7 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
     except (WebSocketDisconnect, Exception):
         pass
     finally:
-        _connected_clients.discard(websocket)
-        remaining_for_ip = _client_ip_counts.get(client_ip, 1) - 1
-        if remaining_for_ip <= 0:
-            _client_ip_counts.pop(client_ip, None)
-        else:
-            _client_ip_counts[client_ip] = remaining_for_ip
+        _unregister_ws_client(websocket)
         logger.info("Client disconnected from Live Timing")
         if not _connected_clients:
             _schedule_signalr_stop()

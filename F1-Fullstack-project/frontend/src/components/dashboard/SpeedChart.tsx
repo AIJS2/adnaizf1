@@ -11,6 +11,9 @@ export interface SpeedChartProps {
   activeDistance?: number | null;
 }
 
+const SPEED_ICON = <Gauge className="text-blue-500" />;
+const AUTO_DOMAIN: [string, string] = ['auto', 'auto'];
+
 const SpeedChart: React.FC<SpeedChartProps> = ({
   data,
   drivers,
@@ -21,10 +24,10 @@ const SpeedChart: React.FC<SpeedChartProps> = ({
   return (
     <TelemetryChart
       title="Speed Profile"
-      icon={<Gauge className="text-blue-500"/>}
+      icon={SPEED_ICON}
       data={data}
       dataKeys="speed_{drv}"
-      domain={['auto', 'auto']}
+      domain={AUTO_DOMAIN}
       drivers={drivers}
       driverStyles={driverStyles}
       setActiveDistance={setActiveDistance}
@@ -34,4 +37,4 @@ const SpeedChart: React.FC<SpeedChartProps> = ({
   );
 };
 
-export default SpeedChart;
+export default React.memo(SpeedChart);

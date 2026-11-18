@@ -1,5 +1,5 @@
 // src/TelemetryTab
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { API_URL } from '../../config';
 import { 
   Activity, RefreshCw, AlertTriangle, Zap, 
@@ -268,6 +268,54 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
   };
 
   const [activeDistance, setActiveDistance] = useState<number | null>(null);
+  const distanceRafRef = useRef<number | null>(null);
+  const pendingDistanceRef = useRef<number | null>(null);
+
+  const handleActiveDistance = useCallback((next: number | null) => {
+    pendingDistanceRef.current = next;
+    if (next === null) {
+      if (distanceRafRef.current !== null) {
+        window.cancelAnimationFrame(distanceRafRef.current);
+        distanceRafRef.current = null;
+      }
+      setActiveDistance((prev) => (prev === null ? prev : null));
+      return;
+    }
+    if (typeof window.requestAnimationFrame !== 'function') {
+      setActiveDistance((prev) => (prev === next ? prev : next));
+      return;
+    }
+    if (distanceRafRef.current !== null) return;
+    distanceRafRef.current = window.requestAnimationFrame(() => {
+      distanceRafRef.current = null;
+      const target = pendingDistanceRef.current;
+      setActiveDistance((prev) => (prev === target ? prev : target));
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (distanceRafRef.current !== null) {
+        window.cancelAnimationFrame(distanceRafRef.current);
+        distanceRafRef.current = null;
+      }
+    };
+  }, []);
+
+  const driverStyles = useMemo(
+    () => (telemetryData ? buildDriverStyles(telemetryData.drivers, telemetryData.driver_info) : {}),
+    [telemetryData]
+  );
+
+  const circuitInfo = useMemo(
+    () => ({
+      round,
+      country: raceInfo?.country,
+      location: raceInfo?.location,
+      name: raceInfo?.name,
+    }),
+    [round, raceInfo?.country, raceInfo?.location, raceInfo?.name]
+  );
 
   // Removed auto-fetch useEffect to prevent heavy requests on every click
 
@@ -502,12 +550,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
               drivers={telemetryData.drivers} 
               driver_info={telemetryData.driver_info} 
               activeDistance={activeDistance}
-              circuitInfo={{
-                round,
-                country: raceInfo?.country,
-                location: raceInfo?.location,
-                name: raceInfo?.name,
-              }}
+              circuitInfo={circuitInfo}
             />
 
             {/* Stats Cards */}
@@ -565,35 +608,29 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
             </div>
 
             {/* Synchronized Telemetry Traces */}
-            {(() => {
-              const driverStyles = buildDriverStyles(telemetryData.drivers, telemetryData.driver_info);
-
-              return (
-                <div className="space-y-6">
-                  <SpeedChart
-                    data={telemetryData.telemetry}
-                    drivers={telemetryData.drivers}
-                    driverStyles={driverStyles}
-                    setActiveDistance={setActiveDistance}
-                    activeDistance={activeDistance}
-                  />
-                  <ThrottleChart
-                    data={telemetryData.telemetry}
-                    drivers={telemetryData.drivers}
-                    driverStyles={driverStyles}
-                    setActiveDistance={setActiveDistance}
-                    activeDistance={activeDistance}
-                  />
-                  <TimeDeltaChart
-                    data={telemetryData.telemetry}
-                    drivers={telemetryData.drivers}
-                    driverStyles={driverStyles}
-                    setActiveDistance={setActiveDistance}
-                    activeDistance={activeDistance}
-                  />
-                </div>
-              );
-            })()}
+            <div className="space-y-6">
+              <SpeedChart
+                data={telemetryData.telemetry}
+                drivers={telemetryData.drivers}
+                driverStyles={driverStyles}
+                setActiveDistance={handleActiveDistance}
+                activeDistance={activeDistance}
+              />
+              <ThrottleChart
+                data={telemetryData.telemetry}
+                drivers={telemetryData.drivers}
+                driverStyles={driverStyles}
+                setActiveDistance={handleActiveDistance}
+                activeDistance={activeDistance}
+              />
+              <TimeDeltaChart
+                data={telemetryData.telemetry}
+                drivers={telemetryData.drivers}
+                driverStyles={driverStyles}
+                setActiveDistance={handleActiveDistance}
+                activeDistance={activeDistance}
+              />
+            </div>
 
           </div>
         </div>

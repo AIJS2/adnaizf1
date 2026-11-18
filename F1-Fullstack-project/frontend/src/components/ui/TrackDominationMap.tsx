@@ -201,6 +201,48 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
       .join(' ');
   }, [circuitGeom, mappedTelemetry, maxY, minY]);
 
+  const polylines = React.useMemo(() => {
+    const flip = (y: number) => maxY + minY - y;
+    const rawLines: { driver: string; points: string[] }[] = [];
+    let currentLine: { driver: string; points: string[] } | null = null;
+    let prevPoint: string | null = null;
+
+    const flushLine = () => {
+      if (currentLine) {
+        if (prevPoint && currentLine.points[currentLine.points.length - 1] !== prevPoint) {
+          currentLine.points.push(prevPoint);
+        }
+        rawLines.push(currentLine);
+        currentLine = null;
+      }
+    };
+
+    mappedTelemetry.forEach((d) => {
+      if (d.x === undefined || d.y === undefined || isNaN(d.x) || isNaN(d.y)) return;
+      const dominant = d.dominant_driver;
+      if (!dominant) return;
+
+      const pt = `${d.x},${flip(d.y).toFixed(2)}`;
+
+      if (!currentLine || currentLine.driver !== dominant) {
+        flushLine();
+        currentLine = {
+          driver: dominant,
+          points: [prevPoint ?? pt, pt],
+        };
+      } else {
+        currentLine.points.push(pt);
+      }
+      prevPoint = pt;
+    });
+    flushLine();
+
+    return rawLines.map((line) => ({
+      driver: line.driver,
+      pointsStr: line.points.join(' '),
+    }));
+  }, [mappedTelemetry, maxY, minY]);
+
   const placeTooltip = React.useCallback(() => {
     const tooltip = tooltipRef.current;
     if (!tooltip) return;
@@ -288,40 +330,6 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
       mappedTelemetry.find((d) => d.distance >= activeDistance) ||
       null;
   }
-
-  const polylines: { driver: string; points: string[] }[] = [];
-  let currentLine: { driver: string; points: string[] } | null = null;
-  let prevPoint: string | null = null;
-
-  const flushLine = () => {
-    if (currentLine) {
-      if (prevPoint && currentLine.points[currentLine.points.length - 1] !== prevPoint) {
-        currentLine.points.push(prevPoint);
-      }
-      polylines.push(currentLine);
-      currentLine = null;
-    }
-  };
-
-  mappedTelemetry.forEach((d) => {
-    if (d.x === undefined || d.y === undefined || isNaN(d.x) || isNaN(d.y)) return;
-    const dominant = d.dominant_driver;
-    if (!dominant) return;
-
-    const pt = `${d.x},${flipY(d.y).toFixed(2)}`;
-
-    if (!currentLine || currentLine.driver !== dominant) {
-      flushLine();
-      currentLine = {
-        driver: dominant,
-        points: [prevPoint ?? pt, pt],
-      };
-    } else {
-      currentLine.points.push(pt);
-    }
-    prevPoint = pt;
-  });
-  flushLine();
 
   const trackPointer = (clientX: number, clientY: number) => {
     pointerRef.current = { x: clientX, y: clientY };
@@ -418,7 +426,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
                   }}
                 >
                   <polyline
-                    points={line.points.join(' ')}
+                    points={line.pointsStr}
                     stroke={style.color}
                     strokeWidth={glowStrokeWidth}
                     strokeLinecap="round"
@@ -429,7 +437,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
                     style={{ transition: 'opacity 160ms ease' }}
                   />
                   <polyline
-                    points={line.points.join(' ')}
+                    points={line.pointsStr}
                     stroke={style.color}
                     strokeWidth={baseStrokeWidth * 0.78}
                     strokeDasharray={style.strokeDasharray}
@@ -441,7 +449,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
                     style={{ transition: 'opacity 160ms ease' }}
                   />
                   <polyline
-                    points={line.points.join(' ')}
+                    points={line.pointsStr}
                     stroke="rgba(0,0,0,0)"
                     strokeWidth={baseStrokeWidth * 1.25}
                     strokeLinecap="round"
@@ -654,4 +662,4 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
   );
 };
 
-export default TrackDominationMap;
+export default React.memo(TrackDominationMap);

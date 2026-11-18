@@ -11,6 +11,9 @@ export interface ThrottleChartProps {
   activeDistance?: number | null;
 }
 
+const THROTTLE_ICON = <Zap className="text-orange-500" />;
+const THROTTLE_DOMAIN: [number, number] = [0, 105];
+
 const ThrottleChart: React.FC<ThrottleChartProps> = ({
   data,
   drivers,
@@ -21,10 +24,10 @@ const ThrottleChart: React.FC<ThrottleChartProps> = ({
   return (
     <TelemetryChart
       title="Throttle Application"
-      icon={<Zap className="text-orange-500"/>}
+      icon={THROTTLE_ICON}
       data={data}
       dataKeys="throttle_{drv}"
-      domain={[0, 105]}
+      domain={THROTTLE_DOMAIN}
       drivers={drivers}
       driverStyles={driverStyles}
       setActiveDistance={setActiveDistance}
@@ -33,4 +36,4 @@ const ThrottleChart: React.FC<ThrottleChartProps> = ({
   );
 };
 
-export default ThrottleChart;
+export default React.memo(ThrottleChart);

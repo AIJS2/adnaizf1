@@ -91,10 +91,17 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
             margin={{ top: 5, right: 20, left: 0, bottom: 5 }}
             onMouseMove={(chartState: { activeLabel?: number | string } | null) => {
               if (chartState && chartState.activeLabel !== undefined) {
-                setActiveDistance(Number(chartState.activeLabel));
+                const next = Number(chartState.activeLabel);
+                if (Number.isFinite(next) && next !== activeDistance) {
+                  setActiveDistance(next);
+                }
               }
             }}
-            onMouseLeave={() => setActiveDistance(null)}
+            onMouseLeave={() => {
+              if (activeDistance !== null && activeDistance !== undefined) {
+                setActiveDistance(null);
+              }
+            }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
             <XAxis dataKey="distance" stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 11}} tickLine={false} axisLine={false} minTickGap={50} />
@@ -138,4 +145,4 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
   );
 };
 
-export default TelemetryChart;
+export default React.memo(TelemetryChart);

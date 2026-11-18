@@ -11,6 +11,9 @@ export interface TimeDeltaChartProps {
   activeDistance?: number | null;
 }
 
+const DELTA_ICON = <TrendingUp className="text-green-500" />;
+const AUTO_DOMAIN: [string, string] = ['auto', 'auto'];
+
 const TimeDeltaChart: React.FC<TimeDeltaChartProps> = ({
   data,
   drivers,
@@ -24,10 +27,10 @@ const TimeDeltaChart: React.FC<TimeDeltaChartProps> = ({
   return (
     <TelemetryChart
       title={`Time Delta (to ${drivers[0]})`}
-      icon={<TrendingUp className="text-green-500"/>}
+      icon={DELTA_ICON}
       data={data}
       dataKeys="delta_{drv}"
-      domain={['auto', 'auto']}
+      domain={AUTO_DOMAIN}
       drivers={drivers}
       driverStyles={driverStyles}
       setActiveDistance={setActiveDistance}
@@ -36,4 +39,4 @@ const TimeDeltaChart: React.FC<TimeDeltaChartProps> = ({
   );
 };
 
-export default TimeDeltaChart;
+export default React.memo(TimeDeltaChart);

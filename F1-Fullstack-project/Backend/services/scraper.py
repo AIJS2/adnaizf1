@@ -11,6 +11,30 @@ import httpx
 from bs4 import BeautifulSoup
 
 SCRAPE_CACHE_TTL_HOURS = int(os.environ.get("F1_SCRAPE_CACHE_TTL_HOURS", "24"))
+_MAX_SCRAPE_HTML_CHARS = 2_000_000
+_SCRAPER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+}
+_scraper_client: Optional[httpx.AsyncClient] = None
+
+
+def _get_scraper_client() -> httpx.AsyncClient:
+    global _scraper_client
+    if _scraper_client is None or _scraper_client.is_closed:
+        _scraper_client = httpx.AsyncClient(
+            timeout=10.0,
+            follow_redirects=True,
+            max_redirects=5,
+            headers=_SCRAPER_HEADERS,
+        )
+    return _scraper_client
+
+
+async def close_scraper_client() -> None:
+    global _scraper_client
+    if _scraper_client is not None and not _scraper_client.is_closed:
+        await _scraper_client.aclose()
+    _scraper_client = None
 
 FALLBACK_DIR = os.environ.get(
     "F1_SCRAPE_FALLBACK_DIR",
@@ -156,14 +180,14 @@ def _fallback_candidates(year: int):
     ]
 
 
-def _load_fallback(year: int):
-    """Load the fallback snapshot if present and not stale. Returns (teams, drivers)."""
+def _load_fallback(year: int, *, allow_stale: bool = False):
+    """Load the fallback snapshot if present (and fresh unless allow_stale=True)."""
     for path in _fallback_candidates(year):
         try:
             if not os.path.exists(path):
                 continue
             age_hours = (time.time() - os.path.getmtime(path)) / 3600.0
-            if age_hours > SCRAPE_CACHE_TTL_HOURS:
+            if not allow_stale and age_hours > SCRAPE_CACHE_TTL_HOURS:
                 logging.warning(
                     f"Fallback snapshot {path} is stale ({age_hours:.1f}h > "
                     f"{SCRAPE_CACHE_TTL_HOURS}h); ignoring."
@@ -251,57 +275,69 @@ async def apply_f1_official_standings(data: dict) -> dict:
     official_drivers: dict[str, float] = {}
     official_teams: dict[str, float] = {}
 
-    try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-            headers = {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            }
+    cached_teams, cached_drivers = await asyncio.to_thread(_load_fallback, year)
+    if cached_teams and cached_drivers:
+        official_teams = cached_teams
+        official_drivers = cached_drivers
+    else:
+        try:
+            client = _get_scraper_client()
             res_teams_task = client.get(
-                f"https://www.formula1.com/en/results/{year}/team", headers=headers
+                f"https://www.formula1.com/en/results/{year}/team"
             )
             res_drv_task = client.get(
-                f"https://www.formula1.com/en/results/{year}/drivers", headers=headers
+                f"https://www.formula1.com/en/results/{year}/drivers"
             )
             res_teams, res_drv = await asyncio.gather(res_teams_task, res_drv_task)
             res_teams.raise_for_status()
             res_drv.raise_for_status()
 
-        official_teams, official_drivers = await asyncio.to_thread(
-            _parse_scraped_tables, res_teams.text, res_drv.text
-        )
+            teams_html = res_teams.text
+            drv_html = res_drv.text
+            if (
+                len(teams_html) > _MAX_SCRAPE_HTML_CHARS
+                or len(drv_html) > _MAX_SCRAPE_HTML_CHARS
+            ):
+                raise ValueError("Scraped HTML exceeds 2MB safety cap")
 
-        if official_teams and official_drivers:
-            logging.info(
-                f"Live Scrape F1.com Success! Drivers: {len(official_drivers)}, Teams: {len(official_teams)}"
+            official_teams, official_drivers = await asyncio.to_thread(
+                _parse_scraped_tables, teams_html, drv_html
             )
-            await asyncio.to_thread(
-                _write_fallback, year, official_teams, official_drivers
-            )
-        else:
-            logging.warning(
-                f"Live Scrape F1.com returned empty tables for {year}; checking fallback."
+
+            if official_teams and official_drivers:
+                logging.info(
+                    f"Live Scrape F1.com Success! Drivers: {len(official_drivers)}, Teams: {len(official_teams)}"
+                )
+                await asyncio.to_thread(
+                    _write_fallback, year, official_teams, official_drivers
+                )
+            else:
+                logging.warning(
+                    f"Live Scrape F1.com returned empty tables for {year}; checking stale fallback."
+                )
+                fallback_teams, fallback_drivers = await asyncio.to_thread(
+                    lambda: _load_fallback(year, allow_stale=True)
+                )
+                if fallback_teams or fallback_drivers:
+                    official_teams = fallback_teams or official_teams
+                    official_drivers = fallback_drivers or official_drivers
+
+        except Exception as e:
+            logging.error(
+                f"Live Scrape failed for {year}, trying local fallback. Error: {e}",
+                exc_info=True,
             )
             fallback_teams, fallback_drivers = await asyncio.to_thread(
-                _load_fallback, year
+                lambda: _load_fallback(year, allow_stale=True)
             )
-            if fallback_teams or fallback_drivers:
+            if fallback_teams is not None or fallback_drivers is not None:
                 official_teams = fallback_teams or official_teams
                 official_drivers = fallback_drivers or official_drivers
-
-    except Exception as e:
-        logging.error(
-            f"Live Scrape failed for {year}, trying local fallback. Error: {e}",
-            exc_info=True,
-        )
-        fallback_teams, fallback_drivers = await asyncio.to_thread(_load_fallback, year)
-        if fallback_teams is not None or fallback_drivers is not None:
-            official_teams = fallback_teams or official_teams
-            official_drivers = fallback_drivers or official_drivers
-        else:
-            logging.error(
-                f"No usable fallback standings for {year} in any of: "
-                f"{_fallback_candidates(year)}"
-            )
+            else:
+                logging.error(
+                    f"No usable fallback standings for {year} in any of: "
+                    f"{_fallback_candidates(year)}"
+                )
 
     if not official_teams and not official_drivers:
         data["standings_source"] = "fastf1"

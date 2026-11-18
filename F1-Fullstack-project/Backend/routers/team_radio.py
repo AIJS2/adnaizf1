@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -21,6 +24,7 @@ logger = logging.getLogger(__name__)
 OPENF1_TEAM_RADIO_URL = "https://api.openf1.org/v1/team_radio"
 OPENF1_SESSIONS_URL = "https://api.openf1.org/v1/sessions"
 OPENF1_TIMEOUT_SECONDS = 4.0
+RADIO_MICROCACHE_TTL_SECONDS = 12.0
 
 UNAVAILABLE_WARNING = (
     "Real-time team radio requires a paid OpenF1 subscription while a session "
@@ -28,6 +32,42 @@ UNAVAILABLE_WARNING = (
 )
 
 _http_client: Optional[httpx.AsyncClient] = None
+_radio_microcache_guard = threading.Lock()
+_radio_microcache: dict[tuple[str, Optional[int]], tuple[float, Dict[str, Any]]] = {}
+_radio_inflight_locks: dict[tuple[int, str, Optional[int]], asyncio.Lock] = {}
+
+
+def _microcache_enabled() -> bool:
+    if os.environ.get("RADIO_MICROCACHE_FORCE", "").lower() == "true":
+        return True
+    return os.environ.get("ENVIRONMENT", "development").lower() not in (
+        "test",
+        "testing",
+    )
+
+
+def clear_radio_microcache() -> None:
+    with _radio_microcache_guard:
+        _radio_microcache.clear()
+
+
+def _get_radio_inflight_lock(
+    session_key_str: str, driver_number: Optional[int]
+) -> asyncio.Lock:
+    loop_id = id(asyncio.get_running_loop())
+    lock_key = (loop_id, session_key_str, driver_number)
+    with _radio_microcache_guard:
+        lock = _radio_inflight_locks.get(lock_key)
+        if lock is None:
+            if len(_radio_inflight_locks) > 256:
+                evictable = [
+                    k for k, lk in _radio_inflight_locks.items() if not lk.locked()
+                ][:128]
+                for k in evictable:
+                    _radio_inflight_locks.pop(k, None)
+            lock = asyncio.Lock()
+            _radio_inflight_locks[lock_key] = lock
+        return lock
 
 
 def _get_radio_client() -> httpx.AsyncClient:
@@ -259,63 +299,85 @@ async def get_team_radio(
     params: Dict[str, Any] = {}
     if driver_number is not None:
         params["driver_number"] = driver_number
-    params["session_key"] = session_key or "latest"
+    session_key_norm = session_key or "latest"
+    params["session_key"] = session_key_norm
+    cache_key = (session_key_norm, driver_number)
 
     if openf1_service.paywall_active():
         cached = _cached_radio_response(
-            params["session_key"],
+            session_key_norm,
             driver_number,
             "OpenF1 live-session paywall is active; using the latest SignalR radio captures.",
         )
         if cached:
             return cached
-        return _unavailable_response(params["session_key"])
+        return _unavailable_response(session_key_norm)
 
-    try:
-        result = await asyncio.wait_for(
-            _fetch_openf1(params),
-            timeout=OPENF1_TIMEOUT_SECONDS,
-        )
-    except (asyncio.TimeoutError, httpx.RequestError, httpx.HTTPStatusError, ValueError) as e:
-        logger.warning(
-            "OpenF1 team_radio request failed: %s: %s. Trying SignalR cache.",
-            type(e).__name__,
-            e,
-        )
-        cached = _cached_radio_response(
-            params.get("session_key"),
-            driver_number,
-            f"OpenF1 request failed ({type(e).__name__}); using the latest SignalR radio captures.",
-        )
-        if cached:
-            return cached
-        return _empty_response(
-            params.get("session_key"),
-            "External API offline or returned error.",
-        )
-    except Exception as e:  # noqa: BLE001
-        logger.exception("Unexpected team_radio failure: %s", e)
-        cached = _cached_radio_response(
-            params.get("session_key"),
-            driver_number,
-            "OpenF1 request failed; using the latest SignalR radio captures.",
-        )
-        if cached:
-            return cached
-        return _empty_response(
-            params.get("session_key"),
-            "External API offline or returned error.",
-        )
+    if _microcache_enabled():
+        with _radio_microcache_guard:
+            entry = _radio_microcache.get(cache_key)
+            if entry is not None and (time.monotonic() - entry[0]) < RADIO_MICROCACHE_TTL_SECONDS:
+                return dict(entry[1])
 
-    if result.get("status") == "unavailable_subscription":
-        session_used = result.get("session_used") or params.get("session_key")
-        cached = _cached_radio_response(
-            session_used,
-            driver_number,
-            "OpenF1 live-session paywall is active; using the latest SignalR radio captures.",
-        )
-        if cached:
-            return cached
-        return _unavailable_response(session_used)
+    inflight_lock = _get_radio_inflight_lock(session_key_norm, driver_number)
+    async with inflight_lock:
+        if _microcache_enabled():
+            with _radio_microcache_guard:
+                entry = _radio_microcache.get(cache_key)
+                if entry is not None and (time.monotonic() - entry[0]) < RADIO_MICROCACHE_TTL_SECONDS:
+                    return dict(entry[1])
 
-    return result
+        try:
+            result = await asyncio.wait_for(
+                _fetch_openf1(params),
+                timeout=OPENF1_TIMEOUT_SECONDS,
+            )
+        except (asyncio.TimeoutError, httpx.RequestError, httpx.HTTPStatusError, ValueError) as e:
+            logger.warning(
+                "OpenF1 team_radio request failed: %s: %s. Trying SignalR cache.",
+                type(e).__name__,
+                e,
+            )
+            cached = _cached_radio_response(
+                params.get("session_key"),
+                driver_number,
+                f"OpenF1 request failed ({type(e).__name__}); using the latest SignalR radio captures.",
+            )
+            if cached:
+                return cached
+            return _empty_response(
+                params.get("session_key"),
+                "External API offline or returned error.",
+            )
+        except Exception as e:  # noqa: BLE001
+            logger.exception("Unexpected team_radio failure: %s", e)
+            cached = _cached_radio_response(
+                params.get("session_key"),
+                driver_number,
+                "OpenF1 request failed; using the latest SignalR radio captures.",
+            )
+            if cached:
+                return cached
+            return _empty_response(
+                params.get("session_key"),
+                "External API offline or returned error.",
+            )
+
+        if result.get("status") == "unavailable_subscription":
+            session_used = result.get("session_used") or params.get("session_key")
+            cached = _cached_radio_response(
+                session_used,
+                driver_number,
+                "OpenF1 live-session paywall is active; using the latest SignalR radio captures.",
+            )
+            if cached:
+                return cached
+            return _unavailable_response(session_used)
+
+        if _microcache_enabled() and result.get("status") == "success":
+            with _radio_microcache_guard:
+                if len(_radio_microcache) > 128:
+                    _radio_microcache.clear()
+                _radio_microcache[cache_key] = (time.monotonic(), dict(result))
+
+        return result

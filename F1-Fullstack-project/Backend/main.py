@@ -69,12 +69,14 @@ from routers.system import router as system_router  # noqa: E402
 from routers.team_radio import close_radio_client, router as team_radio_router  # noqa: E402
 from routers.telemetry import router as telemetry_router  # noqa: E402
 from services.openf1_service import close_client as close_openf1_client  # noqa: E402
+from services.scraper import close_scraper_client  # noqa: E402
 
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     yield
     await close_radio_client()
+    await close_scraper_client()
     await asyncio.to_thread(shutdown_livetiming)
     await asyncio.to_thread(close_openf1_client)
 

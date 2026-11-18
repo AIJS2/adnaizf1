@@ -365,9 +365,10 @@ const OverlayLivePage: React.FC = () => {
                 <MonitorPlay size={13} className="text-red-400" />
                 <span className="truncate">Circuit Map</span>
               </div>
-              <div className="flex shrink-0 items-center gap-[0.7vh] text-[0.9vh] font-black uppercase tracking-[0.16em] text-white/75">
+              <div role="group" aria-label="Overlay map options" className="flex shrink-0 items-center gap-[0.7vh] text-[0.9vh] font-black uppercase tracking-[0.16em] text-white/75">
                 <button
                   type="button"
+                  aria-pressed={satelliteView}
                   onClick={() => setSatelliteView((prev) => !prev)}
                   className={`rounded-sm border px-[0.55vh] py-[0.15vh] transition ${
                     satelliteView
@@ -379,6 +380,7 @@ const OverlayLivePage: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showCorners}
                   onClick={() => setShowCorners((prev) => !prev)}
                   className={`rounded-sm border px-[0.55vh] py-[0.15vh] transition ${
                     showCorners

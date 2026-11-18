@@ -618,101 +618,106 @@ const BingoPage = () => {
           {/* Card top edge glow */}
           <span className="pointer-events-none absolute -top-px left-1/2 -translate-x-1/2 h-px w-2/3 bg-linear-to-r from-transparent via-red-500/60 to-transparent" />
 
-          {card.map((event, index) => {
-            const isMarked = marked.has(index);
-            const isFree = index === freeIndex && event !== null && event.id === 'free-lights-out';
-            const isCustom = event !== null && event.id.startsWith('custom-');
-            const isEmpty = event === null;
-            const inWinningLine = progress.highlighted.has(index);
-            const weight: BingoWeight = isEmpty ? 'common' : event.weight;
-            const tier = TIER_STYLES[weight];
-            const Icon = isEmpty ? Plus : eventIcon(event.label, isFree, isCustom);
-            const isEditing = builderFor === index;
+          {Array.from({ length: size }, (_, rowIdx) => (
+            <div key={rowIdx} role="row" className="contents">
+              {card.slice(rowIdx * size, (rowIdx + 1) * size).map((event, colIdx) => {
+                const index = rowIdx * size + colIdx;
+                const isMarked = marked.has(index);
+                const isFree = index === freeIndex && event !== null && event.id === 'free-lights-out';
+                const isCustom = event !== null && event.id.startsWith('custom-');
+                const isEmpty = event === null;
+                const inWinningLine = progress.highlighted.has(index);
+                const weight: BingoWeight = isEmpty ? 'common' : event.weight;
+                const tier = TIER_STYLES[weight];
+                const Icon = isEmpty ? Plus : eventIcon(event.label, isFree, isCustom);
+                const isEditing = builderFor === index;
 
-            return (
-              <button
-                key={`${event?.id ?? 'empty'}-${index}`}
-                type="button"
-                role="gridcell"
-                aria-pressed={isMarked}
-                data-testid={`bingo-cell-${index}`}
-                onClick={() => toggleCell(index)}
-                className={`group relative aspect-square rounded-lg sm:rounded-xl border p-1.5 sm:p-3 flex flex-col justify-between text-left transition-all duration-200 cursor-pointer overflow-hidden ${
-                  isEmpty
-                    ? 'border-dashed border-neutral-800 bg-neutral-950/40 hover:border-violet-500/50 hover:bg-violet-950/20'
-                    : inWinningLine
-                      ? 'border-red-500/70 bg-red-600/20 shadow-[0_0_24px_rgba(225,6,0,0.3)]'
-                      : isMarked
-                        ? 'border-red-500/40 bg-red-600/10'
-                        : isFree
-                          ? 'border-neutral-700 bg-neutral-900/70'
-                          : 'border-neutral-800 bg-linear-to-br from-neutral-900/80 to-neutral-950/80 hover:border-neutral-600 hover:from-neutral-900 hover:to-neutral-900/60'
-                } ${isEditing ? 'ring-2 ring-violet-500/70' : ''}`}
-              >
-                {/* Circuit outline watermark */}
-                {circuitLookup && !isEmpty && (
-                  <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-neutral-400">
-                    <BingoCircuitBadge
-                      circuitLookup={circuitLookup}
-                      opacity={isMarked ? 0.35 : 0.16}
-                    />
-                  </span>
-                )}
+                return (
+                  <div key={`${event?.id ?? 'empty'}-${index}`} role="gridcell" className="contents">
+                    <button
+                      type="button"
+                      aria-pressed={isMarked}
+                      data-testid={`bingo-cell-${index}`}
+                      onClick={() => toggleCell(index)}
+                      className={`group relative aspect-square rounded-lg sm:rounded-xl border p-1.5 sm:p-3 flex flex-col justify-between text-left transition-all duration-200 cursor-pointer overflow-hidden ${
+                        isEmpty
+                          ? 'border-dashed border-neutral-800 bg-neutral-950/40 hover:border-violet-500/50 hover:bg-violet-950/20'
+                          : inWinningLine
+                            ? 'border-red-500/70 bg-red-600/20 shadow-[0_0_24px_rgba(225,6,0,0.3)]'
+                            : isMarked
+                              ? 'border-red-500/40 bg-red-600/10'
+                              : isFree
+                                ? 'border-neutral-700 bg-neutral-900/70'
+                                : 'border-neutral-800 bg-linear-to-br from-neutral-900/80 to-neutral-950/80 hover:border-neutral-600 hover:from-neutral-900 hover:to-neutral-900/60'
+                      } ${isEditing ? 'ring-2 ring-violet-500/70' : ''}`}
+                    >
+                      {/* Circuit outline watermark */}
+                      {circuitLookup && !isEmpty && (
+                        <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-neutral-400">
+                          <BingoCircuitBadge
+                            circuitLookup={circuitLookup}
+                            opacity={isMarked ? 0.35 : 0.16}
+                          />
+                        </span>
+                      )}
 
-                {/* Tier / status row */}
-                <span
-                  className={`relative hidden sm:flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider ${
-                    isMarked
-                      ? 'text-red-300/80'
-                      : isCustom
-                        ? 'text-violet-300/90'
-                        : isFree
-                          ? 'text-neutral-400'
-                          : isEmpty
-                            ? 'text-neutral-500'
-                            : 'text-neutral-500'
-                  }`}
-                >
-                  {!isEmpty && !isFree && (
-                    <span className={`w-1 h-1 rounded-full ${tier.dot}`} />
-                  )}
-                  {isEmpty ? 'Empty' : isFree ? 'Free' : isCustom ? 'You' : tier.label}
-                </span>
+                      {/* Tier / status row */}
+                      <span
+                        className={`relative hidden sm:flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider ${
+                          isMarked
+                            ? 'text-red-300/80'
+                            : isCustom
+                              ? 'text-violet-300/90'
+                              : isFree
+                                ? 'text-neutral-400'
+                                : isEmpty
+                                  ? 'text-neutral-500'
+                                  : 'text-neutral-500'
+                        }`}
+                      >
+                        {!isEmpty && !isFree && (
+                          <span className={`w-1 h-1 rounded-full ${tier.dot}`} />
+                        )}
+                        {isEmpty ? 'Empty' : isFree ? 'Free' : isCustom ? 'You' : tier.label}
+                      </span>
 
-                {/* Thematic icon */}
-                <span
-                  className={`relative self-end sm:self-start -mt-1 sm:mt-0 ${
-                    isMarked ? 'text-red-400/70' : isEmpty ? 'text-neutral-500' : 'text-neutral-400 group-hover:text-neutral-300'
-                  } transition-colors`}
-                >
-                  <Icon size={14} strokeWidth={2.4} />
-                </span>
+                      {/* Thematic icon */}
+                      <span
+                        className={`relative self-end sm:self-start -mt-1 sm:mt-0 ${
+                          isMarked ? 'text-red-400/70' : isEmpty ? 'text-neutral-500' : 'text-neutral-400 group-hover:text-neutral-300'
+                        } transition-colors`}
+                      >
+                        <Icon size={14} strokeWidth={2.4} />
+                      </span>
 
-                <span
-                  className={`relative text-[9px] leading-tight sm:text-xs sm:leading-snug font-bold ${
-                    isMarked
-                      ? 'text-white'
-                      : isEmpty
-                        ? 'text-neutral-500'
-                        : 'text-neutral-200 group-hover:text-white'
-                  }`}
-                >
-                  {isEmpty ? 'Tap to write…' : event.label}
-                </span>
+                      <span
+                        className={`relative text-[9px] leading-tight sm:text-xs sm:leading-snug font-bold ${
+                          isMarked
+                            ? 'text-white'
+                            : isEmpty
+                              ? 'text-neutral-500'
+                              : 'text-neutral-200 group-hover:text-white'
+                        }`}
+                      >
+                        {isEmpty ? 'Tap to write…' : event.label}
+                      </span>
 
-                {isMarked && (
-                  <motion.span
-                    initial={shouldReduceMotion ? false : { scale: 0.4, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                    className="absolute top-1 right-1 sm:top-2 sm:right-2 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-red-600 flex items-center justify-center"
-                  >
-                    <Check size={10} className="text-white" strokeWidth={3.5} />
-                  </motion.span>
-                )}
-              </button>
-            );
-          })}
+                      {isMarked && (
+                        <motion.span
+                          initial={shouldReduceMotion ? false : { scale: 0.4, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                          className="absolute top-1 right-1 sm:top-2 sm:right-2 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-red-600 flex items-center justify-center"
+                        >
+                          <Check size={10} className="text-white" strokeWidth={3.5} />
+                        </motion.span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         {/* --- Legend ---------------------------------------------------- */}

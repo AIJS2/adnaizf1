@@ -530,6 +530,7 @@ const LiveTimingPage: React.FC = () => {
 
                   <button
                     type="button"
+                    aria-pressed={simControls.isSafetyCar}
                     onClick={simControls.toggleSafetyCar}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] border transition-colors ${
                       simControls.isSafetyCar
@@ -543,6 +544,7 @@ const LiveTimingPage: React.FC = () => {
 
                   <button
                     type="button"
+                    aria-pressed={simControls.isRain}
                     onClick={simControls.toggleRain}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] border transition-colors ${
                       simControls.isRain
@@ -827,7 +829,7 @@ const LiveTimingPage: React.FC = () => {
                     ? `${trackCircuit.name.toUpperCase()} · TRACK MAP`
                     : 'TRACK MAP'}
                 </h3>
-                <div className="flex items-center gap-1 ml-auto">
+                <div role="group" aria-label="Track map view options" className="flex items-center gap-1 ml-auto">
                   {previewCircuit && (
                     <span className="shrink-0 rounded-xs border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-bold tracking-widest text-cyan-300">
                       NEXT ROUND
@@ -835,6 +837,7 @@ const LiveTimingPage: React.FC = () => {
                   )}
                   <button
                     type="button"
+                    aria-pressed={topDownView}
                     onClick={() => setTopDownView((prev) => !prev)}
                     className={`rounded-xs border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest transition ${
                       topDownView
@@ -847,6 +850,7 @@ const LiveTimingPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={satelliteView}
                     onClick={() => setSatelliteView((prev) => !prev)}
                     className={`rounded-xs border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest transition ${
                       satelliteView
@@ -859,6 +863,7 @@ const LiveTimingPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={showMapCorners}
                     onClick={() => setShowMapCorners((prev) => !prev)}
                     className={`rounded-xs border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest transition ${
                       showMapCorners

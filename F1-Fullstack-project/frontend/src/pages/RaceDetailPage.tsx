@@ -148,23 +148,39 @@ function RaceDetailPage() {
     navigate(`/race/${year}/${event.target.value}`);
   };
 
-  // Keyboard navigation: arrow keys cycle through tabs
+  // Keyboard navigation: arrow keys cycle through tabs without hijacking panel controls or CornerDetailCard
   useEffect(() => {
     const handler = (e: globalThis.KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      if (document.querySelector('[data-testid="corner-detail-card"]')) return;
+
       const target = e.target as HTMLElement | null;
-      if (target && typeof target.matches === 'function' && target.matches('input, textarea, select, [contenteditable="true"]')) {
-        return;
+      if (target && typeof target.matches === 'function') {
+        if (target.matches('input, textarea, select, audio, video, [contenteditable="true"]')) {
+          return;
+        }
+        if (typeof target.closest === 'function' && target.closest('#race-active-panel, [role="dialog"]')) {
+          return;
+        }
       }
       if (!availableTabs || availableTabs.length === 0) return;
       const currentIndex = availableTabs.indexOf(activeTab);
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        const nextIndex = (currentIndex + 1) % availableTabs.length;
-        setActiveTab(availableTabs[nextIndex]);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        const prevIndex = (currentIndex - 1 + availableTabs.length) % availableTabs.length;
-        setActiveTab(availableTabs[prevIndex]);
+      const nextIndex =
+        e.key === 'ArrowRight'
+          ? (currentIndex + 1) % availableTabs.length
+          : (currentIndex - 1 + availableTabs.length) % availableTabs.length;
+      const nextTab = availableTabs[nextIndex];
+      e.preventDefault();
+      setActiveTab(nextTab);
+
+      if (target && typeof target.closest === 'function' && target.closest('[data-race-tabs="true"]')) {
+        requestAnimationFrame(() => {
+          const nextBtn = document.querySelector<HTMLButtonElement>(
+            `[data-race-tab="${CSS.escape(nextTab)}"]`
+          );
+          nextBtn?.focus();
+        });
       }
     };
     window.addEventListener('keydown', handler);
@@ -461,14 +477,16 @@ function RaceDetailPage() {
           {sessionTabs.length > 0 && (
             <div>
               <h2 className="text-[11px] font-black text-neutral-500 uppercase tracking-[0.2em] mb-2 ml-2">Official Sessions</h2>
-              <div role="group" aria-label="Official Sessions" className="flex items-center gap-2 py-1.5 overflow-x-auto no-scrollbar">
+              <div role="group" aria-label="Official Sessions" data-race-tabs="true" className="flex items-center gap-2 py-1.5 overflow-x-auto no-scrollbar">
                 {sessionTabs.map(tab => {
                   const isActive = activeTab === tab;
                   return (
                     <button
                       key={tab}
                       type="button"
+                      data-race-tab={tab}
                       aria-pressed={isActive}
+                      aria-controls="race-active-panel"
                       onClick={() => setActiveTab(tab)}
                       className={`group flex items-center gap-2 py-2 px-4 text-xs font-bold uppercase tracking-wider whitespace-nowrap rounded-lg ${
                         isActive
@@ -488,14 +506,16 @@ function RaceDetailPage() {
           {telemetryTabs.length > 0 && (
             <div>
               <h2 className="text-[11px] font-black text-neutral-500 uppercase tracking-[0.2em] mb-2 ml-2">Data & Telemetry</h2>
-              <div role="group" aria-label="Data and Telemetry" className="flex flex-wrap items-center gap-2 py-1.5">
+              <div role="group" aria-label="Data and Telemetry" data-race-tabs="true" className="flex flex-wrap items-center gap-2 py-1.5">
                 {telemetryTabs.map(tab => {
                   const isActive = activeTab === tab;
                   return (
                     <button
                       key={tab}
                       type="button"
+                      data-race-tab={tab}
                       aria-pressed={isActive}
+                      aria-controls="race-active-panel"
                       onClick={() => setActiveTab(tab)}
                       className={`group flex items-center gap-2 py-2 px-4 text-xs font-bold uppercase tracking-wider whitespace-nowrap rounded-lg ${
                         isActive
@@ -514,7 +534,7 @@ function RaceDetailPage() {
         </section>
 
         {/* Main Content Area */}
-        <section className="mb-12">
+        <section id="race-active-panel" role="region" aria-label={activeTab ? `${activeTab} session details` : 'Session details'} className="mb-12">
           <div className="bg-neutral-900/40 backdrop-blur-xl border border-neutral-800/80 shadow-2xl rounded-lg overflow-hidden">
             <Suspense fallback={<div className="p-12 text-center text-neutral-400 font-mono motion-safe:animate-pulse">Loading session view…</div>}>
               {renderActiveContent()}

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import functools
+import ipaddress
 import logging
 import os
+from typing import Mapping
 
 from fastapi import Request
 from slowapi import Limiter
@@ -9,31 +12,91 @@ from slowapi.util import get_remote_address
 
 logger = logging.getLogger(__name__)
 
-_TRUSTED_PROXIES = frozenset(
-    p.strip() for p in os.getenv("TRUSTED_PROXIES", "").split(",") if p.strip()
-)
+_IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
+
+
+@functools.lru_cache(maxsize=16)
+def _parse_trusted_networks(raw: str) -> tuple[_IPNetwork, ...]:
+    networks: list[_IPNetwork] = []
+    for entry in raw.split(","):
+        token = entry.strip()
+        if not token:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(token, strict=False))
+        except ValueError:
+            logger.warning("Ignoring invalid TRUSTED_PROXIES entry: %r", token)
+    return tuple(networks)
+
+
+def _normalize_valid_ip(value: str) -> str | None:
+    candidate = value.strip()
+    if not candidate or len(candidate) > 64:
+        return None
+    try:
+        addr = ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return str(addr.ipv4_mapped)
+    return str(addr)
+
+
+def _ip_in_networks(ip_str: str, networks: tuple[_IPNetwork, ...]) -> bool:
+    norm = _normalize_valid_ip(ip_str)
+    if norm is None:
+        return False
+    addr = ipaddress.ip_address(norm)
+    return any(addr in net for net in networks)
+
+
+def resolve_client_ip(peer: str, headers: Mapping[str, str]) -> str:
+    """Resolve client IP from reverse-proxy headers only when peer is a trusted proxy."""
+    peer_clean = (peer or "").strip() or "unknown"
+    is_prod = os.getenv("ENVIRONMENT", "development").strip().lower() == "production"
+    raw_trusted = os.getenv("TRUSTED_PROXIES", "").strip()
+    trusted_nets = _parse_trusted_networks(raw_trusted)
+
+    if trusted_nets:
+        if not _ip_in_networks(peer_clean, trusted_nets):
+            return _normalize_valid_ip(peer_clean) or peer_clean
+    else:
+        if is_prod or peer_clean not in _LOOPBACK_HOSTS:
+            return _normalize_valid_ip(peer_clean) or peer_clean
+
+    real_ip = _normalize_valid_ip(headers.get("X-Real-IP") or headers.get("x-real-ip") or "")
+    if real_ip:
+        return real_ip
+
+    forwarded_for = (headers.get("X-Forwarded-For") or headers.get("x-forwarded-for") or "").strip()
+    if forwarded_for:
+        hops = [h.strip() for h in forwarded_for.split(",") if h.strip()]
+        if trusted_nets:
+            # Walk right-to-left and pick the rightmost untrusted valid IP to prevent XFF spoofing.
+            last_valid: str | None = None
+            for hop in reversed(hops):
+                valid_hop = _normalize_valid_ip(hop)
+                if valid_hop is None:
+                    continue
+                last_valid = valid_hop
+                if not _ip_in_networks(valid_hop, trusted_nets):
+                    return valid_hop
+            if last_valid:
+                return last_valid
+        else:
+            for hop in hops:
+                valid_hop = _normalize_valid_ip(hop)
+                if valid_hop is not None:
+                    return valid_hop
+
+    return _normalize_valid_ip(peer_clean) or peer_clean
 
 
 def get_real_client_ip(request: Request) -> str:
     """Resolve client IP from reverse-proxy headers only when peer is trusted."""
     peer = get_remote_address(request)
-    is_prod = os.getenv("ENVIRONMENT", "development").lower() == "production"
-
-    if _TRUSTED_PROXIES:
-        if peer not in _TRUSTED_PROXIES:
-            return peer
-    elif is_prod:
-        return peer
-
-    real_ip = request.headers.get("X-Real-IP", "").strip()
-    if real_ip:
-        return real_ip
-    forwarded_for = request.headers.get("X-Forwarded-For", "").strip()
-    if forwarded_for:
-        first_ip = forwarded_for.split(",")[0].strip()
-        if first_ip:
-            return first_ip
-    return peer
+    return resolve_client_ip(peer, request.headers)
 
 
 _raw_redis_url = os.getenv("REDIS_URL", "").strip()

@@ -266,6 +266,44 @@ class SecurityHardeningTests(unittest.TestCase):
                 ),
                 "203.0.113.99",
             )
+        # Untrusted external peer cannot spoof X-Forwarded-For even in development
+        self.assertEqual(
+            get_real_client_ip(
+                make_req({"X-Forwarded-For": "1.2.3.4"}, host="203.0.113.99")
+            ),
+            "203.0.113.99",
+        )
+        # Malformed X-Real-IP / X-Forwarded-For strings fall back safely to peer
+        self.assertEqual(
+            get_real_client_ip(
+                make_req({"X-Real-IP": "spoofed-bucket\n", "X-Forwarded-For": "not-an-ip"})
+            ),
+            "127.0.0.1",
+        )
+        # CIDR TRUSTED_PROXIES matches Docker bridge proxy and picks rightmost untrusted hop
+        with patch.dict(
+            os.environ,
+            {
+                "ENVIRONMENT": "production",
+                "TRUSTED_PROXIES": "127.0.0.1,172.16.0.0/12,10.0.0.0/8",
+            },
+            clear=False,
+        ):
+            self.assertEqual(
+                get_real_client_ip(
+                    make_req(
+                        {"X-Forwarded-For": "1.1.1.1, 198.51.100.42, 172.18.0.4"},
+                        host="172.18.0.4",
+                    )
+                ),
+                "198.51.100.42",
+            )
+            self.assertEqual(
+                get_real_client_ip(
+                    make_req({"X-Real-IP": "1.1.1.1"}, host="203.0.113.55")
+                ),
+                "203.0.113.55",
+            )
 
     def test_websocket_connection_limit_and_origin_validation(self):
         # 1. Rejects when MAX_WS_CLIENTS is reached with 1013 Try Again Later

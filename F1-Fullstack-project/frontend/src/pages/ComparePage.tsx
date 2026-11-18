@@ -710,9 +710,14 @@ const ComparePage = () => {
       const html2canvas = (await import('html2canvas')).default;
       const canvas = await html2canvas(el, { backgroundColor: '#0a0a0a', scale: 2 });
       const image = canvas.toDataURL('image/png');
+      const safeSlug = (raw?: string) =>
+        (raw || 'Driver')
+          .replace(/[^a-z0-9_-]+/gi, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 40) || 'Driver';
       const link = document.createElement('a');
       link.href = image;
-      link.download = `H2H_${driver1?.name}_vs_${driver2?.name}.png`;
+      link.download = `H2H_${safeSlug(driver1?.name)}_vs_${safeSlug(driver2?.name)}.png`;
       link.click();
     } catch (err: unknown) {
       console.error('Export failed', err);

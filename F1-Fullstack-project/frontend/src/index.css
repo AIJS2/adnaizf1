@@ -247,6 +247,7 @@
 
 @layer base {
   html {
+    @apply bg-tarmac;
     color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;

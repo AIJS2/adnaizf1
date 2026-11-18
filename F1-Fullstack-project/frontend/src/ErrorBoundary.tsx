@@ -36,17 +36,25 @@ export class GlobalErrorBoundary extends React.Component<ErrorBoundaryProps, Err
               Something on this page crashed. Reload to get back on track. If it keeps happening, the
               details below help pin down the cause.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-6 px-5 py-2.5 rounded-md bg-red-600 hover:bg-red-500 text-white font-bold transition-colors"
-            >
-              Reload Page
-            </button>
-            {this.state.error && (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-5 py-2.5 rounded-md bg-red-600 hover:bg-red-500 text-white font-bold transition-colors"
+              >
+                Reload Page
+              </button>
+              <a
+                href="/dashboard"
+                className="px-5 py-2.5 rounded-md border border-neutral-700 bg-neutral-900 hover:border-neutral-500 text-chalk font-bold transition-colors"
+              >
+                Return to Pit Wall
+              </a>
+            </div>
+            {import.meta.env.DEV && this.state.error && (
               <details className="mt-8 rounded-md border border-neutral-800 bg-neutral-950">
                 <summary className="cursor-pointer px-4 py-3 text-sm text-neutral-400 hover:text-chalk">
-                  Error details
+                  Error details (development only)
                 </summary>
                 <pre className="px-4 pb-4 text-xs text-red-300 whitespace-pre-wrap wrap-break-word overflow-auto max-h-80">
                   {this.state.error.toString()}

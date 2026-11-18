@@ -145,7 +145,7 @@ export function SiteFooter() {
             <a
               href="https://github.com/AIJS2/adnaizf1"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex min-h-9 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-neutral-400 transition-colors hover:text-white"
             >
               <Github size={14} aria-hidden="true" /> Source

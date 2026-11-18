@@ -1,32 +1,73 @@
 // src/config.ts
 // ---------------------------------------------------------------------------
-// Konfigurasi global aplikasi.
-// Gunakan environment variable VITE_API_URL kalau ada. Di development,
-// fallback-nya 127.0.0.1 - bukan "localhost" - karena Windows me-resolve
-// "localhost" ke IPv6 ::1 lebih dulu, sementara uvicorn bind ke IPv4. Selisih
-// itu membuat fetch pertama terasa seperti "Failed to fetch" (beberapa detik
-// menunggu koneksi yang ditolak sebelum mencoba alamat IPv4).
+// Global API & WebSocket endpoint configuration with strict URL normalization.
+// In development, localhost is rewritten to 127.0.0.1 to avoid IPv6 ::1
+// resolution delays on Windows when uvicorn binds to IPv4.
 // ---------------------------------------------------------------------------
 
 const rawApiUrl = import.meta.env.VITE_API_URL as string | undefined;
 
-function normalizeApiUrl(url: string): string {
-	const trimmed = url.trim().replace(/\/+$/, '');
-	// Only rewrite the loopback name; a real production domain is untouched.
-	return trimmed.replace(
-		/^(https?:\/\/)localhost(?=[:/]|$)/i,
-		(_match, scheme: string) => `${scheme}127.0.0.1`,
-	);
+export function normalizeApiUrl(url: string, fallback = ''): string {
+  const trimmed = url.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+
+  // Allow relative subpath prefixes (e.g. "/backend"), rejecting protocol-relative "//".
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//')) return fallback;
+    return trimmed;
+  }
+
+  const rewritten = trimmed.replace(
+    /^(https?:\/\/)localhost(?=[:/]|$)/i,
+    (_match, scheme: string) => `${scheme}127.0.0.1`,
+  );
+
+  try {
+    const parsed = new URL(rewritten);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return fallback;
+    }
+    return rewritten;
+  } catch {
+    return fallback;
+  }
 }
 
-export const API_URL = normalizeApiUrl(
-	rawApiUrl ?? (import.meta.env.DEV ? 'http://127.0.0.1:8000' : ''),
-);
+const defaultApiUrl = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
 
-/** WebSocket origin for the live-timing feed (empty API_URL = same origin). */
+export const API_URL = normalizeApiUrl(rawApiUrl ?? defaultApiUrl, defaultApiUrl);
+
+/**
+ * Build a safe `ws:` / `wss:` URL for `path`, supporting empty (same-origin),
+ * relative proxy prefixes (`/backend`), and full origin/subpath `API_URL` values.
+ */
+export function buildWebSocketUrl(
+  path: string,
+  apiUrl: string = API_URL,
+  origin: string = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:8000',
+): string {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const baseOrigin = origin || 'http://127.0.0.1:8000';
+
+  let resolved: URL;
+  if (!apiUrl) {
+    resolved = new URL(cleanPath, baseOrigin);
+  } else if (apiUrl.startsWith('/')) {
+    const prefix = apiUrl.replace(/\/+$/, '');
+    resolved = new URL(`${prefix}${cleanPath}`, baseOrigin);
+  } else {
+    const baseUrl = new URL(apiUrl, baseOrigin);
+    const basePath = baseUrl.pathname.replace(/\/+$/, '');
+    baseUrl.pathname = `${basePath}${cleanPath}`;
+    baseUrl.search = '';
+    baseUrl.hash = '';
+    resolved = baseUrl;
+  }
+
+  resolved.protocol = resolved.protocol === 'https:' ? 'wss:' : 'ws:';
+  return resolved.toString();
+}
+
 export function webSocketUrl(path: string): string {
-	const base = API_URL || window.location.origin;
-	const url = new URL(path, base);
-	url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-	return url.toString();
+  return buildWebSocketUrl(path);
 }

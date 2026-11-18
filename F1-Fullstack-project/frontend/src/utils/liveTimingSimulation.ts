@@ -19,26 +19,28 @@ export interface SimDriverConfig {
 }
 
 export const SIMULATION_DRIVERS_GRID: SimDriverConfig[] = [
-  { number: '33', code: 'VER', name: 'Max Verstappen', team: 'Red Bull Racing', teamColor: '#3671C6', baseLapSeconds: 72.1 },
-  { number: '1', code: 'NOR', name: 'Lando Norris', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.15 },
-  { number: '16', code: 'LEC', name: 'Charles Leclerc', team: 'Ferrari', teamColor: '#E8002D', baseLapSeconds: 72.2 },
-  { number: '81', code: 'PIA', name: 'Oscar Piastri', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.3 },
-  { number: '44', code: 'HAM', name: 'Lewis Hamilton', team: 'Ferrari', teamColor: '#E8002D', baseLapSeconds: 72.35 },
-  { number: '63', code: 'RUS', name: 'George Russell', team: 'Mercedes', teamColor: '#27F4D2', baseLapSeconds: 72.4 },
-  { number: '14', code: 'ALO', name: 'Fernando Alonso', team: 'Aston Martin', teamColor: '#229971', baseLapSeconds: 72.5 },
-  { number: '55', code: 'SAI', name: 'Carlos Sainz', team: 'Williams', teamColor: '#64C4FF', baseLapSeconds: 72.6 },
-  { number: '23', code: 'ALB', name: 'Alexander Albon', team: 'Williams', teamColor: '#64C4FF', baseLapSeconds: 72.7 },
-  { number: '10', code: 'GAS', name: 'Pierre Gasly', team: 'Alpine', teamColor: '#FF87BC', baseLapSeconds: 72.8 },
-  { number: '22', code: 'TSU', name: 'Yuki Tsunoda', team: 'Racing Bulls', teamColor: '#6692FF', baseLapSeconds: 72.85 },
-  { number: '27', code: 'HUL', name: 'Nico Hulkenberg', team: 'Audi', teamColor: '#52E252', baseLapSeconds: 72.9 },
-  { number: '18', code: 'STR', name: 'Lance Stroll', team: 'Aston Martin', teamColor: '#229971', baseLapSeconds: 73.0 },
-  { number: '31', code: 'OCO', name: 'Esteban Ocon', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.05 },
-  { number: '87', code: 'BEA', name: 'Oliver Bearman', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.1 },
-  { number: '30', code: 'LAW', name: 'Liam Lawson', team: 'Racing Bulls', teamColor: '#6692FF', baseLapSeconds: 73.15 },
-  { number: '77', code: 'BOT', name: 'Valtteri Bottas', team: 'Cadillac', teamColor: '#C0C0C0', baseLapSeconds: 73.2 },
-  { number: '43', code: 'COL', name: 'Franco Colapinto', team: 'Alpine', teamColor: '#FF87BC', baseLapSeconds: 73.3 },
-  { number: '5', code: 'BOR', name: 'Gabriel Bortoleto', team: 'Audi', teamColor: '#52E252', baseLapSeconds: 73.4 },
-  { number: '12', code: 'ANT', name: 'Kimi Antonelli', team: 'Mercedes', teamColor: '#27F4D2', baseLapSeconds: 73.45 },
+  { number: '1', code: 'NOR', name: 'Lando Norris', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.10 },
+  { number: '3', code: 'VER', name: 'Max Verstappen', team: 'Red Bull Racing', teamColor: '#3671C6', baseLapSeconds: 72.14 },
+  { number: '16', code: 'LEC', name: 'Charles Leclerc', team: 'Ferrari', teamColor: '#E8002D', baseLapSeconds: 72.20 },
+  { number: '81', code: 'PIA', name: 'Oscar Piastri', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.26 },
+  { number: '44', code: 'HAM', name: 'Lewis Hamilton', team: 'Ferrari', teamColor: '#E8002D', baseLapSeconds: 72.32 },
+  { number: '63', code: 'RUS', name: 'George Russell', team: 'Mercedes', teamColor: '#27F4D2', baseLapSeconds: 72.38 },
+  { number: '12', code: 'ANT', name: 'Kimi Antonelli', team: 'Mercedes', teamColor: '#27F4D2', baseLapSeconds: 72.44 },
+  { number: '6', code: 'HAD', name: 'Isack Hadjar', team: 'Red Bull Racing', teamColor: '#3671C6', baseLapSeconds: 72.50 },
+  { number: '55', code: 'SAI', name: 'Carlos Sainz', team: 'Williams', teamColor: '#64C4FF', baseLapSeconds: 72.58 },
+  { number: '14', code: 'ALO', name: 'Fernando Alonso', team: 'Aston Martin', teamColor: '#229971', baseLapSeconds: 72.65 },
+  { number: '23', code: 'ALB', name: 'Alexander Albon', team: 'Williams', teamColor: '#64C4FF', baseLapSeconds: 72.72 },
+  { number: '27', code: 'HUL', name: 'Nico Hulkenberg', team: 'Audi', teamColor: '#52E252', baseLapSeconds: 72.79 },
+  { number: '10', code: 'GAS', name: 'Pierre Gasly', team: 'Alpine', teamColor: '#FF87BC', baseLapSeconds: 72.86 },
+  { number: '30', code: 'LAW', name: 'Liam Lawson', team: 'Racing Bulls', teamColor: '#6692FF', baseLapSeconds: 72.93 },
+  { number: '31', code: 'OCO', name: 'Esteban Ocon', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.00 },
+  { number: '87', code: 'BEA', name: 'Oliver Bearman', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.07 },
+  { number: '18', code: 'STR', name: 'Lance Stroll', team: 'Aston Martin', teamColor: '#229971', baseLapSeconds: 73.14 },
+  { number: '41', code: 'LIN', name: 'Arvid Lindblad', team: 'Racing Bulls', teamColor: '#6692FF', baseLapSeconds: 73.21 },
+  { number: '43', code: 'COL', name: 'Franco Colapinto', team: 'Alpine', teamColor: '#FF87BC', baseLapSeconds: 73.28 },
+  { number: '5', code: 'BOR', name: 'Gabriel Bortoleto', team: 'Audi', teamColor: '#52E252', baseLapSeconds: 73.35 },
+  { number: '11', code: 'PER', name: 'Sergio Perez', team: 'Cadillac', teamColor: '#C0C0C0', baseLapSeconds: 73.42 },
+  { number: '77', code: 'BOT', name: 'Valtteri Bottas', team: 'Cadillac', teamColor: '#C0C0C0', baseLapSeconds: 73.49 },
 ];
 
 export interface SimulationStateOptions {
@@ -156,7 +158,7 @@ export function createInitialSimulation(options: SimulationStateOptions = {}): L
 
   return {
     lines,
-    trackStatus: '1',
+    trackStatus: 'GREEN',
     weather,
     messages,
     radio: [],
@@ -193,12 +195,7 @@ export function tickSimulation(
   const totalLaps = prev.total_laps ?? 71;
   let newLap = currentLap;
 
-  let trackStatus = prev.trackStatus;
-  if (safetyCar) {
-    trackStatus = '4';
-  } else if (trackStatus === '4' && !safetyCar) {
-    trackStatus = '1';
-  }
+  const trackStatus = safetyCar ? 'SC' : 'GREEN';
 
   const weather: LiveTimingWeather = {
     ...prev.weather,
@@ -216,7 +213,7 @@ export function tickSimulation(
 
   const updatedLines = prev.lines.map((line, idx) => {
     const config = SIMULATION_DRIVERS_GRID.find((d) => d.code === line.driver) ?? {
-      baseLapSeconds: 72.5 + idx * 0.1,
+      baseLapSeconds: 72.5 + idx * 0.08,
     };
 
     const isPitting = line.status === 'PIT';
@@ -224,11 +221,12 @@ export function tickSimulation(
     let pits = line.pits;
     let tyre = line.tyre ?? 'M';
     let tyreCompound = line.tyre_compound ?? compoundNameFromCode(tyre);
-    let tyreAge = line.tyre_age;
+    let tyreAge = Number(line.tyre_age) || 0;
     let stints = line.stints ? [...line.stints] : [{ tyre, compound: tyreCompound, laps: tyreAge, new: true }];
+    let lapsCompleted = line.laps_completed ?? currentLap;
 
     const baseProgressDelta = (1 / config.baseLapSeconds) * deltaSeconds * speedScale;
-    let progress = (line.progress ?? 0) + (isPitting ? baseProgressDelta * 0.3 : baseProgressDelta);
+    let progress = (line.progress ?? 0) + (isPitting ? baseProgressDelta * 0.35 : baseProgressDelta);
 
     let lastLap = line.lastLap;
     let s1 = line.sector1;
@@ -241,14 +239,15 @@ export function tickSimulation(
 
     if (progress >= 1.0) {
       progress = progress - 1.0;
+      lapsCompleted += 1;
       tyreAge += 1;
       if (stints.length > 0) {
         const lastIdx = stints.length - 1;
         stints[lastIdx] = { ...stints[lastIdx], laps: tyreAge };
       }
 
-      if (line.position === 1 && newLap < totalLaps) {
-        newLap += 1;
+      if (lapsCompleted > newLap && newLap < totalLaps) {
+        newLap = Math.min(totalLaps, lapsCompleted);
       }
 
       if (isPitting) {
@@ -265,9 +264,9 @@ export function tickSimulation(
       }
 
       const rainDelta = rain ? 5.2 : 0;
-      const microVar = Math.sin(idx + (newLap % 10)) * 0.15;
-      const s1Val = 18.1 + idx * 0.07 + microVar + rainDelta * 0.25;
-      const s2Val = 34.3 + idx * 0.11 + microVar + rainDelta * 0.5;
+      const microVar = Math.sin(idx + (lapsCompleted % 10)) * 0.12;
+      const s1Val = 18.1 + idx * 0.06 + microVar + rainDelta * 0.25;
+      const s2Val = 34.3 + idx * 0.09 + microVar + rainDelta * 0.5;
       const s3Val = 19.2 + idx * 0.05 + rainDelta * 0.25;
       const totalSec = s1Val + s2Val + s3Val;
 
@@ -284,6 +283,7 @@ export function tickSimulation(
 
     return {
       ...line,
+      laps_completed: lapsCompleted,
       status: newStatus,
       progress: Math.max(0, Math.min(progress, 0.999)),
       tyre,
@@ -302,8 +302,13 @@ export function tickSimulation(
     };
   });
 
-  const sorted = [...updatedLines].sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0));
-  const leaderProg = sorted[0]?.progress ?? 0;
+  // Sort by TOTAL race distance (laps_completed + progress) so crossing the finish line never scrambles positions!
+  const sorted = [...updatedLines].sort((a, b) => {
+    const distA = (a.laps_completed ?? currentLap) + (a.progress ?? 0);
+    const distB = (b.laps_completed ?? currentLap) + (b.progress ?? 0);
+    return distB - distA;
+  });
+  const leaderDist = (sorted[0]?.laps_completed ?? currentLap) + (sorted[0]?.progress ?? 0);
 
   const finalLines: LiveTimingLine[] = sorted.map((line, idx) => {
     const pos = idx + 1;
@@ -314,14 +319,14 @@ export function tickSimulation(
 
     if (idx > 0) {
       const prevLine = sorted[idx - 1];
-      const progDiffFromLeader = (leaderProg - (line.progress ?? 0) + 1.0) % 1.0;
-      const progDiffFromPrev = ((prevLine.progress ?? 0) - (line.progress ?? 0) + 1.0) % 1.0;
+      const lineDist = (line.laps_completed ?? currentLap) + (line.progress ?? 0);
+      const prevDist = (prevLine.laps_completed ?? currentLap) + (prevLine.progress ?? 0);
 
-      gapSec = progDiffFromLeader * 72;
-      const intSec = progDiffFromPrev * 72;
+      gapSec = Math.max(0.05, (leaderDist - lineDist) * 72.2);
+      const intSec = Math.max(0.05, (prevDist - lineDist) * 72.2);
       catching = intSec < 1.0;
 
-      gapStr = `+${gapSec.toFixed(3)}`;
+      gapStr = gapSec >= 72.2 ? `+${Math.floor(gapSec / 72.2)} LAP` : `+${gapSec.toFixed(3)}`;
       intervalStr = `+${intSec.toFixed(3)}`;
     }
 
@@ -337,13 +342,14 @@ export function tickSimulation(
   });
 
   let messages = prev.messages;
-  if (safetyCar && prev.trackStatus !== '4') {
+  const wasSafetyCar = prev.trackStatus === 'SC' || prev.trackStatus === '4';
+  if (safetyCar && !wasSafetyCar) {
     const timeStr = new Date().toTimeString().split(' ')[0];
     messages = [
       { time: timeStr, msg: 'SAFETY CAR DEPLOYED - REDUCE SPEED', type: 'flag' },
       ...messages.slice(0, 15),
     ];
-  } else if (!safetyCar && prev.trackStatus === '4') {
+  } else if (!safetyCar && wasSafetyCar) {
     const timeStr = new Date().toTimeString().split(' ')[0];
     messages = [
       { time: timeStr, msg: 'SAFETY CAR IN THIS LAP - TRACK CLEAR - GREEN FLAG', type: 'flag' },

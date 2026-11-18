@@ -309,7 +309,8 @@ describe('bingo.ts localStorage hardening & BingoPage WAI-ARIA grid', () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByText(/Australian Grand Prix/i);
+    const raceMatches = await screen.findAllByText(/Australian Grand Prix/i);
+    expect(raceMatches.length).toBeGreaterThan(0);
     const grid = screen.getByRole('grid', { name: /Race-day bingo card/i });
     const rows = within(grid).getAllByRole('row');
     expect(rows).toHaveLength(5);

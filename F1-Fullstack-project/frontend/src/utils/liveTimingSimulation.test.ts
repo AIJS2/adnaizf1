@@ -18,13 +18,13 @@ describe('liveTimingSimulation utility', () => {
     expect(formatSector(0)).toBe('-');
   });
 
-  it('initializes 20 drivers grid with full official F1 telemetry metadata', () => {
+  it('initializes full 22-driver grid with official F1 telemetry metadata', () => {
     const sim = createInitialSimulation({ startingLap: 40, totalLaps: 70 });
 
-    expect(sim.lines).toHaveLength(20);
+    expect(sim.lines).toHaveLength(SIMULATION_DRIVERS_GRID.length);
     expect(sim.lap).toBe(40);
     expect(sim.total_laps).toBe(70);
-    expect(sim.trackStatus).toBe('1');
+    expect(sim.trackStatus).toBe('GREEN');
     expect(sim.status).toBe('live');
     expect(sim.isLiveSession).toBe(true);
     expect(sim.weather.rain).toBe('DRY');
@@ -54,14 +54,14 @@ describe('liveTimingSimulation utility', () => {
 
   it('handles safety car mode and triggers race control event', () => {
     const sim = createInitialSimulation();
-    expect(sim.trackStatus).toBe('1');
+    expect(sim.trackStatus).toBe('GREEN');
 
     const scState = tickSimulation(sim, 1.0, { safetyCar: true });
-    expect(scState.trackStatus).toBe('4');
+    expect(scState.trackStatus).toBe('SC');
     expect(scState.messages[0].msg).toContain('SAFETY CAR DEPLOYED');
 
     const greenState = tickSimulation(scState, 1.0, { safetyCar: false });
-    expect(greenState.trackStatus).toBe('1');
+    expect(greenState.trackStatus).toBe('GREEN');
     expect(greenState.messages[0].msg).toContain('SAFETY CAR IN THIS LAP');
   });
 

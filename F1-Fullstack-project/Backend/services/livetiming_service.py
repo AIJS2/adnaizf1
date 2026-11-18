@@ -581,18 +581,29 @@ class LiveTimingState:
         speeds = td.get("Speeds") if isinstance(td.get("Speeds"), dict) else {}
         st_live = speeds.get("ST") if isinstance(speeds.get("ST"), dict) else {}
         speed_trap = to_int(st_live.get("Value"))
+        best_speeds = (
+            ts.get("BestSpeeds")
+            if isinstance(ts.get("BestSpeeds"), dict)
+            else {}
+        )
+        st_best = (
+            best_speeds.get("ST")
+            if isinstance(best_speeds.get("ST"), dict)
+            else {}
+        )
+        best_st_val = to_int(st_best.get("Value"))
         if speed_trap is None:
-            best_speeds = (
-                ts.get("BestSpeeds")
-                if isinstance(ts.get("BestSpeeds"), dict)
-                else {}
-            )
-            st_best = (
-                best_speeds.get("ST")
-                if isinstance(best_speeds.get("ST"), dict)
-                else {}
-            )
-            speed_trap = to_int(st_best.get("Value"))
+            speed_trap = best_st_val
+        elif best_st_val is not None and speed_trap < 260 and best_st_val > speed_trap:
+            speed_trap = best_st_val
+        if speed_trap is None:
+            for alt_key in ("FL", "I1", "I2"):
+                alt_live = speeds.get(alt_key) if isinstance(speeds.get(alt_key), dict) else {}
+                alt_best = best_speeds.get(alt_key) if isinstance(best_speeds.get(alt_key), dict) else {}
+                cand = to_int(alt_live.get("Value")) or to_int(alt_best.get("Value"))
+                if cand is not None:
+                    speed_trap = cand
+                    break
 
         return (best_val if best_val else "-"), best_color, speed_trap
 
@@ -722,6 +733,66 @@ class LiveTimingState:
                 self.car_data.get(str(num))
             )
 
+            if retired:
+                if not laps_completed and best_lap == "-":
+                    gap_to_leader = "DNS"
+                    interval_val = "-"
+                else:
+                    gap_to_leader = "DNF"
+                    interval_val = f"{laps_completed}L" if laps_completed else "-"
+
+            s1_val = format_sector_value(s0)
+            s2_val = format_sector_value(s1)
+            s3_val = format_sector_value(s2)
+            s1_color = self._segment_color(s0) if s1_val != "-" else "neutral"
+            s2_color = self._segment_color(s1) if s2_val != "-" else "neutral"
+            s3_color = self._segment_color(s2) if s3_val != "-" else "neutral"
+            lap_color = self._segment_color(last_lap_dict) if last_lap_value != "-" else "neutral"
+
+            # When a session is finished and final-lap sectors were slow cool-down/wet laps,
+            # use TimingStats.BestSectors values & positions if available so the classification
+            # table shows each driver's representative race sector times and colors
+            best_sectors_raw = ts.get("BestSectors")
+            if isinstance(best_sectors_raw, dict):
+                best_sectors_list = [
+                    best_sectors_raw.get("0", {}),
+                    best_sectors_raw.get("1", {}),
+                    best_sectors_raw.get("2", {}),
+                ]
+            elif isinstance(best_sectors_raw, list):
+                best_sectors_list = best_sectors_raw
+            else:
+                best_sectors_list = []
+
+            if len(best_sectors_list) >= 3:
+                if session_state == "finished":
+                    bs0 = str(best_sectors_list[0].get("Value") or "").strip() if isinstance(best_sectors_list[0], dict) else ""
+                    bs1 = str(best_sectors_list[1].get("Value") or "").strip() if isinstance(best_sectors_list[1], dict) else ""
+                    bs2 = str(best_sectors_list[2].get("Value") or "").strip() if isinstance(best_sectors_list[2], dict) else ""
+                    if bs0:
+                        s1_val = bs0
+                    if bs1:
+                        s2_val = bs1
+                    if bs2:
+                        s3_val = bs2
+                for idx_sec, cur_col in enumerate((s1_color, s2_color, s3_color)):
+                    if cur_col == "yellow" and isinstance(best_sectors_list[idx_sec], dict):
+                        b_pos = to_int(best_sectors_list[idx_sec].get("Position"))
+                        if b_pos == 1:
+                            if idx_sec == 0:
+                                s1_color = "purple"
+                            elif idx_sec == 1:
+                                s2_color = "purple"
+                            else:
+                                s3_color = "purple"
+                        elif b_pos is not None and 2 <= b_pos <= 6:
+                            if idx_sec == 0:
+                                s1_color = "green"
+                            elif idx_sec == 1:
+                                s2_color = "green"
+                            else:
+                                s3_color = "green"
+
             lines.append(
                 {
                     "driver": abbr,
@@ -742,20 +813,20 @@ class LiveTimingState:
                     "speed_trap": speed_trap,
                     "lap_time_num": 0,
                     "bestLapNum": 0,
-                    "sector1": format_sector_value(s0),
-                    "sector2": format_sector_value(s1),
-                    "sector3": format_sector_value(s2),
+                    "sector1": s1_val,
+                    "sector2": s2_val,
+                    "sector3": s3_val,
                     "s1_num": 0,
                     "s2_num": 0,
                     "s3_num": 0,
-                    "s1_color": self._segment_color(s0),
-                    "s2_color": self._segment_color(s1),
-                    "s3_color": self._segment_color(s2),
-                    "s1_segments": extract_mini_sectors(s0),
-                    "s2_segments": extract_mini_sectors(s1),
-                    "s3_segments": extract_mini_sectors(s2),
-                    "lap_color": self._segment_color(last_lap_dict),
-                    "tyre": current_compound,
+                    "s1_color": s1_color,
+                    "s2_color": s2_color,
+                    "s3_color": s3_color,
+                    "s1_segments": extract_mini_sectors(s0, in_pit=in_pit, sector_color_hint=s1_color),
+                    "s2_segments": extract_mini_sectors(s1, in_pit=in_pit, sector_color_hint=s2_color),
+                    "s3_segments": extract_mini_sectors(s2, in_pit=in_pit, sector_color_hint=s3_color),
+                    "lap_color": lap_color,
+                    "tyre": current_compound if (laps_completed or best_lap != "-" or not retired) else "-",
                     "tyre_compound": tyre_info["tyre_compound"],
                     "tyre_age": tyre_info["tyre_age"],
                     "tyre_new": tyre_info["tyre_new"],

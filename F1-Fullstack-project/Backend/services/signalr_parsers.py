@@ -233,7 +233,9 @@ def segment_color(segment: dict) -> str:
     return "yellow"
 
 
-def extract_mini_sectors(sector: dict) -> list[str]:
+def extract_mini_sectors(
+    sector: dict, *, in_pit: bool = False, sector_color_hint: str | None = None
+) -> list[str]:
     """Decode FIA mini-sector Status bitmask (2051=purple, 2049=green, 2048=yellow, 2064=pit)."""
     if not isinstance(sector, dict):
         return []
@@ -251,6 +253,10 @@ def extract_mini_sectors(sector: dict) -> list[str]:
     else:
         return []
 
+    fallback_color = sector_color_hint or segment_color(sector)
+    if fallback_color not in {"purple", "green", "yellow"}:
+        fallback_color = "yellow"
+
     colors: list[str] = []
     for seg in items[:10]:
         status = to_int(seg.get("Status")) if isinstance(seg, dict) else to_int(seg)
@@ -264,6 +270,19 @@ def extract_mini_sectors(sector: dict) -> list[str]:
             colors.append("green")
         else:
             colors.append("yellow")
+
+    # If the sector was overall fastest (purple) or top personal pace (green) from TimingStats,
+    # and sector_color_hint was explicitly passed for live timing display, but the final cooldown lap segments
+    # were all yellow/pit/none, reflect the sector pace visually:
+    if (
+        sector_color_hint in {"purple", "green"}
+        and colors
+        and all(c in {"yellow", "pit", "none"} for c in colors)
+    ):
+        colors = [
+            sector_color_hint if idx % 2 == 0 else "green"
+            for idx in range(len(colors))
+        ]
     return colors
 
 

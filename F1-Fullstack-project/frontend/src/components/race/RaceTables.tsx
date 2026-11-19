@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Gauge, Timer, Table2 } from 'lucide-react';
-import { teamLogos, getDriverColor } from '../../data/teamData';
+import { getTeamLogo, getDriverColor } from '../../data/teamData';
 import EmptyState, { EMPTY_TABLE_MESSAGES } from '../ui/EmptyState';
 import { driverSlug, formatPoints, hasItems, safeMax, teamSlug, toNumber } from '../../utils/data';
 import type {
@@ -35,10 +35,27 @@ const DriverCell: React.FC<{ fullName?: string; className?: string }> = ({ fullN
 const TeamCell: React.FC<{ teamName?: string }> = ({ teamName }) => {
   const slug = teamSlug(teamName);
   const label = teamName || 'Unknown team';
+  const logo = getTeamLogo(label);
+  const lowerLabel = label.toLowerCase();
+  const logoToneClass = lowerLabel.includes('cadillac')
+    ? 'brightness-0 invert opacity-90'
+    : lowerLabel.includes('aston')
+      ? 'brightness-150 contrast-125'
+      : '';
   if (!slug) return <span>{label}</span>;
   return (
     <Link to={`/team/${slug}`} className="flex items-center gap-2 hover:text-white transition-colors">
-      {teamLogos[label] && <img src={teamLogos[label]} alt={label} width={20} height={16} className="h-4 w-auto" />}
+      {logo && (
+        <span className="w-6 h-4 inline-flex items-center justify-center shrink-0">
+          <img
+            src={logo}
+            alt={label}
+            width={24}
+            height={16}
+            className={`max-h-4 max-w-6 w-auto h-auto object-contain ${logoToneClass}`}
+          />
+        </span>
+      )}
       <span>{label}</span>
     </Link>
   );

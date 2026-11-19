@@ -16,30 +16,83 @@ import redBullLogo     from '../assets/logos/red-bull-racing.svg';
 import sauberLogo      from '../assets/logos/sauber.svg';
 import williamsLogo    from '../assets/logos/williams.svg';
 
-export const teamLogos: Record<string, string> = {
-  "Alpine":             alpineLogo,
-  "Alpine F1 Team":     alpineLogo,
-  "Aston Martin":       astonMartinLogo,
-  "Audi":               audiLogo,
-  "Audi F1 Team":       audiLogo,
-  "Cadillac":           cadillacLogo,
-  "Cadillac F1 Team":   cadillacLogo,
-  "Andretti Cadillac":  cadillacLogo,
-  "Ferrari":            ferrariLogo,
-  "Scuderia Ferrari":   ferrariLogo,
-  "Haas F1 Team":       haasLogo,
-  "Haas":               haasLogo,
-  "McLaren":            mclarenLogo,
-  "Mercedes":           mercedesLogo,
-  "RB":                 rbLogo,
-  "RB F1 Team":         rbLogo,
-  "Racing Bulls":       rbLogo,
-  "Red Bull Racing":    redBullLogo,
-  "Red Bull":           redBullLogo,
-  "Sauber":             sauberLogo,
-  "Kick Sauber":        sauberLogo,
-  "Williams":           williamsLogo,
+const baseTeamLogos: Record<string, string> = {
+  "Alpine":                    alpineLogo,
+  "Alpine F1 Team":            alpineLogo,
+  "BWT Alpine":                alpineLogo,
+  "BWT Alpine F1 Team":        alpineLogo,
+  "Aston Martin":              astonMartinLogo,
+  "Aston Martin Aramco":       astonMartinLogo,
+  "Audi":                      audiLogo,
+  "Audi F1 Team":              audiLogo,
+  "Cadillac":                  cadillacLogo,
+  "Cadillac F1 Team":          cadillacLogo,
+  "Andretti Cadillac":         cadillacLogo,
+  "Ferrari":                   ferrariLogo,
+  "Scuderia Ferrari":          ferrariLogo,
+  "Haas F1 Team":              haasLogo,
+  "Haas":                      haasLogo,
+  "Haas Ferrari":              haasLogo,
+  "MoneyGram Haas F1 Team":    haasLogo,
+  "TGR Haas F1 Team":          haasLogo,
+  "McLaren":                   mclarenLogo,
+  "McLaren F1 Team":           mclarenLogo,
+  "Mercedes":                  mercedesLogo,
+  "Mercedes-AMG":              mercedesLogo,
+  "Mercedes-AMG Petronas":     mercedesLogo,
+  "RB":                        rbLogo,
+  "RB F1 Team":                rbLogo,
+  "Racing Bulls":              rbLogo,
+  "VCARB":                     rbLogo,
+  "Visa Cash App RB":          rbLogo,
+  "Red Bull Racing":           redBullLogo,
+  "Red Bull":                  redBullLogo,
+  "Oracle Red Bull Racing":    redBullLogo,
+  "Sauber":                    sauberLogo,
+  "Kick Sauber":               sauberLogo,
+  "Stake F1 Team Kick Sauber": sauberLogo,
+  "Williams":                  williamsLogo,
+  "Williams Racing":           williamsLogo,
 };
+
+const lowerTeamLogos: Record<string, string> = Object.fromEntries(
+  Object.entries(baseTeamLogos).map(([k, v]) => [k.toLowerCase(), v]),
+);
+
+/**
+ * Resolves a constructor logo asset from exact or sponsor-prefixed team names.
+ */
+export function getTeamLogo(teamName?: string | null): string | undefined {
+  if (!teamName || typeof teamName !== 'string') return undefined;
+  const trimmed = teamName.trim();
+  if (!trimmed) return undefined;
+  if (trimmed in baseTeamLogos) return baseTeamLogos[trimmed];
+  const clean = trimmed.toLowerCase();
+  if (clean in lowerTeamLogos) return lowerTeamLogos[clean];
+
+  if (clean.includes('ferrari') && !clean.includes('haas')) return ferrariLogo;
+  if (clean.includes('mclaren')) return mclarenLogo;
+  if (clean.includes('red bull') || clean.includes('redbull')) return redBullLogo;
+  if (clean.includes('mercedes')) return mercedesLogo;
+  if (clean.includes('aston')) return astonMartinLogo;
+  if (clean.includes('alpine')) return alpineLogo;
+  if (clean.includes('williams')) return williamsLogo;
+  if (clean.includes('racing bulls') || clean.includes('vcarb') || /\brb\b/.test(clean)) return rbLogo;
+  if (clean.includes('audi')) return audiLogo;
+  if (clean.includes('sauber')) return sauberLogo;
+  if (clean.includes('haas')) return haasLogo;
+  if (clean.includes('cadillac') || clean.includes('andretti')) return cadillacLogo;
+
+  return undefined;
+}
+
+export const teamLogos: Record<string, string> = new Proxy(baseTeamLogos, {
+  get(target, prop: string | symbol) {
+    if (typeof prop !== 'string') return undefined;
+    if (prop in target) return target[prop];
+    return getTeamLogo(prop);
+  },
+});
 
 export const TEAM_COLORS_2026: Record<string, string> = {
   // Ferrari

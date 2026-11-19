@@ -49,7 +49,7 @@
 - [x] **Task 6: Area 1B & Screenshot 4 — World Championship (`StatsPage`) & Clinch Proof Overhaul**
   - Redesign `StatsPage.tsx` and `ChampionshipClinchBanner.tsx` (plus `ChampionshipWorm.tsx` polish) to fix Screenshot 4: unify Championship Header, tab-aware Summary Metrics (Drivers vs Constructors), concise Title Status + collapsible Mathematical Proof, clean non-crowded Top-3 Podium cards, and high-contrast Gap-to-Leader Standings table; verify `StatsPage.test.tsx` & `ChampionshipClinchBanner.test.tsx`.
 
-- [ ] **Task 7: Area 2 — Race Data Layout (Below Circuit & Above Official Sessions) & Non-Scrolling Navigation**
+- [x] **Task 7: Area 2 — Race Data Layout (Below Circuit & Above Official Sessions) & Non-Scrolling Navigation**
   - Overhaul `RaceDetailPage.tsx` & `RaceMiniComponents.tsx` to fix Screenshot 2: render a proportional, multi-column **Race Data & Weekend Telemetry Hub** cleanly positioned *below* the Circuit TrackMap and *above* Official Sessions; replace the cramped `overflow-x-auto` single-strip slider with a responsive, wrapped two-group selector (`Official Sessions` and `Analysis & Telemetry`) with zero horizontal scrolling or clipped labels; fix and expand `RaceDetailPage.test.tsx`.
 
 - [ ] **Task 8: Area 3 — Dutch GP R12, Sprint Consistency, Single-Race Month Grid & 4th Visual Component Polish**

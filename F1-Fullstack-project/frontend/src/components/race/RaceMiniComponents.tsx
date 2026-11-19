@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { teamLogos } from '../../data/teamData';
+import { getDriverColor, teamLogos } from '../../data/teamData';
 
 /** The session-result fields a summary card reads to render its highlight. */
 export interface SummaryCardData {
@@ -19,38 +19,91 @@ interface SummaryCardProps {
   fallbackText?: string;
 }
 
-// =======================================================================
+const DARK_LOGOS = ['Audi', 'Audi F1 Team', 'Haas', 'Haas F1 Team', 'Mercedes'];
 
-const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => (
-  <div className="bg-linear-to-br from-neutral-900 to-neutral-950 border border-neutral-800 rounded-lg p-6 h-full shadow-[0_8px_30px_rgb(0,0,0,0.4)] hover:shadow-[0_8px_30px_rgba(255,0,0,0.1)] hover:border-neutral-700 transition-ui duration-500 group relative overflow-hidden">
-    <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/5 rounded-full blur-3xl -mr-16 -mt-16 group-hover:bg-red-500/10 transition-colors"></div>
-    <div className="flex justify-between items-center text-neutral-400 text-sm relative z-10">
-      <span className="font-semibold uppercase tracking-wider">{title}</span>
-      <span className="text-neutral-500 group-hover:text-red-500 transition-colors">{icon}</span>
-    </div>
-    {data && data.full_name ? (
-      <div className="mt-5 relative z-10">
-        <p className="text-2xl font-black text-white flex items-center gap-3 tracking-tight">
-          {data.team_name && teamLogos[data.team_name] && (
-            <Link to={`/team/${data.team_name.toLowerCase().replace(/\s+/g, '_')}`}>
-              <img src={teamLogos[data.team_name]} alt={data.team_name} className="h-6 w-auto drop-shadow-md hover:opacity-80 transition-opacity" />
-            </Link>
-          )}
-          <Link to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`} className="hover:text-red-400 transition-colors">
-            {data.full_name}
-          </Link>
-        </p>
-        {title === 'Fastest Lap' && data.lap_number ? (
-          <p className="font-mono text-red-400 mt-2 text-sm font-bold bg-red-500/10 inline-block px-2 py-1 rounded-sm">Lap {data.lap_number} <span className="text-neutral-300 ml-2">{data.lap_time}</span></p>
-        ) : (
-          <p className="font-mono text-neutral-300 mt-2 font-bold text-lg">{data.time || data.lap_time}</p>
-        )}
+const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
+  const accentColor = data?.full_name
+    ? getDriverColor(data.full_name, data.team_name)
+    : 'rgba(255,255,255,0.12)';
+  const needsInvert = data?.team_name
+    ? DARK_LOGOS.some((n) => data.team_name!.toLowerCase().includes(n.toLowerCase()))
+    : false;
+  const primaryReadout = data?.lap_time || data?.time;
+
+  return (
+    <div className="pit-panel rounded-xl p-4 sm:p-5 h-full hover:border-white/25 transition-colors group relative overflow-hidden flex flex-col justify-between">
+      <div
+        className="absolute top-0 left-0 right-0 h-0.5"
+        style={{ backgroundColor: accentColor }}
+        aria-hidden="true"
+      />
+
+      <div className="flex items-center justify-between gap-2 text-neutral-400">
+        <span className="text-[10px] font-mono font-black uppercase tracking-[0.18em]">
+          {title}
+        </span>
+        <span className="text-neutral-400 group-hover:text-red-400 transition-colors shrink-0">
+          {icon}
+        </span>
       </div>
-    ) : (
-      <p className="mt-5 text-neutral-500 text-sm italic relative z-10">{fallbackText || 'Race not run yet.'}</p>
-    )}
-  </div>
-);
 
-// =======================================================================
+      {data && data.full_name ? (
+        <div className="mt-3.5 space-y-2.5">
+          <div>
+            <Link
+              to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`}
+              className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-snug hover:text-red-400 transition-colors block"
+            >
+              {data.full_name}
+            </Link>
+
+            {data.team_name && (
+              <Link
+                to={`/team/${data.team_name.toLowerCase().replace(/\s+/g, '_')}`}
+                className="mt-1 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-400 hover:text-neutral-200 transition-colors"
+              >
+                {teamLogos[data.team_name] && (
+                  <img
+                    src={teamLogos[data.team_name]}
+                    alt={data.team_name}
+                    width={18}
+                    height={14}
+                    className={`h-3.5 w-auto object-contain shrink-0 ${needsInvert ? 'brightness-0 invert' : ''}`}
+                  />
+                )}
+                <span>{data.team_name}</span>
+              </Link>
+            )}
+          </div>
+
+          {(primaryReadout || data.lap_number) && (
+            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+              {title === 'Fastest Lap' && data.lap_number ? (
+                <>
+                  <span className="font-mono text-[11px] font-black uppercase tracking-wider text-purple-300 bg-purple-500/15 border border-purple-500/35 px-2 py-0.5 rounded-sm telemetry-readout">
+                    Lap {data.lap_number}
+                  </span>
+                  {primaryReadout && (
+                    <span className="font-mono text-sm sm:text-base font-black text-white telemetry-readout">
+                      {primaryReadout}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="font-mono text-sm sm:text-base font-black text-neutral-200 telemetry-readout">
+                  {primaryReadout}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="mt-4 text-neutral-400 text-xs font-mono">
+          {fallbackText || 'Race not run yet.'}
+        </p>
+      )}
+    </div>
+  );
+};
+
 export { SummaryCard };

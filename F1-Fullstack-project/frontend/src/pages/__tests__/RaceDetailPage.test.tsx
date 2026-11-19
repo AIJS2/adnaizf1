@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -115,7 +115,8 @@ describe('RaceDetailPage', () => {
 
     const qualifyingBtn = screen.getByRole('button', { name: /Qualifying/i });
     fireEvent.click(qualifyingBtn);
-    expect(screen.getByText('1:28.877')).toBeInTheDocument();
+    const activePanel = document.getElementById('race-active-panel') as HTMLElement;
+    expect(within(activePanel).getByText('1:28.877')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByRole('button', { name: /^Race$/i })).toBeInTheDocument();
@@ -154,5 +155,115 @@ describe('RaceDetailPage', () => {
     });
     expect(screen.getByText('Upcoming Race Weekend')).toBeInTheDocument();
     expect(screen.getByText('This race weekend has not started yet.')).toBeInTheDocument();
+  });
+
+  it('positions the race summary hub below TrackMap and above non-scrolling wrapped session/telemetry groups (Dutch GP Sprint)', async () => {
+    const dutchGpSprintFixture = {
+      race_info: {
+        name: 'Dutch Grand Prix',
+        circuit: 'Circuit Zandvoort',
+        location: 'Zandvoort',
+        country: 'Netherlands',
+        date: '2026-08-23',
+        round: 12,
+      },
+      status: 'Finished',
+      available_tabs: [
+        'Practice 1',
+        'Sprint Qualifying',
+        'Sprint',
+        'Qualifying',
+        'Race',
+        'Tyre Strategy',
+        'Speed & Sectors',
+      ],
+      race_winner: { full_name: 'Andrea Kimi Antonelli', team_name: 'Mercedes' },
+      pole_position: { full_name: 'George Russell', team_name: 'Mercedes' },
+      fastest_lap: { full_name: 'Charles Leclerc', lap_number: 58, lap_time: '1:12.400' },
+      results: [
+        {
+          position: 1,
+          abbreviation: 'ANT',
+          full_name: 'Andrea Kimi Antonelli',
+          team_name: 'Mercedes',
+          time: '1:31:00.000',
+          status: 'Finished',
+          points: 25,
+          laps: 72,
+        },
+      ],
+      qualifying_results: [
+        {
+          position: 1,
+          abbreviation: 'RUS',
+          full_name: 'George Russell',
+          team_name: 'Mercedes',
+          q3: '1:09.812',
+        },
+      ],
+      sprint_results: [
+        {
+          position: 1,
+          abbreviation: 'VER',
+          full_name: 'Max Verstappen',
+          team_name: 'Red Bull Racing',
+          time: '27:10.123',
+          points: 8,
+          laps: 24,
+        },
+      ],
+      speed_traps: [{ driver: 'VER', team_name: 'Red Bull Racing', speed: 325 }],
+      tyre_strategy: [
+        {
+          driver: 'ANT',
+          position: 1,
+          stints: [{ compound: 'MEDIUM', laps: 30, start_lap: 1, end_lap: 30, stint: 1 }],
+        },
+      ],
+      weather_info: [],
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/races/2026')) {
+          return { ok: true, json: async () => SCHEDULE_FIXTURE };
+        }
+        return { ok: true, json: async () => dutchGpSprintFixture };
+      }),
+    );
+
+    renderRaceDetailPage('/race/2026/12');
+
+    await waitFor(() => {
+      expect(screen.getByText('Dutch Grand Prix')).toBeInTheDocument();
+    });
+
+    // Sprint weekend indicator & 4th Sprint Winner card
+    expect(screen.getByText('Sprint Weekend')).toBeInTheDocument();
+    expect(screen.getByText('Sprint Winner')).toBeInTheDocument();
+    expect(screen.getByText('Max Verstappen')).toBeInTheDocument();
+    expect(screen.getByText('Charles Leclerc')).toBeInTheDocument();
+
+    // Exact layout hierarchy: TrackMap -> Race Summary Hub -> Navigation Console
+    const trackMap = screen.getByTestId('circuit-layout-card');
+    const summaryHub = screen.getByTestId('race-summary-hub');
+    const tabsNav = document.querySelector('[data-race-tabs="true"]') as HTMLElement;
+    expect(tabsNav).not.toBeNull();
+    expect(trackMap.compareDocumentPosition(summaryHub) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summaryHub.compareDocumentPosition(tabsNav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Non-scrolling wrapped groups (zero overflow-x-auto slider)
+    const sessionsGroup = screen.getByRole('group', { name: 'Official Sessions' });
+    const telemetryGroup = screen.getByRole('group', { name: 'Analysis and Telemetry' });
+    expect(sessionsGroup.className).toContain('flex-wrap');
+    expect(sessionsGroup.className).not.toContain('overflow-x-auto');
+    expect(telemetryGroup.className).toContain('flex-wrap');
+    expect(telemetryGroup.className).not.toContain('overflow-x-auto');
+
+    // Speed & Sectors button is fully visible and switches cleanly
+    const speedBtn = screen.getByRole('button', { name: 'Speed & Sectors' });
+    fireEvent.click(speedBtn);
+    expect(screen.getByText('Top Speeds')).toBeInTheDocument();
   });
 });

@@ -40,7 +40,7 @@
 - [x] **Task 3: Backend Circuit Resolver, Madrid R14 SVG, Dutch GP Tab Order & Name Normalization**
   - Fix `circuit_map_service.py`, `races_service.py`, and `race_details_service.py` so physical `Location` / `ShortName` takes precedence over sponsor-heavy `OfficialEventName` (fixing R01 Melbourne -> Lusail); add `madrid` circuit outline in `circuit_paths.json`; sort `available_tabs` canonically for Sprint & GP weekends (Dutch GP R12); normalize OpenF1 uppercase surnames (`Charles LECLERC` -> `Charles Leclerc`); invalidate stale R01/races cache; add backend unit tests.
 
-- [ ] **Task 4: Frontend Championship Math Engine & Half-Point Formatting Parity**
+- [x] **Task 4: Frontend Championship Math Engine & Half-Point Formatting Parity**
   - Upgrade `utils/championshipMath.ts` (float-safe rounding, countback/wins tie-breakers, equal-points gap handling, accurate Sprint & Magic Number math) and `utils/data.ts` (`formatPoints` / `roundPoints`); connect `DashboardPage.tsx` to full season race schedule (`fetchAllRaces`) + driver/team `wins`; enrich `SimulatorPage.tsx` constructor wins/podiums simulation; remove `parseInt`/`Math.round` truncation across dashboard/stats components; expand `championshipMath.test.ts`.
 
 - [ ] **Task 5: Area 1A — Dashboard Primary Hierarchy & Pit Wall Overhaul**

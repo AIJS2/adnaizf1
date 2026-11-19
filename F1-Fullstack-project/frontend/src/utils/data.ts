@@ -48,6 +48,28 @@ export function toNumber(value: unknown, fallback: number = 0): number {
 }
 
 /**
+ * Float-safe FIA points rounding (2 decimal places), normalizing `-0` to `0`.
+ * Preserves half-points (e.g. 12.5, 0.5) without binary floating-point drift.
+ */
+export function roundPoints(value: unknown, fallback: number = 0): number {
+  const num = toNumber(value, fallback);
+  const rounded = Math.round((num + Number.EPSILON) * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Format championship points for display while preserving FIA half-points
+ * (`390` -> `"390"`, `12.5` -> `"12.5"`, `12.50` -> `"12.5"`).
+ */
+export function formatPoints(value: unknown, fallback: string = '0'): string {
+  const raw = toNumber(value, NaN);
+  if (!Number.isFinite(raw)) return fallback;
+  const rounded = roundPoints(raw);
+  if (Number.isInteger(rounded)) return String(rounded);
+  return String(rounded);
+}
+
+/**
  * Format seconds as m:ss.mmm. Returns a hyphen for 0/NaN rather than a
  * meaningless "0:00.000".
  */

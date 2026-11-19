@@ -1,8 +1,11 @@
 /**
  * Mathematical F1 World Championship Clinching & Elimination Engine
  * Calculates maximum remaining points, title clinching scenarios, magic numbers,
- * and elimination thresholds for both Drivers (WDC) and Constructors (WCC).
+ * FIA Article 7.2 countback tie-breakers, and elimination thresholds for both
+ * Drivers (WDC) and Constructors (WCC).
  */
+
+import { roundPoints } from './data';
 
 export interface ChampionshipRace {
   round: number;
@@ -19,8 +22,49 @@ export interface ChampionshipEntry {
   position?: number;
   points: number;
   wins?: number;
+  podiums?: number;
+  countback?: number[];
   color?: string;
   [key: string]: unknown;
+}
+
+/**
+ * Official FIA Article 7.2 tie-breaker comparator (descending order: best first):
+ * 1. Championship points (float-safe to 2 decimals)
+ * 2. Grand Prix wins
+ * 3. Full Grand Prix classified finishing position countback (P1..P24)
+ * 4. Grand Prix podiums
+ * 5. Preserved backend position (ascending) as deterministic fallback
+ */
+export function compareChampionshipEntries(
+  a: Pick<ChampionshipEntry, 'points' | 'wins' | 'podiums' | 'countback' | 'position'>,
+  b: Pick<ChampionshipEntry, 'points' | 'wins' | 'podiums' | 'countback' | 'position'>
+): number {
+  const ptA = roundPoints(a.points);
+  const ptB = roundPoints(b.points);
+  if (ptB !== ptA) return ptB - ptA;
+
+  const cbA = Array.isArray(a.countback) ? a.countback : [];
+  const cbB = Array.isArray(b.countback) ? b.countback : [];
+
+  const winA = typeof a.wins === 'number' ? a.wins : Number(a.wins ?? cbA[0] ?? 0);
+  const winB = typeof b.wins === 'number' ? b.wins : Number(b.wins ?? cbB[0] ?? 0);
+  if (winB !== winA) return winB - winA;
+
+  const maxLen = Math.max(cbA.length, cbB.length);
+  for (let i = 0; i < maxLen; i++) {
+    const countA = Number(cbA[i]) || 0;
+    const countB = Number(cbB[i]) || 0;
+    if (countB !== countA) return countB - countA;
+  }
+
+  const podA = typeof a.podiums === 'number' ? a.podiums : Number(a.podiums ?? 0);
+  const podB = typeof b.podiums === 'number' ? b.podiums : Number(b.podiums ?? 0);
+  if (podB !== podA) return podB - podA;
+
+  const posA = Number(a.position) || Number.MAX_SAFE_INTEGER;
+  const posB = Number(b.position) || Number.MAX_SAFE_INTEGER;
+  return posA - posB;
 }
 
 export type TitleStatus = 'CHAMPION' | 'IN_CONTENTION' | 'ELIMINATED';
@@ -217,6 +261,8 @@ export function evaluateChampionship<T extends ChampionshipEntry>(
   if (typeof options.remainingSprints === 'number') {
     remainingSprints = Math.max(0, options.remainingSprints);
   }
+  // A season cannot have more remaining sprint sessions than remaining GP weekends.
+  remainingSprints = Math.min(remainingSprints, remainingRaces);
 
   const maxPointsPerRace = isConstructor
     ? F1_POINTS.CONSTRUCTOR_GP_MAX + (includeFastestLap ? 1 : 0)
@@ -226,63 +272,65 @@ export function evaluateChampionship<T extends ChampionshipEntry>(
     ? F1_POINTS.CONSTRUCTOR_SPRINT_MAX
     : F1_POINTS.DRIVER_SPRINT_WIN;
 
-  const maxRemainingPoints = calculateMaxRemainingPoints(
-    remainingRaces,
-    remainingSprints,
-    isConstructor,
-    includeFastestLap
+  const maxRemainingPoints = roundPoints(
+    calculateMaxRemainingPoints(
+      remainingRaces,
+      remainingSprints,
+      isConstructor,
+      includeFastestLap
+    )
   );
 
-  // Sort entries by points descending, then wins descending
-  const sorted = [...entries].sort((a, b) => {
-    const ptA = Number(a.points) || 0;
-    const ptB = Number(b.points) || 0;
-    if (ptB !== ptA) return ptB - ptA;
-    const winA = Number(a.wins) || 0;
-    const winB = Number(b.wins) || 0;
-    return winB - winA;
-  });
+  // Sort entries using official FIA tie-breaker rules (points -> wins -> countback -> podiums)
+  const sorted = [...entries].sort(compareChampionshipEntries);
 
   const leader = sorted[0] || null;
   const runnerUp = sorted[1] || null;
 
-  const leaderPoints = leader ? Number(leader.points) || 0 : 0;
-  const runnerUpPoints = runnerUp ? Number(runnerUp.points) || 0 : 0;
-  const gap = Math.max(0, leaderPoints - runnerUpPoints);
+  const leaderPoints = leader ? roundPoints(leader.points) : 0;
+  const runnerUpPoints = runnerUp ? roundPoints(runnerUp.points) : 0;
+  const gap = roundPoints(Math.max(0, leaderPoints - runnerUpPoints));
+
+  const leaderWins = leader
+    ? Number(leader.wins ?? (Array.isArray(leader.countback) ? leader.countback[0] : 0)) || 0
+    : 0;
+  const runnerUpWins = runnerUp
+    ? Number(runnerUp.wins ?? (Array.isArray(runnerUp.countback) ? runnerUp.countback[0] : 0)) || 0
+    : 0;
+  const leaderOwnsWinsTiebreaker = Boolean(
+    leader && runnerUp && leaderWins > runnerUpWins + remainingRaces
+  );
 
   // 2. Clinch Determination
   // A leader is clinched if their gap to P2 is strictly greater than maxRemainingPoints,
-  // OR if gap equals maxRemainingPoints and P1 owns the tie-breaker (cannot be overtaken on wins).
+  // OR if gap equals maxRemainingPoints and P1 owns the wins tie-breaker (cannot be overtaken on wins).
   let isClinched = false;
   if (leader && sorted.length > 0) {
     if (remainingRaces === 0) {
       isClinched = true;
     } else if (gap > maxRemainingPoints) {
       isClinched = true;
-    } else if (gap === maxRemainingPoints && runnerUp) {
-      // Tie-breaker check: If runner-up wins all remaining races, can they beat leader in wins?
-      const leaderWins = Number(leader.wins) || 0;
-      const runnerUpWins = Number(runnerUp.wins) || 0;
-      const maxRunnerUpWins = runnerUpWins + remainingRaces;
-      if (leaderWins > maxRunnerUpWins) {
-        isClinched = true;
-      }
+    } else if (gap === maxRemainingPoints && leaderOwnsWinsTiebreaker) {
+      isClinched = true;
     }
   }
 
-  // Magic Number: Points leader needs to clinch without depending on other results
-  // Formula: (P2 points + maxRemainingPoints) - leader points + 1
+  // Magic Number: Points leader needs to guarantee the title regardless of rival results.
+  // If P1 already owns an unassailable GP wins tie-breaker, matching P2's max ceiling suffices.
+  // Otherwise P1 must clear P2's max ceiling strictly (+1 for integer scoring, or next half-point step).
   let magicNumber = 0;
   if (leader && runnerUp && !isClinched) {
-    magicNumber = Math.max(0, runnerUpPoints + maxRemainingPoints - leaderPoints + 1);
+    const neededToTie = roundPoints(runnerUpPoints + maxRemainingPoints - leaderPoints);
+    const marginNeeded = leaderOwnsWinsTiebreaker ? 0 : 1;
+    magicNumber = Math.max(0, roundPoints(neededToTie + marginNeeded));
   }
 
   // 3. Evaluate each entry status
   const evaluatedEntries: EvaluatedEntry<T>[] = sorted.map((entry, idx) => {
     const pos = idx + 1;
-    const pts = Number(entry.points) || 0;
-    const gapToLeader = Math.max(0, leaderPoints - pts);
-    const maxPossiblePoints = pts + maxRemainingPoints;
+    const pts = roundPoints(entry.points);
+    const gapToLeader = roundPoints(Math.max(0, leaderPoints - pts));
+    const maxPossiblePoints = roundPoints(pts + maxRemainingPoints);
 
     let status: TitleStatus = 'IN_CONTENTION';
     let isChampion = false;
@@ -306,9 +354,9 @@ export function evaluateChampionship<T extends ChampionshipEntry>(
         isEliminated = true;
         canWinTitle = false;
       } else if (maxPossiblePoints === leaderPoints) {
-        // Can only tie on points: check wins tiebreaker
-        const entryWins = Number(entry.wins) || 0;
-        const leaderWins = leader ? Number(leader.wins) || 0 : 0;
+        // Can only tie on points: check wins tie-breaker
+        const entryWins =
+          Number(entry.wins ?? (Array.isArray(entry.countback) ? entry.countback[0] : 0)) || 0;
         if (entryWins + remainingRaces < leaderWins) {
           status = 'ELIMINATED';
           isEliminated = true;

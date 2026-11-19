@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import { Trophy, ChevronRight, Crown } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { teamLogos, getDriverColor } from '../../data/teamData';
+import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface DriverStanding {
   id?: string;
   name: string;
   team: string;
   points: string | number;
+  wins?: number;
+  podiums?: number;
 }
 
 interface DriverStandingsListProps {
@@ -23,7 +26,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
   eliminatedNames,
 }) => {
   const shouldReduceMotion = useReducedMotion();
-  const leaderPoints = drivers.length > 0 ? parseFloat(String(drivers[0].points)) || 0 : 0;
+  const leaderPoints = drivers.length > 0 ? roundPoints(drivers[0].points) : 0;
 
   return (
     <div className="pit-panel rounded-xl p-6 h-full flex flex-col relative overflow-hidden">
@@ -49,8 +52,8 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
           const teamColor = getDriverColor(driver.name, driver.team);
           const driverId = driver.id || driver.name.toLowerCase().replace(/\s+/g, '_');
           const isLeader = index === 0;
-          const driverPts = parseInt(String(driver.points), 10) || 0;
-          const gapToLeader = Math.max(0, Math.round(leaderPoints - driverPts));
+          const driverPts = roundPoints(driver.points);
+          const gapToLeader = roundPoints(Math.max(0, leaderPoints - driverPts));
 
           const isChampion = Boolean(championName && championName === driver.name);
 
@@ -117,10 +120,10 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                 <div className="flex items-center gap-2 shrink-0 font-mono telemetry-readout">
                   {!isLeader && gapToLeader > 0 && (
                     <span className="hidden md:inline-block text-[10px] font-bold text-neutral-500 bg-neutral-950/90 border border-white/5 px-1.5 py-0.5 rounded-sm">
-                      -{gapToLeader}
+                      -{formatPoints(gapToLeader)}
                     </span>
                   )}
-                  <span className="font-extrabold text-white text-base">{driverPts}</span>
+                  <span className="font-extrabold text-white text-base">{formatPoints(driverPts)}</span>
                   <span className="text-[10px] text-neutral-500 uppercase font-mono font-bold">PTS</span>
                   <ChevronRight size={14} className="text-neutral-600 group-hover:text-white transition-colors ml-0.5" />
                 </div>

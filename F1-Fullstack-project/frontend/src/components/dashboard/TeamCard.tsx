@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUp, Trophy } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { teamLogos, getTeamColor } from '../../data/teamData';
+import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface TeamStanding {
   id?: string;
@@ -25,7 +26,8 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
   const logo = teamLogos[team.name];
   const color = getTeamColor(team.name);
   const teamId = team.id || team.name.toLowerCase().replace(/\s+/g, '_');
-  const pointsNum = typeof team.points === 'string' ? parseFloat(team.points) : team.points;
+  const pointsNum = roundPoints(team.points);
+  const lastRacePoints = roundPoints(team.points_last_race);
   const pct = maxPoints > 0 ? Math.max(8, (pointsNum / maxPoints) * 100) : 50;
 
   return (
@@ -99,17 +101,17 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
         <div className="flex items-baseline justify-between mt-2">
           <div>
             <p className="text-3xl sm:text-4xl font-black italic text-white tracking-tight font-mono telemetry-readout">
-              {parseInt(String(team.points), 10)} <span className="text-xs font-bold text-neutral-500 not-italic">PTS</span>
+              {formatPoints(pointsNum)} <span className="text-xs font-bold text-neutral-500 not-italic">PTS</span>
             </p>
             <p className="text-xs font-bold text-neutral-400 font-mono mt-0.5 telemetry-readout">
               {team.wins !== undefined ? `${team.wins} WINS` : '0 WINS'}
             </p>
           </div>
 
-          {team.points_last_race && parseInt(String(team.points_last_race), 10) > 0 && (
+          {lastRacePoints > 0 && (
             <div className="flex items-center gap-1 text-emerald-400 font-bold text-xs bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/25 font-mono telemetry-readout">
               <ArrowUp size={12} strokeWidth={3} />
-              <span>+{parseInt(String(team.points_last_race), 10)}</span>
+              <span>+{formatPoints(lastRacePoints)}</span>
             </div>
           )}
         </div>

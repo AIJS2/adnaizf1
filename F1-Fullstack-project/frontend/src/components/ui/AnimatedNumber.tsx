@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface AnimatedNumberProps {
   value: number;
@@ -13,7 +14,7 @@ export interface AnimatedNumberProps {
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   value,
   duration = 500,
-  decimals = 0,
+  decimals,
   prefix = '',
   suffix = '',
   className = '',
@@ -66,7 +67,13 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
     };
   }, [value, duration, shouldReduceMotion]);
 
-  const formatted = `${prefix}${displayValue.toFixed(decimals)}${suffix}`;
+  const renderedNumber =
+    typeof decimals === 'number'
+      ? displayValue.toFixed(decimals)
+      : Number.isInteger(roundPoints(value))
+        ? Math.round(displayValue).toString()
+        : formatPoints(displayValue);
+  const formatted = `${prefix}${renderedNumber}${suffix}`;
 
   return <span className={className}>{formatted}</span>;
 };

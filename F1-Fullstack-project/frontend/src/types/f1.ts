@@ -29,6 +29,7 @@ export interface DriverProfile {
   position?: number;
   wins?: number;
   podiums?: number;
+  countback?: number[];
   points_share?: number;
   points_last_race?: number;
   dnfs?: number;
@@ -251,6 +252,7 @@ export interface TeamProfile {
   points?: number; 
   wins?: number; 
   podiums?: number; 
+  countback?: number[];
   points_last_race?: number; 
   drivers?: DriverProfile[];
   progression?: TeamProgressionEntry[];
@@ -463,12 +465,21 @@ export interface DashboardDriverStanding {
   name: string;
   team: string;
   points: NumericString;
+  position?: number;
+  wins?: number;
+  podiums?: number;
+  countback?: number[];
+  points_last_race?: NumericString;
 }
 
 /** `/api/dashboard/{year}` → team standings row. */
 export interface DashboardTeamStanding {
   name: string;
   points: NumericString;
+  position?: number;
+  wins?: number;
+  podiums?: number;
+  countback?: number[];
   points_last_race?: NumericString;
 }
 

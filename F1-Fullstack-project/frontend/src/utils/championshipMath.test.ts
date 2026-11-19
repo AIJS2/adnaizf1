@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateMaxRemainingPoints,
+  compareChampionshipEntries,
   evaluateChampionship,
   getSeasonRemainingRaces,
 } from './championshipMath';
+import { formatPoints, roundPoints } from './data';
 
 describe('championshipMath utilities', () => {
   describe('calculateMaxRemainingPoints', () => {
@@ -183,6 +185,65 @@ describe('championshipMath utilities', () => {
       expect(result.entries[1].status).toBe('IN_CONTENTION');
       expect(result.entries[2].status).toBe('ELIMINATED');
       expect(result.entries[2].isEliminated).toBe(true);
+    });
+  });
+
+  describe('FIA half-points, countback tie-breakers & magic number precision', () => {
+    it('preserves FIA half-points without rounding drift', () => {
+      expect(roundPoints(12.5)).toBe(12.5);
+      expect(roundPoints('0.5')).toBe(0.5);
+      expect(roundPoints(12.5000000001)).toBe(12.5);
+      expect(roundPoints(-0)).toBe(0);
+      expect(formatPoints(390)).toBe('390');
+      expect(formatPoints(12.5)).toBe('12.5');
+      expect(formatPoints('25.00')).toBe('25');
+
+      const halfPtGrid = [
+        { name: 'Leader', points: 100.5, wins: 3 },
+        { name: 'Rival', points: 75, wins: 2 },
+      ];
+      // Gap is 25.5 > 25 (1 race left, 0 sprints) -> mathematically clinched by 0.5 pts!
+      const calc = evaluateChampionship(halfPtGrid, { remainingRaces: 1, remainingSprints: 0 });
+      expect(calc.gap).toBe(25.5);
+      expect(calc.isClinched).toBe(true);
+      expect(calc.champion?.name).toBe('Leader');
+    });
+
+    it('breaks equal-point ties with full FIA P1..P24 countback', () => {
+      const tiedDrivers = [
+        { name: 'Carlos Sainz', points: 7, wins: 0, countback: [0, 0, 0, 0, 0, 0, 0, 0, 3, 1] },
+        { name: 'Fernando Alonso', points: 7, wins: 0, countback: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1] },
+        { name: 'Esteban Ocon', points: 7, wins: 0, countback: [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2] },
+      ];
+      const ranked = [...tiedDrivers].sort(compareChampionshipEntries);
+      expect(ranked.map((d) => d.name)).toEqual([
+        'Esteban Ocon',
+        'Fernando Alonso',
+        'Carlos Sainz',
+      ]);
+    });
+
+    it('accounts for unassailable wins tie-breaker in magic number & clinching', () => {
+      // 3 races left = 75 pts max. Leader has 8 wins vs Rival's 1 win (max 4 wins).
+      // Gap = 70 -> Leader needs only 5 pts to tie Rival's 275 ceiling and win on countback.
+      const almostClinched = [
+        { name: 'Leader', points: 270, wins: 8 },
+        { name: 'Rival', points: 200, wins: 1 },
+      ];
+      const calc = evaluateChampionship(almostClinched, { remainingRaces: 3, remainingSprints: 0 });
+      expect(calc.isClinched).toBe(false);
+      expect(calc.magicNumber).toBe(5);
+
+      // At gap === 75 with unassailable wins lead (8 > 1 + 3), title is already clinched.
+      const tiedCeilingClinched = evaluateChampionship(
+        [
+          { name: 'Leader', points: 275, wins: 8 },
+          { name: 'Rival', points: 200, wins: 1 },
+        ],
+        { remainingRaces: 3, remainingSprints: 0 },
+      );
+      expect(tiedCeilingClinched.isClinched).toBe(true);
+      expect(tiedCeilingClinched.magicNumber).toBe(0);
     });
   });
 });

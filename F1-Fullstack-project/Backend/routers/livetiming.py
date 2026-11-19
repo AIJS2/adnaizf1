@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from datetime import timedelta
 import json
 import logging
@@ -845,21 +846,33 @@ def _get_allowed_ws_origins(is_prod: bool = False) -> set[str]:
 
 
 def _is_allowed_ws_origin(websocket: WebSocket) -> bool:
-    origin = (websocket.headers.get("origin") or "").strip().rstrip("/")
+    raw_origin = (websocket.headers.get("origin") or "").strip().rstrip("/")
     env = os.getenv("ENVIRONMENT", "development").lower()
     is_prod = env == "production"
-    if not origin:
+    if not raw_origin:
         return not is_prod
-    if origin in _get_allowed_ws_origins(is_prod=is_prod):
-        return True
-    if not is_prod and origin.startswith(
-        (
-            "http://localhost:",
-            "http://127.0.0.1:",
-            "https://localhost:",
-            "https://127.0.0.1:",
-        )
+    try:
+        parsed = urllib.parse.urlparse(raw_origin)
+        _ = parsed.port
+    except ValueError:
+        return False
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.netloc
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.params
+        or parsed.query
+        or parsed.fragment
     ):
+        return False
+    normalized = f"{parsed.scheme}://{parsed.netloc}".lower()
+    allowed = {item.lower() for item in _get_allowed_ws_origins(is_prod=is_prod)}
+    if normalized in allowed:
+        return True
+    if not is_prod and parsed.hostname.lower() in ("localhost", "127.0.0.1"):
         return True
     return False
 
@@ -960,12 +973,20 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
                     )
                 _broadcast_task = asyncio.create_task(_broadcast_loop(status))
 
+    inbound_timestamps: deque[float] = deque()
     try:
         while True:
             msg = await websocket.receive_text()
             if len(msg) > 1024:
                 await websocket.close(code=1009, reason="Message Too Big")
                 break
+            now = time.monotonic()
+            while inbound_timestamps and (now - inbound_timestamps[0]) > 10.0:
+                inbound_timestamps.popleft()
+            if len(inbound_timestamps) >= 30:
+                await websocket.close(code=1008, reason="Rate limit exceeded")
+                break
+            inbound_timestamps.append(now)
     except (WebSocketDisconnect, Exception):
         pass
     finally:

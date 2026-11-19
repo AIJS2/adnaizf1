@@ -8,7 +8,8 @@ import os
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
+import urllib.parse
 
 import httpx
 from fastapi import APIRouter, Query, Request
@@ -106,6 +107,50 @@ def _unavailable_response(session_used: Any, detail: str = "") -> Dict[str, Any]
     }
 
 
+_ALLOWED_RECORDING_HOSTS = ("livetiming.formula1.com", "openf1.org")
+
+
+def _is_allowed_recording_url(url: Any) -> bool:
+    """Permit only HTTPS Formula 1 / OpenF1 media URLs without embedded credentials."""
+    if not isinstance(url, str):
+        return False
+    raw = url.strip()
+    if not raw:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(raw)
+        _ = parsed.port
+    except ValueError:
+        return False
+    hostname = (parsed.hostname or "").rstrip(".").lower()
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or not hostname
+    ):
+        return False
+    return any(
+        hostname == allowed or hostname.endswith(f".{allowed}")
+        for allowed in _ALLOWED_RECORDING_HOSTS
+    )
+
+
+def _sanitize_radio_items(items: Any) -> List[Dict[str, Any]]:
+    if not isinstance(items, list):
+        return []
+    sanitized: List[Dict[str, Any]] = []
+    for raw_item in items:
+        if not isinstance(raw_item, dict):
+            continue
+        cleaned = dict(raw_item)
+        recording_url = cleaned.get("recording_url")
+        if recording_url is not None and not _is_allowed_recording_url(recording_url):
+            cleaned["recording_url"] = ""
+        sanitized.append(cleaned)
+    return sanitized
+
+
 def _cached_radio_response(
     session_used: Any,
     driver_number: Optional[int] = None,
@@ -137,7 +182,7 @@ def _cached_radio_response(
         "warning": reason
         or "OpenF1 is unavailable; using the latest SignalR radio captures.",
         "fallback": True,
-        "data": data,
+        "data": _sanitize_radio_items(data),
     }
 
 
@@ -265,7 +310,7 @@ async def _fetch_openf1(params: Dict[str, Any]) -> Dict[str, Any]:
         "status": "success",
         "source": "openf1",
         "session_used": query_params.get("session_key"),
-        "data": data if isinstance(data, list) else [],
+        "data": _sanitize_radio_items(data),
     }
 
 

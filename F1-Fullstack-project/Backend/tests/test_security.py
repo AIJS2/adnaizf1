@@ -479,6 +479,7 @@ class SecurityHardeningTests(unittest.TestCase):
 
         with (
             patch("routers.dashboard.get_advanced_cache", return_value=None),
+            patch("config.cache.get_advanced_cache", return_value=None),
             patch("routers.dashboard._read_cache", return_value=None),
             patch(
                 "routers.dashboard.compute_fastf1_dashboard",
@@ -490,6 +491,113 @@ class SecurityHardeningTests(unittest.TestCase):
             self.assertIn(
                 "no-store", dash_err.headers.get("cache-control", "").lower()
             )
+
+    def test_ws_origin_strict_parsing_blocks_spoofs(self):
+        from types import SimpleNamespace
+
+        for bad_origin in (
+            "http://localhost:5173.evil.com",
+            "http://localhost:5173@evil.com",
+            "http://localhost.evil.com:5173",
+            "javascript://localhost:5173",
+            "http://localhost:5173/path",
+        ):
+            ws = SimpleNamespace(headers={"origin": bad_origin})
+            self.assertFalse(
+                livetiming._is_allowed_ws_origin(cast(livetiming.WebSocket, ws)),
+                f"Expected origin {bad_origin!r} to be rejected",
+            )
+
+        for good_origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+            ws = SimpleNamespace(headers={"origin": good_origin})
+            self.assertTrue(
+                livetiming._is_allowed_ws_origin(cast(livetiming.WebSocket, ws)),
+                f"Expected origin {good_origin!r} to be allowed in non-prod",
+            )
+
+    def test_ws_inbound_rate_limit_closes_excessive_frames(self):
+        with (
+            patch("routers.livetiming._check_live_session", return_value=False),
+            patch("routers.livetiming._ensure_previous_session_hydrated_bg"),
+        ):
+            with self.client.websocket_connect(
+                "/ws/livetiming", headers={"origin": "http://localhost:5173"}
+            ) as ws:
+                # Consume initial snapshot before testing inbound rate guard
+                _ = ws.receive_json()
+                with self.assertRaises(WebSocketDisconnect) as ctx:
+                    for _ in range(35):
+                        ws.send_text("ping")
+                        time.sleep(0.002)
+                    # Trigger receive on server-initiated close frame
+                    ws.receive_text()
+                self.assertEqual(ctx.exception.code, 1008)
+
+    def test_team_radio_recording_url_allowlist_sanitizes_untrusted_links(self):
+        import routers.team_radio as team_radio
+
+        sanitized = team_radio._sanitize_radio_items(
+            [
+                {
+                    "driver_number": 1,
+                    "recording_url": "https://livetiming.formula1.com/static/radio.mp3",
+                },
+                {
+                    "driver_number": 4,
+                    "recording_url": "https://api.openf1.org/static/clip.mp3",
+                },
+                {
+                    "driver_number": 16,
+                    "recording_url": "javascript:alert(1)",
+                },
+                {
+                    "driver_number": 44,
+                    "recording_url": "http://livetiming.formula1.com/insecure.mp3",
+                },
+                {
+                    "driver_number": 63,
+                    "recording_url": "https://user:pass@livetiming.formula1.com/a.mp3",
+                },
+                {
+                    "driver_number": 55,
+                    "recording_url": "https://evil.example/a.mp3",
+                },
+            ]
+        )
+        self.assertEqual(len(sanitized), 6)
+        self.assertEqual(
+            sanitized[0]["recording_url"],
+            "https://livetiming.formula1.com/static/radio.mp3",
+        )
+        self.assertEqual(
+            sanitized[1]["recording_url"],
+            "https://api.openf1.org/static/clip.mp3",
+        )
+        for idx in (2, 3, 4, 5):
+            self.assertEqual(sanitized[idx]["recording_url"], "")
+
+    def test_nginx_ws_headers_and_docker_compose_hardening(self):
+        from pathlib import Path
+
+        project_root = Path(__file__).resolve().parents[2]
+        nginx_text = (project_root / "frontend" / "nginx.conf").read_text(
+            encoding="utf-8"
+        )
+        ws_section = nginx_text.split("location /ws/", 1)[1].split("location ^~ /assets/", 1)[0]
+        for expected in (
+            "proxy_hide_header X-Powered-By;",
+            "proxy_hide_header Server;",
+            "X-Content-Type-Options",
+            "X-Frame-Options",
+            "Referrer-Policy",
+            "Permissions-Policy",
+            "Content-Security-Policy",
+        ):
+            self.assertIn(expected, ws_section)
+
+        compose_text = (project_root / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertEqual(compose_text.count("cap_drop:"), 3)
+        self.assertGreaterEqual(compose_text.count("pids_limit:"), 3)
 
 
 if __name__ == "__main__":

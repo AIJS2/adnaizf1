@@ -12,5 +12,5 @@
 - [x] [Pillar 4] Simplify Live Timing UX and upgrade World Championship live integration
 
 ## Pillar 5: Full Feature Testing, Bug Hunting & Local Defensive Security Audit
-- [ ] [Pillar 5A] Local defensive SAST security hardening (WS origin/rate limit, radio URL allowlist, Nginx/Compose hardening)
+- [x] [Pillar 5A] Local defensive SAST security hardening (WS origin/rate limit, radio URL allowlist, Nginx/Compose hardening)
 - [ ] [Pillar 5B] Full-stack offline QA regression sweep and unit test hygiene fixes

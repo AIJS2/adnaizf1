@@ -177,7 +177,7 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
         def compute(*_args):
             nonlocal calls
             calls += 1
-            time.sleep(0.05)
+            time.sleep(0.2)
             return {"drivers": ["VER"], "telemetry": [{"distance": 0}]}
 
         with patch(
@@ -343,11 +343,16 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
     # --- auth & observability ---
 
     def test_auth_and_observability_helpers(self):
-        with self.assertRaises(HTTPException) as ctx_missing:
-            require_api_key(None)
-        self.assertEqual(ctx_missing.exception.status_code, 401)
+        with patch.dict(os.environ, {"API_KEY": ""}, clear=False):
+            with self.assertRaises(HTTPException) as ctx_unconfigured:
+                require_api_key(None)
+            self.assertEqual(ctx_unconfigured.exception.status_code, 503)
 
         with patch.dict(os.environ, {"API_KEY": "secret-f1-key"}, clear=False):
+            with self.assertRaises(HTTPException) as ctx_missing:
+                require_api_key(None)
+            self.assertEqual(ctx_missing.exception.status_code, 401)
+
             require_api_key("secret-f1-key")
             with self.assertRaises(HTTPException) as ctx_invalid:
                 require_api_key("wrong-key")

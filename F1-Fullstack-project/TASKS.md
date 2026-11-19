@@ -13,4 +13,4 @@
 
 ## Pillar 5: Full Feature Testing, Bug Hunting & Local Defensive Security Audit
 - [x] [Pillar 5A] Local defensive SAST security hardening (WS origin/rate limit, radio URL allowlist, Nginx/Compose hardening)
-- [ ] [Pillar 5B] Full-stack offline QA regression sweep and unit test hygiene fixes
+- [x] [Pillar 5B] Full-stack offline QA regression sweep and unit test hygiene fixes

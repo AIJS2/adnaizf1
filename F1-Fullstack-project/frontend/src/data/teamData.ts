@@ -238,6 +238,18 @@ export function getTeamColor(teamName?: string | null): string {
   return '#888888';
 }
 
+export function getTeamLogoToneClass(teamName?: string | null): string {
+  const normalized = (teamName || '').trim().toLowerCase();
+  if (!normalized) return '';
+  if (normalized.includes('cadillac') || normalized.includes('andretti')) {
+    return 'brightness-0 invert opacity-90';
+  }
+  if (normalized.includes('aston')) {
+    return 'brightness-125 contrast-110';
+  }
+  return '';
+}
+
 export function getDriverColor(
   driverCode?: string | null,
   teamName?: string | null,

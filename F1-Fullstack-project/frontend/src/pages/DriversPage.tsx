@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
 import { Search, ArrowUp, Trophy } from 'lucide-react';
 import { fetchChampionship, type ChampionshipPayload } from '../services/api';
-import { teamLogos, getDriverColor } from '../data/teamData';
+import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
 import { safeMax, toNumber } from '../utils/data';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
@@ -51,13 +51,15 @@ function DriversPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => { void refetch(); }} />;
 
   return (
-    <div className="bg-neutral-950 min-h-screen text-white font-sans">
+    <div className="bg-tarmac min-h-screen text-white font-sans">
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-        <header className="mb-10">
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight italic">
+        <header className="pit-panel rounded-2xl p-6 sm:p-8 mb-8 relative overflow-hidden">
+          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+          <span className="pit-kicker text-red-400 mb-2 block">WDC CHAMPIONSHIP ROSTER</span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight italic font-display uppercase">
             Driver <span className="text-red-500">Standings</span>
           </h1>
-          <p className="text-lg text-neutral-300 font-medium tracking-wide mt-2">{currentYear} Season Championship</p>
+          <p className="text-sm sm:text-base text-neutral-300 font-medium tracking-wide mt-2">{currentYear} Season Championship</p>
         </header>
 
         <div className="relative mb-10 max-w-xl">
@@ -129,7 +131,7 @@ function DriversPage() {
                           {isP1 && <Trophy size={22} className="text-yellow-400 fill-yellow-400/20 shrink-0" aria-hidden="true" />}
                         </div>
                         <div className="flex items-center gap-2 min-w-0">
-                          {logo && <img src={logo} width={20} height={16} loading="lazy" decoding="async" className="h-4 w-auto brightness-200 opacity-80 shrink-0" alt="" />}
+                          {logo && <img src={logo} width={20} height={16} loading="lazy" decoding="async" className={`h-4 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(driver.team)}`} alt="" />}
                           <span className="text-xs md:text-sm font-bold text-neutral-300 tracking-normal truncate">{driver.team}</span>
                         </div>
                       </div>

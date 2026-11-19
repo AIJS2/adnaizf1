@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTeamLogo, teamLogos } from '../teamData';
+import { getTeamLogo, getTeamLogoToneClass, teamLogos } from '../teamData';
 
 const rawLogoSvgs = import.meta.glob<string>('../../assets/logos/*.svg', {
   query: '?raw',
@@ -85,6 +85,16 @@ describe('constructor team logos and SVG asset integrity', () => {
       expect(getTeamLogo(name), `getTeamLogo(${name})`).toBeTruthy();
       expect(teamLogos[name], `teamLogos[${name}]`).toBeTruthy();
     }
+  });
+
+  it('applies contrast tone classes only where dark SVGs need brightening', () => {
+    expect(getTeamLogoToneClass('Cadillac F1 Team')).toContain('invert');
+    expect(getTeamLogoToneClass('Andretti Cadillac')).toContain('invert');
+    expect(getTeamLogoToneClass('Aston Martin')).toContain('brightness-125');
+    expect(getTeamLogoToneClass('Audi')).toBe('');
+    expect(getTeamLogoToneClass('Haas F1 Team')).toBe('');
+    expect(getTeamLogoToneClass('Ferrari')).toBe('');
+    expect(getTeamLogoToneClass(null)).toBe('');
   });
 
   it('verifies every SVG logo has a viewBox and valid CRC32/zlib-clean embedded PNGs', async () => {

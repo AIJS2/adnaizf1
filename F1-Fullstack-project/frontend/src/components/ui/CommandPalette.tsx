@@ -5,7 +5,7 @@ import {
   Search, X, User, Users, Flag, Trophy, Activity,
   LayoutDashboard, MapPin, CornerDownLeft, Calculator, Radio, Grid3X3, Zap, BookOpen, type LucideIcon
 } from 'lucide-react';
-import { teamLogos, getTeamColor, getDriverColor } from '../../data/teamData';
+import { teamLogos, getTeamColor, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
 import { API_URL } from '../../config';
 import { fetchAllRaces } from '../../services/api';
 import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
@@ -973,7 +973,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                           alt={item.team}
                           width={20}
                           height={20}
-                          className="w-5 h-5 object-contain"
+                          className={`w-5 h-5 object-contain ${getTeamLogoToneClass(item.team)}`}
                         />
                       ) : (
                         <Icon size={18} style={{ color: item.team ? accentColor : '#EF4444' }} />

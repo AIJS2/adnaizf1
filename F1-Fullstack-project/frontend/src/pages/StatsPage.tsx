@@ -21,7 +21,7 @@ import {
   CheckCircle2,
   type LucideIcon,
 } from 'lucide-react';
-import { teamLogos, getTeamColor, getDriverColor } from '../data/teamData';
+import { teamLogos, getTeamColor, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
 import { fetchChampionship, fetchStandings, fetchAllRaces } from '../services/api';
 import type { ChampionshipPayload } from '../services/api';
 import { SessionResultEntry } from '../types/f1';
@@ -95,9 +95,7 @@ const PodiumCard = ({
     type === 'driver' && entry.team
       ? getDriverColor(entry.name, entry.team)
       : getTeamColor(entry.name);
-  const darkLogos = ['Audi', 'Mercedes', 'Haas'];
-  const teamName = type === 'driver' && entry.team ? entry.team : entry.name;
-  const logoNeedsBrightening = darkLogos.includes(teamName);
+  const logoToneClass = getTeamLogoToneClass(type === 'driver' && entry.team ? entry.team : entry.name);
 
   const rankConfig: Record<
     number,
@@ -205,8 +203,7 @@ const PodiumCard = ({
                     alt={entry.team}
                     width={18}
                     height={14}
-                    className="h-3.5 w-auto object-contain"
-                    style={logoNeedsBrightening ? { filter: 'brightness(0) invert(1)' } : undefined}
+                    className={`h-3.5 w-auto object-contain ${logoToneClass}`}
                   />
                 )}
                 <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
@@ -222,8 +219,7 @@ const PodiumCard = ({
                   alt={entry.name}
                   width={36}
                   height={28}
-                  className="h-7 w-auto object-contain shrink-0"
-                  style={logoNeedsBrightening ? { filter: 'brightness(0) invert(1)' } : undefined}
+                  className={`h-7 w-auto object-contain shrink-0 ${logoToneClass}`}
                 />
               )}
               <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug">
@@ -1027,7 +1023,7 @@ const StatsPage = () => {
                                                   alt={entry.team}
                                                   width={16}
                                                   height={12}
-                                                  className="h-3 w-auto object-contain opacity-80"
+                                                  className={`h-3 w-auto object-contain opacity-80 ${getTeamLogoToneClass(entry.team)}`}
                                                 />
                                               )}
                                               <span className="text-[11px] text-neutral-400 uppercase tracking-wider truncate">
@@ -1044,7 +1040,7 @@ const StatsPage = () => {
                                               alt={entry.name}
                                               width={28}
                                               height={22}
-                                              className="h-5 w-auto object-contain"
+                                              className={`h-5 w-auto object-contain ${getTeamLogoToneClass(entry.name)}`}
                                             />
                                           )}
                                           <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic">

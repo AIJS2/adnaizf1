@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { teamLogos, getDriverColor } from '../data/teamData';
+import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
 import { Trophy, ArrowLeft, AlertTriangle, Users, TrendingUp, Flag, Zap } from 'lucide-react';
 import { XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { fetchDriverProfile } from '../services/api';
@@ -194,7 +194,7 @@ const DriverProfilePage = () => {
           <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
             <div className="flex-1">
               <div className="flex items-center gap-4 mb-4">
-                {teamLogo && <img src={teamLogo} alt={profile.team} width={50} height={40} className="h-10 w-auto drop-shadow-xl" />}
+                {teamLogo && <img src={teamLogo} alt={profile.team} width={50} height={40} className={`h-10 w-auto object-contain drop-shadow-xl ${getTeamLogoToneClass(profile.team)}`} />}
                 <div className="h-6 w-px bg-neutral-700"></div>
                 <span className="text-sm font-black uppercase tracking-[0.3em] text-neutral-400">{profile.team}</span>
               </div>

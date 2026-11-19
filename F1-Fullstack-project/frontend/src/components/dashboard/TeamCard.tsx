@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Trophy } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { teamLogos, getTeamColor } from '../../data/teamData';
+import { teamLogos, getTeamColor, getTeamLogoToneClass } from '../../data/teamData';
 import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface TeamStanding {
@@ -83,7 +83,7 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
               alt={team.name}
               width={25}
               height={20}
-              className={`h-4 w-auto object-contain opacity-90 shrink-0 ${/audi/i.test(team.name || '') ? 'brightness-0 invert' : ''}`}
+              className={`h-4 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(team.name)}`}
             />
           )}
         </div>

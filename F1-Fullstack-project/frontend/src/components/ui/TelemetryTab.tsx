@@ -5,7 +5,7 @@ import {
   Activity, RefreshCw, AlertTriangle, Zap, 
   Radio, Flag, ChevronLeft, ChevronRight, Crosshair
 } from 'lucide-react';
-import { teamColors, teamLogos, getDriverColor } from '../../data/teamData';
+import { teamColors, teamLogos, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
 import { buildDriverStyles } from '../../utils/teammateColors';
 
 import TrackDominationMap from './TrackDominationMap';
@@ -577,7 +577,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                           alt={info.team}
                           width={30}
                           height={24}
-                          className={`h-6 w-auto object-contain drop-shadow-md ${/audi/i.test(info.team || '') ? 'brightness-0 invert' : ''}`}
+                          className={`h-6 w-auto object-contain drop-shadow-md ${getTeamLogoToneClass(info.team)}`}
                         />
                       )}
                     </div>

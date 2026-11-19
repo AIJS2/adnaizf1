@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, ChevronRight, Crown } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { teamLogos, getDriverColor } from '../../data/teamData';
+import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
 import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface DriverStanding {
@@ -92,7 +92,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                       alt={driver.team}
                       width={18}
                       height={14}
-                      className={`h-3.5 w-auto object-contain shrink-0 opacity-90 ${/audi/i.test(driver.team || '') ? 'brightness-0 invert' : ''}`}
+                      className={`h-3.5 w-auto object-contain shrink-0 opacity-90 ${getTeamLogoToneClass(driver.team)}`}
                     />
                   ) : <div className="w-3.5 shrink-0" />}
                   <div className="min-w-0">

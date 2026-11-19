@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { getTeamColor, getDriverColor, teamLogos } from '../data/teamData';
+import { getTeamColor, getDriverColor, getTeamLogoToneClass, teamLogos } from '../data/teamData';
 import { formatPoints, formatRaceDay, roundPoints } from '../utils/data';
 import {
   compareChampionshipEntries,
@@ -458,7 +458,7 @@ const SimulatorPage = () => {
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 relative z-10 space-y-6">
         {/* TOP UNIFIED SIMULATOR COMMAND RIBBON + PROJECTED PODIUM DECK */}
         <header className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-red-600 via-emerald-400/60 to-cyan-400 absolute top-0 left-0 right-0" aria-hidden="true" />
+          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-center">
             <div className="xl:col-span-6">
               <div className="flex items-center gap-2 mb-2">
@@ -546,7 +546,7 @@ const SimulatorPage = () => {
           {/* Column 1 (3 cols on xl, 4 on lg): Strategy Command Console */}
           <div className="lg:col-span-4 xl:col-span-3">
             <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-              <div className="h-0.5 w-full bg-gradient-to-r from-red-600 via-amber-400/50 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+              <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
               <h2 className="text-xl font-black mb-5 flex items-center gap-2 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-white">
                 <FlaskConical className="text-red-500" size={20} aria-hidden="true" />
                 Strategy Command
@@ -739,7 +739,7 @@ const SimulatorPage = () => {
           {/* Column 2 (5 cols on xl, 8 on lg): Predicted Standings Tower */}
           <div className="lg:col-span-8 xl:col-span-5">
             <section className="pit-panel rounded-2xl p-5 sm:p-6 flex flex-col h-full relative overflow-hidden">
-              <div className="h-0.5 w-full bg-gradient-to-r from-red-600 via-cyan-400/50 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+              <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
               <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-4 mb-5 gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 className="text-xl font-black flex items-center gap-2.5 italic uppercase tracking-tight text-white">
@@ -833,7 +833,7 @@ const SimulatorPage = () => {
                             <div className="flex-1 min-w-0">
                               <h3 className="text-sm sm:text-base font-black uppercase italic truncate text-white flex items-center gap-2">
                                 {d.name}
-                                {teamLogo && <img src={teamLogo} alt={d.team} width={16} height={16} className="h-3.5 w-auto object-contain opacity-80" />}
+                                {teamLogo && <img src={teamLogo} alt={d.team} width={16} height={16} className={`h-3.5 w-auto object-contain opacity-90 ${getTeamLogoToneClass(d.team)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
                                 <span className="truncate">{d.team}</span>
@@ -901,7 +901,7 @@ const SimulatorPage = () => {
                             <div className="flex-1 min-w-0">
                               <h3 className="text-sm sm:text-base font-black uppercase italic truncate text-white flex items-center gap-2">
                                 {team.name}
-                                {logo && <img src={logo} alt={team.name} width={18} height={18} className="h-4 w-auto object-contain opacity-80" />}
+                                {logo && <img src={logo} alt={team.name} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 ${getTeamLogoToneClass(team.name)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
                                 <span className="truncate">{team.driverLastNames.join(' / ')}</span>
@@ -942,7 +942,7 @@ const SimulatorPage = () => {
           {/* Column 3 (4 cols on xl, 12 on lg): Mathematical Title Fight Contention & Run-In Calendar */}
           <div className="lg:col-span-12 xl:col-span-4 space-y-6">
             <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-              <div className="h-0.5 w-full bg-gradient-to-r from-yellow-400 via-amber-500/50 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+              <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
               <h2 className="text-xl font-black mb-4 flex items-center gap-2 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-white">
                 <Crown className="text-yellow-400" size={20} aria-hidden="true" />
                 Title Fight
@@ -1018,7 +1018,7 @@ const SimulatorPage = () => {
 
             {remainingRaces.length > 0 && (
               <section className="pit-panel rounded-2xl p-5 relative overflow-hidden">
-                <div className="h-0.5 w-full bg-gradient-to-r from-cyan-400 via-red-500/40 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+                <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-xs font-mono font-black uppercase tracking-widest text-neutral-200">
                     <CalendarDays size={14} className="text-red-500" aria-hidden="true" /> Run-in

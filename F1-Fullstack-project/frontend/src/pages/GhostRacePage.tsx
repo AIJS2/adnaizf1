@@ -303,7 +303,7 @@ const GhostRacePage: React.FC = () => {
       <div className="relative w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 space-y-6">
         {/* TOP INTEGRATED GHOST TELEMETRY COMMAND RIBBON */}
         <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-          <div className="h-1 w-full bg-gradient-to-r from-red-600 via-amber-400/60 to-cyan-400 absolute top-0 left-0 right-0" aria-hidden="true" />
+          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 pb-5 mb-5 border-b border-white/10">
             <div>
               <div className="inline-flex items-center gap-2 bg-red-600/15 border border-red-500/35 text-red-400 text-[11px] font-mono font-black uppercase tracking-widest px-3 py-1 rounded-sm mb-2">
@@ -442,7 +442,7 @@ const GhostRacePage: React.FC = () => {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
           {/* Left 7 Columns: Widescreen Circuit Map + Integrated Transport Scrubber Dock */}
           <div className="xl:col-span-7 pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
-            <div className="h-0.5 w-full bg-gradient-to-r from-red-600 via-cyan-400/50 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+            <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
 
             {/* Map Top Status Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 text-xs">

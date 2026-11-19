@@ -23,7 +23,7 @@ import {
   CheckCircle2,
   Trophy,
 } from 'lucide-react';
-import { teamLogos, getDriverColor } from '../data/teamData';
+import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
 import { getTrackMap, getCountryCode } from '../data/trackData';
 import { getCircuitSpec } from '../data/circuitSpecs';
 import { CountryFlag } from '../components/ui/CountryFlag';
@@ -639,7 +639,7 @@ function DashboardPage() {
                               alt={p1Driver.team ?? ''}
                               width={16}
                               height={12}
-                              className="h-3 w-auto"
+                              className={`h-3 w-auto object-contain ${getTeamLogoToneClass(p1Driver.team)}`}
                             />
                           )}
                           <span className="font-semibold uppercase tracking-wider">{p1Driver.team || 'Unknown Team'}</span>
@@ -698,7 +698,7 @@ function DashboardPage() {
                                 alt={p2Driver.team ?? ''}
                                 width={14}
                                 height={11}
-                                className="h-3 w-auto"
+                                className={`h-3 w-auto object-contain ${getTeamLogoToneClass(p2Driver.team)}`}
                               />
                             )}
                             <span className="font-semibold uppercase tracking-wider">{p2Driver.team || 'Unknown Team'}</span>
@@ -755,7 +755,7 @@ function DashboardPage() {
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-neutral-900 border border-white/10 flex items-center justify-center shrink-0">
                         {teamLogos[p1Team.name] ? (
-                          <img src={teamLogos[p1Team.name]} alt={p1Team.name} width={20} height={20} className="w-5 h-5 object-contain" />
+                          <img src={teamLogos[p1Team.name]} alt={p1Team.name} width={20} height={20} className={`w-5 h-5 object-contain ${getTeamLogoToneClass(p1Team.name)}`} />
                         ) : (
                           <Shield size={15} className="text-neutral-300" aria-hidden="true" />
                         )}

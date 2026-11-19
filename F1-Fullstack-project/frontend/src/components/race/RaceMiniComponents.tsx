@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { getDriverColor, teamLogos } from '../../data/teamData';
+import { getDriverColor, getTeamLogoToneClass, teamLogos } from '../../data/teamData';
 
 /** The session-result fields a summary card reads to render its highlight. */
 export interface SummaryCardData {
@@ -19,15 +19,11 @@ interface SummaryCardProps {
   fallbackText?: string;
 }
 
-const DARK_LOGOS = ['Audi', 'Audi F1 Team', 'Haas', 'Haas F1 Team', 'Mercedes'];
-
 const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
   const accentColor = data?.full_name
     ? getDriverColor(data.full_name, data.team_name)
     : 'rgba(255,255,255,0.12)';
-  const needsInvert = data?.team_name
-    ? DARK_LOGOS.some((n) => data.team_name!.toLowerCase().includes(n.toLowerCase()))
-    : false;
+  const logoToneClass = getTeamLogoToneClass(data?.team_name);
   const primaryReadout = data?.lap_time || data?.time;
 
   return (
@@ -68,7 +64,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
                     alt={data.team_name}
                     width={18}
                     height={14}
-                    className={`h-3.5 w-auto object-contain shrink-0 ${needsInvert ? 'brightness-0 invert' : ''}`}
+                    className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
                   />
                 )}
                 <span>{data.team_name}</span>

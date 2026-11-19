@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { DriverProfile, TeamProgressionEntry } from '../types/f1';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { teamLogos, getTeamColor } from '../data/teamData';
+import { teamLogos, getTeamColor, getTeamLogoToneClass } from '../data/teamData';
 import { Trophy, Award, ArrowLeft, AlertTriangle, Users, TrendingUp, Flag, ChevronRight, PieChart, Ban } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
@@ -153,7 +153,7 @@ const TeamProfilePage = () => {
           <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
             <div className="flex-1">
               <div className="flex items-center gap-4 mb-4">
-                {teamLogo && <img src={teamLogo} alt={profile.name} width={60} height={48} className="h-12 w-auto drop-shadow-xl" />}
+                {teamLogo && <img src={teamLogo} alt={profile.name} width={60} height={48} className={`h-12 w-auto object-contain drop-shadow-xl ${getTeamLogoToneClass(profile.name)}`} />}
                 <div className="h-6 w-px bg-neutral-700"></div>
                 <span className="text-sm font-black uppercase tracking-[0.3em] text-neutral-400">Constructor</span>
               </div>

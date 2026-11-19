@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
 import { Search, Trophy, ArrowUp } from 'lucide-react';
 import { fetchChampionship, type ChampionshipPayload } from '../services/api';
-import { teamLogos, getTeamColor } from '../data/teamData';
+import { teamLogos, getTeamColor, getTeamLogoToneClass } from '../data/teamData';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 
@@ -46,13 +46,15 @@ function TeamsPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => { void refetch(); }} />;
 
   return (
-    <div className="bg-neutral-950 min-h-screen text-white font-sans">
+    <div className="bg-tarmac min-h-screen text-white font-sans">
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-        <header className="mb-10">
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight italic">
+        <header className="pit-panel rounded-2xl p-6 sm:p-8 mb-8 relative overflow-hidden">
+          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+          <span className="pit-kicker text-red-400 mb-2 block">WCC CONSTRUCTORS CHAMPIONSHIP</span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight italic font-display uppercase">
             Team <span className="text-red-500">Standings</span>
           </h1>
-          <p className="text-lg text-neutral-300 font-medium tracking-wide mt-2">{currentYear} Constructor Championship</p>
+          <p className="text-sm sm:text-base text-neutral-300 font-medium tracking-wide mt-2">{currentYear} Constructor Championship</p>
         </header>
 
         <div className="relative mb-10 max-w-xl">
@@ -115,7 +117,7 @@ function TeamsPage() {
                       )}
                       <div className="flex flex-col min-w-0 gap-2 z-20">
                         <div className="flex items-center gap-3 min-w-0">
-                          {logo && <img src={logo} width={28} height={24} loading="lazy" decoding="async" className="h-6 w-auto brightness-200 opacity-90 drop-shadow-md shrink-0" alt="" />}
+                          {logo && <img src={logo} width={28} height={24} loading="lazy" decoding="async" className={`h-6 w-auto object-contain opacity-90 drop-shadow-md shrink-0 ${getTeamLogoToneClass(team.name)}`} alt="" />}
                           <h2 className="text-xl sm:text-2xl md:text-3xl font-black uppercase tracking-tighter italic text-white group-hover:text-red-400 transition-colors truncate">
                             {team.name}
                           </h2>

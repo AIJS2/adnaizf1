@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Gauge, Timer, Table2 } from 'lucide-react';
-import { getTeamLogo, getDriverColor } from '../../data/teamData';
+import { getTeamLogo, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
 import EmptyState, { EMPTY_TABLE_MESSAGES } from '../ui/EmptyState';
 import { driverSlug, formatPoints, hasItems, safeMax, teamSlug, toNumber } from '../../utils/data';
 import type {
@@ -36,12 +36,7 @@ const TeamCell: React.FC<{ teamName?: string }> = ({ teamName }) => {
   const slug = teamSlug(teamName);
   const label = teamName || 'Unknown team';
   const logo = getTeamLogo(label);
-  const lowerLabel = label.toLowerCase();
-  const logoToneClass = lowerLabel.includes('cadillac')
-    ? 'brightness-0 invert opacity-90'
-    : lowerLabel.includes('aston')
-      ? 'brightness-150 contrast-125'
-      : '';
+  const logoToneClass = getTeamLogoToneClass(label);
   if (!slug) return <span>{label}</span>;
   return (
     <Link to={`/team/${slug}`} className="flex items-center gap-2 hover:text-white transition-colors">

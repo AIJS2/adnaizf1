@@ -19,7 +19,7 @@ import {
   ChampionshipCalculation,
 } from '../../utils/championshipMath';
 import { formatPoints, roundPoints } from '../../utils/data';
-import { teamLogos, getDriverColor, getTeamColor } from '../../data/teamData';
+import { teamLogos, getDriverColor, getTeamColor, getTeamLogoToneClass } from '../../data/teamData';
 
 interface ChampionshipClinchBannerProps {
   drivers: ChampionshipEntry[];
@@ -39,8 +39,6 @@ interface TitleCardProps {
   currentYear: number;
 }
 
-const DARK_LOGOS = ['Audi', 'Audi F1 Team', 'Haas', 'Haas F1 Team'];
-
 const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear }) => {
   const isWdc = type === 'wdc';
   const isClinched = calc.isClinched;
@@ -54,7 +52,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
     ? getDriverColor(leader.name, leader.team)
     : getTeamColor(leader.name);
   const logo = teamLogos[teamName] || teamLogos[leader.name];
-  const needsInvert = DARK_LOGOS.some((name) => teamName.toLowerCase().includes(name.toLowerCase()));
+  const logoToneClass = getTeamLogoToneClass(teamName || leader.name);
 
   const leaderPts = roundPoints(leader.points);
   const runnerUpPts = runnerUp ? roundPoints(runnerUp.points) : 0;
@@ -147,7 +145,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
                 <img
                   src={logo}
                   alt={teamName}
-                  className={`h-3.5 w-auto object-contain shrink-0 ${needsInvert ? 'brightness-0 invert' : ''}`}
+                  className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
                 />
               )}
               <span

@@ -327,7 +327,7 @@ const GuidePage = () => {
                   icon={<Timer size={14} className="text-neutral-400" />}
                   color="border-neutral-700 bg-neutral-800/40"
                   title="Flat / Horizontal → Matching Pace"
-                  desc="Driver is lapping at the same rate as the leader — staying at the same gap."
+                  desc="Driver is lapping at the same rate as the leader - staying at the same gap."
                 />
               </div>
 
@@ -428,7 +428,7 @@ const GuidePage = () => {
               <div className="mt-2 flex gap-3 p-3 rounded-lg bg-neutral-900/60 border border-neutral-800">
                 <Radio size={14} className="text-cyan-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="text-[11px] text-neutral-400 leading-relaxed">
-                  Speed trap data at the detection line is official timing loop data — it reflects maximum speed at a fixed point
+                  Speed trap data at the detection line is official timing loop data - it reflects maximum speed at a fixed point
                   on the straight, not peak speed during the lap.
                 </p>
               </div>

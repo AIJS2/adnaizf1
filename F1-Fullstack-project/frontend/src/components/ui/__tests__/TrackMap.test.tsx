@@ -166,4 +166,28 @@ describe('TrackMap Component (Image 1 Style Circuit Layout)', () => {
     expect(screen.getByText('AERO 1')).toBeInTheDocument();
     expect(screen.getByText('AERO 2')).toBeInTheDocument();
   });
+
+  it('uses Pit Wall surface styling and renders Circuit Zandvoort (Dutch GP R12) corners and aero zones', () => {
+    render(
+      <TrackMap
+        raceInfo={{
+          round: 12,
+          name: 'Dutch Grand Prix',
+          location: 'Zandvoort',
+          country: 'Netherlands',
+        }}
+      />,
+    );
+
+    const card = screen.getByTestId('circuit-layout-card');
+    expect(card.className).toContain('pit-panel');
+    expect(card.className).not.toContain('backdrop-blur');
+    expect(screen.getByText('Circuit Zandvoort')).toBeInTheDocument();
+    expect(screen.getByText('Netherlands')).toBeInTheDocument();
+    expect(screen.getByTestId('circuit-corner-markers').querySelectorAll('.corner-badge-circle')).toHaveLength(14);
+
+    fireEvent.click(screen.getByTestId('circuit-tab-aero'));
+    expect(screen.getByTestId('active-aero-zones')).toBeInTheDocument();
+    expect(screen.getByTestId('aero-mode-legend')).toHaveTextContent(/Straight Mode/i);
+  });
 });

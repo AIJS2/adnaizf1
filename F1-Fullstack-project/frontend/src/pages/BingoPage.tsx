@@ -287,7 +287,7 @@ const BingoPage = () => {
       </div>
 
       {/* ═══════════════════════════════════════════════════════════
-          DECK 1 — MISSION CONTROL RIBBON
+          DECK 1: MISSION CONTROL RIBBON
       ═══════════════════════════════════════════════════════════ */}
       <div className="relative border-b border-neutral-800/70 bg-neutral-950/95 backdrop-blur-xl">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-4">
@@ -491,7 +491,7 @@ const BingoPage = () => {
       </div>
 
       {/* ═══════════════════════════════════════════════════════════
-          DECK 2 — MAIN STAGE (Card + Builder)
+          DECK 2: MAIN STAGE (Card + Builder)
       ═══════════════════════════════════════════════════════════ */}
       <div className="relative max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6">
 
@@ -512,7 +512,7 @@ const BingoPage = () => {
               <div>
                 <p className="text-sm font-black text-white uppercase tracking-wide">
                   {progress.blackout
-                    ? 'Blackout — Every square marked!'
+                    ? 'Blackout · Every square marked!'
                     : `BINGO · ${progress.lines.length} line${progress.lines.length === 1 ? '' : 's'} complete`}
                 </p>
                 <p className="text-xs text-red-300/70">

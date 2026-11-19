@@ -397,4 +397,57 @@ describe('RaceDetailPage', () => {
     const badge = screen.getByText('R20 · COMPLETED');
     expect(badge.className).toContain('text-emerald-400');
   });
+
+  it('renders balanced 4-card Race Summary Hub for Dutch GP R12 Sprint with Completed status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/races/2026')) {
+          return { ok: true, json: async () => SCHEDULE_FIXTURE };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            race_info: {
+              name: 'Dutch Grand Prix',
+              circuit: 'Circuit Park Zandvoort',
+              location: 'Zandvoort',
+              country: 'Netherlands',
+              date: '2026-08-23T13:00:00',
+              round: 12,
+            },
+            status: 'Completed',
+            available_tabs: ['Practice 1', 'Sprint Qualifying', 'Sprint', 'Qualifying', 'Race'],
+            race_winner: { full_name: 'Lando Norris', team_name: 'McLaren', time: '2:04:44.859' },
+            pole_position: { full_name: 'Lando Norris', team_name: 'McLaren', time: '1:11.163' },
+            fastest_lap: { full_name: 'Charles Leclerc', team_name: 'Ferrari', lap_number: 60, lap_time: '1:14.230' },
+            results: [
+              { position: 1, abbreviation: 'NOR', full_name: 'Lando Norris', team_name: 'McLaren', time: '2:04:44.859', status: 'Finished', points: 25, laps: 72 },
+            ],
+            sprint_results: [
+              { position: 1, abbreviation: 'RUS', full_name: 'George Russell', team_name: 'Mercedes', time: '30:25.318', status: 'Finished', points: 8, laps: 24 },
+            ],
+            weather_info: [],
+          }),
+        };
+      }),
+    );
+
+    renderRaceDetailPage('/race/2026/12');
+
+    await waitFor(() => {
+      expect(screen.getByText('Dutch Grand Prix')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('R12 · COMPLETED').className).toContain('text-emerald-400');
+    const summaryHub = screen.getByTestId('race-summary-hub');
+    const grid = summaryHub.querySelector('.grid') as HTMLElement;
+    expect(grid.className).toContain('xl:grid-cols-4');
+    expect(within(summaryHub).getByText('Race Winner')).toBeInTheDocument();
+    expect(within(summaryHub).getByText('Pole Position')).toBeInTheDocument();
+    expect(within(summaryHub).getByText('Fastest Lap')).toBeInTheDocument();
+    expect(within(summaryHub).getByText('Sprint Winner')).toBeInTheDocument();
+    expect(within(summaryHub).getByText('George Russell')).toBeInTheDocument();
+    expect(within(summaryHub).getByText('30:25.318')).toBeInTheDocument();
+  });
 });

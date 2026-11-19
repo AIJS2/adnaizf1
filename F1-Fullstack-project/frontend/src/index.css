@@ -478,9 +478,7 @@ select[aria-label="Sprint Winner"]:focus {
   .bg-linear-to-r { --tw-gradient-position: to right; }
   .bg-linear-to-br { --tw-gradient-position: to bottom right; }
   .bg-linear-to-b { --tw-gradient-position: to bottom; }
-  .bg-linear-to-bl { --tw-gradient-position: to bottom left; }
   .bg-linear-to-l { --tw-gradient-position: to left; }
-  .bg-linear-to-tl { --tw-gradient-position: to top left; }
 
   /* v4 emits oklab() for opacity modifiers; v3 emitted rgba(). Keep the
      original compositing for the shared white overlays and hairlines. */
@@ -661,33 +659,6 @@ select[aria-label="Sprint Winner"]:focus {
     transition: none;
   }
   .track3d__scan { display: none; }
-}
-
-/* ==========================================================================
-   Micro-interactions shared across pages
-   ========================================================================== */
-@keyframes cardLiftIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.card-lift {
-  transition:
-    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s ease,
-    box-shadow 0.35s ease;
-}
-
-@media (hover: hover) {
-  .card-lift:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card-lift,
-  .card-lift:hover { transform: none; transition: none; }
 }
 
 .footer-stripe {

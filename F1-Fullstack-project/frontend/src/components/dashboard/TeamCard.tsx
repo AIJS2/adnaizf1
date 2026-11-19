@@ -43,46 +43,36 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
     >
       <Link
         to={`/team/${teamId}`}
-        className={`block group pit-panel pit-panel-interactive rounded-xl p-5 relative overflow-hidden cursor-pointer h-full ${
+        className={`block group rounded-xl border p-4 relative overflow-hidden cursor-pointer h-full transition-colors ${
           isChampion
-            ? 'border-yellow-400/60 bg-gradient-to-br from-yellow-950/25 via-neutral-900/80 to-neutral-950 hover:border-yellow-400 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.22)]'
-            : ''
+            ? 'border-yellow-400/50 bg-yellow-500/8 hover:border-yellow-400/80'
+            : 'border-white/10 bg-neutral-950/75 hover:border-white/25 hover:bg-neutral-900/80'
         }`}
       >
-        {/* Accent left color border */}
         <div
-          className="absolute top-0 left-0 bottom-0 w-1.5"
-          style={{
-            background: isChampion
-              ? `linear-gradient(180deg, #FACC15 0%, ${color} 100%)`
-              : color,
-          }}
+          className="absolute top-0 left-0 bottom-0 w-1"
+          style={{ backgroundColor: color }}
+          aria-hidden="true"
         />
-        {isChampion && (
-          <div
-            className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-yellow-400/15 blur-2xl"
-            aria-hidden="true"
-          />
-        )}
 
-        <div className="flex justify-between items-start mb-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className={`font-mono text-xs font-black px-2 py-0.5 rounded-sm border shrink-0 telemetry-readout ${
+        <div className="flex justify-between items-center gap-2 mb-2.5 pl-1.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`font-mono text-[11px] font-black px-1.5 py-0.5 rounded-sm border shrink-0 telemetry-readout ${
               isChampion
                 ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
-                : 'text-neutral-400 bg-neutral-950 border-white/10'
+                : 'text-neutral-300 bg-neutral-900 border-white/10'
             }`}>
               P{index + 1}
             </span>
-            <span className="font-extrabold text-neutral-200 group-hover:text-red-400 transition-colors uppercase tracking-wider text-sm truncate">
+            <span className="font-extrabold text-white group-hover:text-red-400 transition-colors uppercase tracking-wide text-sm truncate">
               {team.name}
             </span>
             {isChampion ? (
-              <span className="inline-flex items-center gap-1 bg-yellow-500/20 text-yellow-300 border border-yellow-400/50 text-[10px] font-mono font-black px-1.5 py-0.5 rounded-sm uppercase tracking-wider shrink-0">
-                <Trophy size={10} /> WCC
+              <span className="inline-flex items-center gap-1 bg-yellow-500/20 text-yellow-300 border border-yellow-400/50 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-sm uppercase tracking-wider shrink-0">
+                <Trophy size={9} aria-hidden="true" /> WCC
               </span>
             ) : isEliminated ? (
-              <span className="bg-neutral-950 text-neutral-500 border border-neutral-800 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm uppercase shrink-0">
+              <span className="bg-neutral-900 text-neutral-400 border border-neutral-800 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm uppercase shrink-0">
                 OUT
               </span>
             ) : null}
@@ -93,34 +83,33 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
               alt={team.name}
               width={25}
               height={20}
-              className={`h-5 w-auto object-contain opacity-90 shrink-0 ml-2 ${/audi/i.test(team.name || '') ? 'brightness-0 invert' : ''}`}
+              className={`h-4 w-auto object-contain opacity-90 shrink-0 ${/audi/i.test(team.name || '') ? 'brightness-0 invert' : ''}`}
             />
           )}
         </div>
 
-        <div className="flex items-baseline justify-between mt-2">
-          <div>
-            <p className="text-3xl sm:text-4xl font-black italic text-white tracking-tight font-mono telemetry-readout">
-              {formatPoints(pointsNum)} <span className="text-xs font-bold text-neutral-500 not-italic">PTS</span>
+        <div className="flex items-baseline justify-between gap-2 pl-1.5">
+          <div className="flex items-baseline gap-2">
+            <p className="text-2xl sm:text-3xl font-black italic text-white tracking-tight font-mono telemetry-readout leading-none">
+              {formatPoints(pointsNum)} <span className="text-[11px] font-bold text-neutral-400 not-italic">PTS</span>
             </p>
-            <p className="text-xs font-bold text-neutral-400 font-mono mt-0.5 telemetry-readout">
-              {team.wins !== undefined ? `${team.wins} WINS` : '0 WINS'}
-            </p>
+            <span className="text-[11px] font-bold text-neutral-400 font-mono telemetry-readout">
+              · {team.wins !== undefined ? `${team.wins}W` : '0W'}
+            </span>
           </div>
 
           {lastRacePoints > 0 && (
-            <div className="flex items-center gap-1 text-emerald-400 font-bold text-xs bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/25 font-mono telemetry-readout">
-              <ArrowUp size={12} strokeWidth={3} />
+            <div className="flex items-center gap-0.5 text-emerald-400 font-bold text-[11px] bg-emerald-500/10 px-1.5 py-0.5 rounded-sm border border-emerald-500/25 font-mono telemetry-readout shrink-0">
+              <ArrowUp size={11} strokeWidth={3} aria-hidden="true" />
               <span>+{formatPoints(lastRacePoints)}</span>
             </div>
           )}
         </div>
 
-        {/* Mini Progress Bar */}
-        <div className="mt-3 w-full bg-neutral-950 rounded-full h-1.5 overflow-hidden border border-white/5">
-          <div 
-            className="h-full rounded-full transition-ui duration-500" 
-            style={{ width: `${pct}%`, backgroundColor: color }} 
+        <div className="mt-2.5 ml-1.5 bg-neutral-900 rounded-full h-1.5 overflow-hidden border border-white/5">
+          <div
+            className="h-full rounded-full transition-[width] duration-500"
+            style={{ width: `${pct}%`, backgroundColor: color }}
           />
         </div>
       </Link>

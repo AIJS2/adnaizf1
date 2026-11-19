@@ -43,7 +43,7 @@
 - [x] **Task 4: Frontend Championship Math Engine & Half-Point Formatting Parity**
   - Upgrade `utils/championshipMath.ts` (float-safe rounding, countback/wins tie-breakers, equal-points gap handling, accurate Sprint & Magic Number math) and `utils/data.ts` (`formatPoints` / `roundPoints`); connect `DashboardPage.tsx` to full season race schedule (`fetchAllRaces`) + driver/team `wins`; enrich `SimulatorPage.tsx` constructor wins/podiums simulation; remove `parseInt`/`Math.round` truncation across dashboard/stats components; expand `championshipMath.test.ts`.
 
-- [ ] **Task 5: Area 1A — Dashboard Primary Hierarchy & Pit Wall Overhaul**
+- [x] **Task 5: Area 1A — Dashboard Primary Hierarchy & Pit Wall Overhaul**
   - Overhaul `DashboardPage.tsx`, `DriverStandingsList.tsx`, `TeamCard.tsx`, and `RaceAnalyticsCard.tsx` to fix Screenshot 1: eliminate truncation (`390 ...`) and double-duplication of championship KPIs + giant banner, prioritize Next GP + Countdown hero alongside a unified high-signal Title Leader Duel summary & balanced Standings/Schedule deck; verify `DashboardPage.test.tsx`.
 
 - [ ] **Task 6: Area 1B & Screenshot 4 — World Championship (`StatsPage`) & Clinch Proof Overhaul**

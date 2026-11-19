@@ -4,7 +4,7 @@
 // with a pre-season payload (no standings, no calendar) or with the backend
 // `{ error: ... }` envelope. Every one of those must render as an empty or
 // error state instead of throwing on a property read of a missing object.
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
@@ -103,7 +103,8 @@ describe('DashboardPage with empty / pre-season backend data', () => {
     renderDashboard();
 
     await waitFor(() => {
-      expect(screen.getByText('Lando Norris (408 PTS)')).toBeInTheDocument();
+      expect(screen.getAllByText('Lando Norris').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('408').length).toBeGreaterThan(0);
     });
   });
 
@@ -279,5 +280,68 @@ describe('DashboardPage next-race name/countdown sync', () => {
     const daysTile = Array.from(document.querySelectorAll('div'))
       .find((d) => d.textContent === '00DAYS');
     expect(daysTile).toBeUndefined();
+  });
+
+  it('renders unclipped champion names, unified WCC summary, and collapsible Mathematical Proof', async () => {
+    const clinchedDashboard = {
+      year: 2026,
+      total_races: 23,
+      last_race_name: 'São Paulo Grand Prix',
+      driver_standings: [
+        { name: 'Andrea Kimi Antonelli', team: 'Mercedes', points: '390', wins: 9, podiums: 15 },
+        { name: 'Max Verstappen', team: 'Red Bull Racing', points: '279', wins: 3, podiums: 11 },
+      ],
+      team_standings: [
+        { name: 'Mercedes', points: '652', wins: 12, podiums: 23 },
+        { name: 'Ferrari', points: '510', wins: 2, podiums: 14 },
+      ],
+      race_analytics: [
+        { round: 20, name: 'São Paulo Grand Prix', date: '2026-11-08', location: 'São Paulo', status: 'Finished', winner: 'Andrea Kimi Antonelli' },
+        { round: 21, name: 'Las Vegas Grand Prix', date: NEXT_WEEKEND, location: 'Las Vegas', status: 'Upcoming', winner: null },
+        { round: 22, name: 'Qatar Grand Prix', date: NEXT_WEEKEND, location: 'Lusail', status: 'Upcoming', winner: null },
+        { round: 23, name: 'Abu Dhabi Grand Prix', date: NEXT_WEEKEND, location: 'Yas Island', status: 'Upcoming', winner: null },
+      ],
+      next_race_event: { name: 'Las Vegas Grand Prix - Race', date: `${NEXT_WEEKEND}T04:00:00Z` },
+    };
+
+    const fullCalendar = Array.from({ length: 23 }, (_, idx) => ({
+      round: idx + 1,
+      name: idx < 20 ? `Round ${idx + 1} GP` : `Upcoming GP ${idx + 1}`,
+      date: idx < 20 ? '2026-06-01' : NEXT_WEEKEND,
+      location: 'Circuit',
+      status: idx < 20 ? 'Finished' : 'Upcoming',
+      is_sprint: [2, 4, 5, 9, 12, 17].includes(idx + 1),
+    }));
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const payload = url.includes('/api/races/') ? { races: fullCalendar } : clinchedDashboard;
+      return {
+        ok: true,
+        json: async () => payload,
+        text: async () => JSON.stringify(payload),
+      } as unknown as Response;
+    });
+
+    renderDashboard();
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Andrea Kimi Antonelli').length).toBeGreaterThan(0);
+    });
+
+    // Full unclipped champion & challenger names + WDC/WCC clinched markers
+    expect(screen.getByText('WDC CHAMPION')).toBeInTheDocument();
+    expect(screen.getByText('WCC Champion')).toBeInTheDocument();
+    expect(screen.getAllByText('390').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('652').length).toBeGreaterThan(0);
+    expect(screen.getByText(/\+111 PTS/)).toBeInTheDocument();
+
+    // Proof drawer starts collapsed and expands on click with exact 75 PTS WDC ceiling
+    const proofToggle = screen.getByRole('button', { name: /mathematical proof/i });
+    expect(proofToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(proofToggle);
+    expect(proofToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/Clinched \(\+111 > 75\)/)).toBeInTheDocument();
+    expect(screen.getByText(/3 GPs/i)).toBeInTheDocument();
   });
 });

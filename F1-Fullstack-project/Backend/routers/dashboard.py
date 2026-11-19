@@ -8,15 +8,91 @@ from config.cache import (
     _read_cache,
     fetch_with_coalescing,
     get_advanced_cache,
+    get_championship_cache_filename,
     get_dashboard_cache_filename,
     is_cacheable_payload,
 )
 from config.limiter import limiter
+from services.championship_service import (
+    ensure_championship_countback,
+    standings_sort_key,
+)
 from services.dashboard_service import compute_fastf1_dashboard
 from services.fastf1_safe import MAX_SEASON, MIN_SEASON
 from services.scraper import apply_f1_official_standings
 
 router = APIRouter()
+
+
+def _reconcile_cached_dashboard(payload: Any, year: int) -> Any:
+    """Backfill wins/podiums/countback on legacy cached dashboard payloads from championship cache."""
+    if not isinstance(payload, dict):
+        return payload
+    drivers = payload.get("driver_standings")
+    teams = payload.get("team_standings")
+    needs_driver_meta = isinstance(drivers, list) and any(
+        isinstance(d, dict) and ("wins" not in d or "countback" not in d)
+        for d in drivers
+    )
+    needs_team_meta = isinstance(teams, list) and any(
+        isinstance(t, dict) and ("countback" not in t or "podiums" not in t)
+        for t in teams
+    )
+    if not needs_driver_meta and not needs_team_meta:
+        return payload
+
+    champ_raw = _read_cache(get_championship_cache_filename(year))
+    if not isinstance(champ_raw, dict):
+        return payload
+    champ = ensure_championship_countback(champ_raw)
+    champ_drivers = {
+        str(d.get("name", "")).strip().lower(): d
+        for d in (champ.get("drivers") or [])
+        if isinstance(d, dict)
+    }
+    champ_teams = {
+        str(t.get("name", "")).strip().lower(): t
+        for t in (champ.get("teams") or [])
+        if isinstance(t, dict)
+    }
+
+    updated = dict(payload)
+    if isinstance(drivers, list) and drivers and champ_drivers:
+        merged_drivers = []
+        for d in drivers:
+            if not isinstance(d, dict):
+                continue
+            rec = dict(d)
+            meta = champ_drivers.get(str(rec.get("name", "")).strip().lower())
+            if meta:
+                rec.setdefault("wins", int(meta.get("wins") or 0))
+                rec.setdefault("podiums", int(meta.get("podiums") or 0))
+                rec.setdefault("countback", list(meta.get("countback") or []))
+                rec.setdefault("points_last_race", round(float(meta.get("points_last_race") or 0.0), 2))
+            merged_drivers.append(rec)
+        merged_drivers = sorted(merged_drivers, key=standings_sort_key, reverse=True)
+        for idx, rec in enumerate(merged_drivers):
+            rec["position"] = idx + 1
+        updated["driver_standings"] = merged_drivers
+
+    if isinstance(teams, list) and teams and champ_teams:
+        merged_teams = []
+        for t in teams:
+            if not isinstance(t, dict):
+                continue
+            rec = dict(t)
+            meta = champ_teams.get(str(rec.get("name", "")).strip().lower())
+            if meta:
+                rec.setdefault("wins", int(meta.get("wins") or 0))
+                rec.setdefault("podiums", int(meta.get("podiums") or 0))
+                rec.setdefault("countback", list(meta.get("countback") or []))
+            merged_teams.append(rec)
+        merged_teams = sorted(merged_teams, key=standings_sort_key, reverse=True)
+        for idx, rec in enumerate(merged_teams):
+            rec["position"] = idx + 1
+        updated["team_standings"] = merged_teams
+
+    return updated
 
 
 @router.get("/api/dashboard/{year}")
@@ -30,7 +106,7 @@ async def get_dashboard_data(
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached_data:
         logging.info("[Dashboard] Serving data from cache.")
-        return cached_data
+        return await asyncio.to_thread(_reconcile_cached_dashboard, cached_data, year)
 
     async def _compute_dashboard():
         final_data = await asyncio.to_thread(compute_fastf1_dashboard, year)

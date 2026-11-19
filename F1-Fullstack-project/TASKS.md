@@ -34,7 +34,7 @@
 - [x] **Task 1: Baseline Test Stabilization & Working-Tree Cleanup**
   - Align `liveTimingSimulation.test.ts` with 2026 22-driver grid & `'GREEN'` status; fix `BingoPage.tsx` duplicate breadcrumb text causing `securityAndResilience.test.tsx` failure; verify pre-existing backend diffs (`livetiming_service.py`, `signalr_parsers.py`) pass backend unit tests cleanly before feature work.
 
-- [ ] **Task 2: Backend Championship Countback Tie-Breakers & Dashboard Parity**
+- [x] **Task 2: Backend Championship Countback Tie-Breakers & Dashboard Parity**
   - Upgrade `championship_service.py`, `dashboard_service.py`, and `scraper.py` to sort drivers and constructors with FIA countback (`points`, `wins`, `P2..P22` finishes in `"R"` sessions, `podiums`), include `wins` & `podiums` in `driver_standings`, refresh stale cache if needed, and add unit tests in `Backend/tests/test_services_unit.py`.
 
 - [ ] **Task 3: Backend Circuit Resolver, Madrid R14 SVG, Dutch GP Tab Order & Name Normalization**

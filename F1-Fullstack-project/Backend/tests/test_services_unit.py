@@ -292,6 +292,124 @@ class Fastf1SafeAndSeasonServicesTests(unittest.TestCase):
         self.assertEqual(next_sess["round"], 1)
         self.assertIsNone(safe_getattr(object(), "missing_attr"))
 
+    def test_fia_countback_tiebreakers_and_reconciliation(self):
+        df_race = pd.DataFrame(
+            [
+                # Driver A & B tie on 14 pts, 0 wins; A has three P8s, B has two P8s
+                {"FullName": "Driver A", "TeamName": "Team X", "Position": 8, "ClassifiedPosition": "8"},
+                {"FullName": "Driver A", "TeamName": "Team X", "Position": 8, "ClassifiedPosition": "8"},
+                {"FullName": "Driver A", "TeamName": "Team X", "Position": 8, "ClassifiedPosition": "8"},
+                {"FullName": "Driver A", "TeamName": "Team X", "Position": 18, "ClassifiedPosition": "R"},
+                {"FullName": "Driver B", "TeamName": "Team Y", "Position": 8, "ClassifiedPosition": "8"},
+                {"FullName": "Driver B", "TeamName": "Team Y", "Position": 8, "ClassifiedPosition": "8"},
+                {"FullName": "Driver B", "TeamName": "Team Y", "Position": 9, "ClassifiedPosition": "9"},
+                # Driver C has a classified P18, Driver A had an unclassified DNF ('R') at Position 18
+                {"FullName": "Driver C", "TeamName": "Team Z", "Position": 18, "ClassifiedPosition": "18"},
+            ]
+        )
+        cb = championship_service.build_countback_map(df_race, "FullName")
+        self.assertEqual(cb["Driver A"], [0, 0, 0, 0, 0, 0, 0, 3])
+        self.assertEqual(cb["Driver B"], [0, 0, 0, 0, 0, 0, 0, 2, 1])
+        # Unclassified 'R' must be excluded from countback; classified '18' is kept
+        self.assertEqual(len(cb["Driver A"]), 8)
+        self.assertEqual(cb["Driver C"][17], 1)
+
+        entries = [
+            {"name": "Driver B", "points": 14.0, "wins": 0, "podiums": 0, "countback": cb["Driver B"]},
+            {"name": "Driver A", "points": 14.0, "wins": 0, "podiums": 0, "countback": cb["Driver A"]},
+        ]
+        ranked = sorted(entries, key=championship_service.standings_sort_key, reverse=True)
+        self.assertEqual([e["name"] for e in ranked], ["Driver A", "Driver B"])
+
+        # Wins still break ties when legacy payloads lack countback
+        legacy = [
+            {"name": "Zero Wins", "points": 50.0, "wins": 0, "countback": [0, 2]},
+            {"name": "Two Wins", "points": 50.0, "wins": 2},
+        ]
+        ranked_legacy = sorted(legacy, key=championship_service.standings_sort_key, reverse=True)
+        self.assertEqual(ranked_legacy[0]["name"], "Two Wins")
+
+        # Legacy championship payload gets backfilled countback & FIA-accurate ordering
+        reconciled = championship_service.ensure_championship_countback(
+            {
+                "year": 2026,
+                "drivers": [
+                    {"name": "Driver B", "points": 14.0, "wins": 0, "podiums": 0, "position": 1},
+                    {"name": "Driver A", "points": 14.0, "wins": 0, "podiums": 0, "position": 2},
+                ],
+                "teams": [
+                    {"name": "Team Y", "points": 14.0, "wins": 0, "podiums": 0, "position": 1},
+                    {"name": "Team X", "points": 14.0, "wins": 0, "podiums": 0, "position": 2},
+                ],
+                "session_results": [
+                    {"SessionType": "R", "FullName": "Driver A", "TeamName": "Team X", "Position": 8, "ClassifiedPosition": "8"},
+                    {"SessionType": "R", "FullName": "Driver A", "TeamName": "Team X", "Position": 8, "ClassifiedPosition": "8"},
+                    {"SessionType": "R", "FullName": "Driver B", "TeamName": "Team Y", "Position": 8, "ClassifiedPosition": "8"},
+                    {"SessionType": "R", "FullName": "Driver B", "TeamName": "Team Y", "Position": 9, "ClassifiedPosition": "9"},
+                ],
+            }
+        )
+        self.assertEqual(reconciled["drivers"][0]["name"], "Driver A")
+        self.assertEqual(reconciled["drivers"][0]["position"], 1)
+        self.assertEqual(reconciled["drivers"][0]["countback"], [0, 0, 0, 0, 0, 0, 0, 2])
+        self.assertEqual(reconciled["teams"][0]["name"], "Team X")
+        self.assertEqual(reconciled["teams"][0]["position"], 1)
+
+    def test_dashboard_standings_parity_includes_wins_podiums_and_countback(self):
+        class DummySession:
+            def __init__(self, rows):
+                self.results = pd.DataFrame(rows)
+
+        r1 = DummySession(
+            [
+                {"FirstName": "Lando", "LastName": "Norris", "TeamName": "McLaren", "Points": 18.0, "Position": 2, "ClassifiedPosition": "2"},
+                {"FirstName": "Charles", "LastName": "Leclerc", "TeamName": "Ferrari", "Points": 15.0, "Position": 3, "ClassifiedPosition": "3"},
+                {"FirstName": "Oscar", "LastName": "Piastri", "TeamName": "McLaren", "Points": 25.0, "Position": 1, "ClassifiedPosition": "1"},
+            ]
+        )
+        r2 = DummySession(
+            [
+                {"FirstName": "Charles", "LastName": "Leclerc", "TeamName": "Ferrari", "Points": 25.0, "Position": 1, "ClassifiedPosition": "1"},
+                {"FirstName": "Lando", "LastName": "Norris", "TeamName": "McLaren", "Points": 12.5, "Position": 4, "ClassifiedPosition": "4"},
+                {"FirstName": "Oscar", "LastName": "Piastri", "TeamName": "McLaren", "Points": 15.0, "Position": 3, "ClassifiedPosition": "3"},
+            ]
+        )
+        # Leclerc: 15 + 25 = 40 pts (1 win, 2 podiums, countback [1, 0, 1])
+        # Piastri: 25 + 15 = 40 pts (1 win, 2 podiums, countback [1, 0, 1])
+        # Norris: 18 + 12.5 = 30.5 pts (0 wins, 1 podium, countback [0, 1, 0, 1])
+        races_df = pd.DataFrame(
+            [
+                {"RoundNumber": 1, "EventName": "Race 1", "EventFormat": "conventional"},
+                {"RoundNumber": 2, "EventName": "Race 2", "EventFormat": "conventional"},
+            ]
+        )
+
+        def fake_load(_year, rnd, stype, **_kw):
+            self.assertEqual(stype, "R")
+            return r1 if rnd == 1 else r2
+
+        with patch("services.dashboard_service.load_session_safe", side_effect=fake_load):
+            teams, drivers = dashboard_service._build_driver_standings(races_df, 2, 2026)
+
+        self.assertIsNotNone(teams)
+        self.assertIsNotNone(drivers)
+        assert teams is not None and drivers is not None
+        self.assertEqual(teams[0]["name"], "McLaren")
+        self.assertEqual(teams[0]["points"], 70.5)
+        self.assertEqual(teams[0]["wins"], 1)
+        self.assertEqual(teams[0]["podiums"], 3)
+        self.assertEqual(teams[0]["position"], 1)
+        self.assertEqual(teams[0]["countback"], [1, 1, 1, 1])
+
+        by_driver = {d["name"]: d for d in drivers}
+        self.assertEqual(by_driver["Lando Norris"]["points"], 30.5)
+        self.assertEqual(by_driver["Lando Norris"]["wins"], 0)
+        self.assertEqual(by_driver["Lando Norris"]["podiums"], 1)
+        self.assertEqual(by_driver["Lando Norris"]["countback"], [0, 1, 0, 1])
+        self.assertEqual(by_driver["Charles Leclerc"]["wins"], 1)
+        self.assertEqual(by_driver["Charles Leclerc"]["podiums"], 2)
+        self.assertEqual(by_driver["Charles Leclerc"]["countback"], [1, 0, 1])
+
 
 if __name__ == "__main__":
     unittest.main()

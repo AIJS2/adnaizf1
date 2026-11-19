@@ -13,6 +13,114 @@ from services.fastf1_safe import (
 
 LOAD_KWARGS = dict(telemetry=False, weather=False, laps=False, messages=False)
 
+MAX_COUNTBACK_POSITIONS = 24
+
+
+def build_countback_map(
+    df_race: pd.DataFrame, key_col: str, max_pos: int = MAX_COUNTBACK_POSITIONS
+) -> dict[str, list[int]]:
+    """Build trimmed FIA Grand Prix classified finishing position histograms per driver or team."""
+    if df_race is None or df_race.empty or key_col not in df_race.columns:
+        return {}
+
+    has_classified = "ClassifiedPosition" in df_race.columns
+    countback: dict[str, list[int]] = {}
+    valid = df_race.dropna(subset=[key_col])
+    for key, grp in valid.groupby(key_col, sort=False):
+        label = str(key).strip()
+        if not label:
+            continue
+        hist = [0] * max_pos
+        for _, row in grp.iterrows():
+            pos_int = None
+            if has_classified:
+                raw_cp = row.get("ClassifiedPosition")
+                if pd.notna(raw_cp):
+                    cp_str = str(raw_cp).strip()
+                    if cp_str.isdigit():
+                        pos_int = int(cp_str)
+                    else:
+                        # Non-classified finishes ('R', 'D', 'E', 'W', 'N') do not count in FIA countback.
+                        continue
+            if pos_int is None:
+                raw_pos = row.get("Position")
+                if pd.isna(raw_pos):
+                    continue
+                try:
+                    pos_int = int(raw_pos)
+                except (TypeError, ValueError):
+                    continue
+            if 1 <= pos_int <= max_pos:
+                hist[pos_int - 1] += 1
+        while hist and hist[-1] == 0:
+            hist.pop()
+        countback[label] = hist
+    return countback
+
+
+def standings_sort_key(entry: dict) -> tuple[float, int, tuple[int, ...], int]:
+    """Official FIA tie-breaker sort key: points, wins, GP countback (P1..P24), podiums."""
+    pts = round(float(entry.get("points") or 0.0), 2)
+    raw_cb = entry.get("countback") or []
+    padded = [int(c) for c in raw_cb[:MAX_COUNTBACK_POSITIONS]]
+    if len(padded) < MAX_COUNTBACK_POSITIONS:
+        padded.extend([0] * (MAX_COUNTBACK_POSITIONS - len(padded)))
+    wins = int(entry.get("wins") if entry.get("wins") is not None else (padded[0] if padded else 0))
+    podiums = int(entry.get("podiums") if entry.get("podiums") is not None else sum(padded[:3]))
+    return (pts, wins, tuple(padded), podiums)
+
+
+def ensure_championship_countback(payload: dict) -> dict:
+    """Backfill FIA countback & re-sort legacy cached championship payloads in place."""
+    if not isinstance(payload, dict):
+        return payload
+    drivers = payload.get("drivers")
+    teams = payload.get("teams")
+    session_results = payload.get("session_results")
+    if not isinstance(session_results, list) or not session_results:
+        return payload
+
+    needs_drivers = isinstance(drivers, list) and any(
+        isinstance(d, dict) and "countback" not in d for d in drivers
+    )
+    needs_teams = isinstance(teams, list) and any(
+        isinstance(t, dict) and "countback" not in t for t in teams
+    )
+    if not needs_drivers and not needs_teams:
+        return payload
+
+    race_rows = [r for r in session_results if isinstance(r, dict) and r.get("SessionType") == "R"]
+    df_race = pd.DataFrame(race_rows) if race_rows else pd.DataFrame()
+
+    updated = dict(payload)
+    if isinstance(teams, list) and teams:
+        team_cb = build_countback_map(df_race, "TeamName")
+        new_teams = []
+        for t in teams:
+            rec = dict(t)
+            if "countback" not in rec:
+                rec["countback"] = team_cb.get(str(rec.get("name", "")), [])
+            new_teams.append(rec)
+        new_teams = sorted(new_teams, key=standings_sort_key, reverse=True)
+        for idx, rec in enumerate(new_teams):
+            rec["position"] = idx + 1
+        updated["teams"] = new_teams
+
+    if isinstance(drivers, list) and drivers:
+        driver_cb = build_countback_map(df_race, "FullName")
+        new_drivers = []
+        for d in drivers:
+            rec = dict(d)
+            if "countback" not in rec:
+                rec["countback"] = driver_cb.get(str(rec.get("name", "")), [])
+            new_drivers.append(rec)
+        new_drivers = sorted(new_drivers, key=standings_sort_key, reverse=True)
+        for idx, rec in enumerate(new_drivers):
+            rec["position"] = idx + 1
+        updated["drivers"] = new_drivers
+
+    return updated
+
 REQUIRED_COLUMNS = [
     "DriverNumber",
     "Abbreviation",
@@ -221,14 +329,14 @@ def compute_fastf1_championship(year: int):
     team_standings["points_last_race"] = (
         team_standings["points_last_race"].fillna(0.0).astype(float).round(2)
     )
-
-    team_standings = team_standings.sort_values(
-        by=["points", "wins", "podiums"], ascending=[False, False, False]
-    ).reset_index(drop=True)
-    team_standings["position"] = team_standings.index + 1
-    team_standings["id"] = (
-        team_standings["name"].str.lower().str.replace(" ", "_", regex=False)
-    )
+    team_countback = build_countback_map(df_race_only, "TeamName")
+    team_records = team_standings.to_dict(orient="records")
+    for rec in team_records:
+        rec["countback"] = team_countback.get(rec["name"], [])
+        rec["id"] = str(rec["name"]).lower().replace(" ", "_")
+    team_records = sorted(team_records, key=standings_sort_key, reverse=True)
+    for idx, rec in enumerate(team_records):
+        rec["position"] = idx + 1
 
     driver_standings = (
         df_points_sessions.groupby("FullName")
@@ -281,20 +389,21 @@ def compute_fastf1_championship(year: int):
         .astype(int)
     )
 
-    driver_standings = driver_standings.sort_values(
-        by=["points", "wins", "podiums"], ascending=[False, False, False]
-    ).reset_index(drop=True)
-    driver_standings["position"] = driver_standings.index + 1
     driver_standings.rename(columns={"FullName": "name"}, inplace=True)
-    driver_standings["id"] = (
-        driver_standings["name"].str.lower().str.replace(" ", "_", regex=False)
-    )
+    driver_countback = build_countback_map(df_race_only, "FullName")
+    driver_records = driver_standings.to_dict(orient="records")
+    for rec in driver_records:
+        rec["countback"] = driver_countback.get(rec["name"], [])
+        rec["id"] = str(rec["name"]).lower().replace(" ", "_")
+    driver_records = sorted(driver_records, key=standings_sort_key, reverse=True)
+    for idx, rec in enumerate(driver_records):
+        rec["position"] = idx + 1
 
     final_data = {
         "year": year,
         "total_completed_rounds": int(last_race_round) if last_race_round else 0,
-        "teams": team_standings.to_dict(orient="records"),
-        "drivers": driver_standings.to_dict(orient="records"),
+        "teams": team_records,
+        "drivers": driver_records,
         "session_results": df_full[
             [
                 "RoundNumber",

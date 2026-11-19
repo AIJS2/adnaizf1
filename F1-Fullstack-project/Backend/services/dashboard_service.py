@@ -1,6 +1,7 @@
 import logging
 import pandas as pd
 
+from services.championship_service import build_countback_map, standings_sort_key
 from services.fastf1_safe import (
     build_empty_season,
     clean_nans,
@@ -87,10 +88,9 @@ def _find_next_session(schedule: pd.DataFrame, now_utc: pd.Timestamp):
 def _build_driver_standings(
     races_to_process: pd.DataFrame, last_race_round: int, year: int
 ):
-    """Aggregate per-driver / per-team points from every race + sprint."""
+    """Aggregate per-driver / per-team points, wins, podiums, and FIA countback."""
     all_driver_results = []
     last_race_driver_results = []
-    team_wins_map = {}
 
     for _, race in races_to_process.iterrows():
         try:
@@ -121,22 +121,18 @@ def _build_driver_standings(
                 )
                 continue
 
-            sub = results[needed].copy()
+            cols = list(needed)
+            if "ClassifiedPosition" in results.columns:
+                cols.append("ClassifiedPosition")
+
+            sub = results[cols].copy()
             sub["Points"] = pd.to_numeric(sub["Points"], errors="coerce").fillna(0.0)
             sub["Position"] = pd.to_numeric(sub["Position"], errors="coerce")
             sub["RoundNumber"] = int(round_number)
+            sub["SessionType"] = session_type
             all_driver_results.append(sub)
             if is_last_race:
                 last_race_driver_results.append(sub)
-
-            # Track wins per team: a win is a race finish in P1 (sprints excluded)
-            # so constructor win totals reflect official Grand Prix victories only.
-            if session_type == "R":
-                p1_rows = sub[sub["Position"] == 1.0]
-                for _, row in p1_rows.iterrows():
-                    team_name = row["TeamName"]
-                    if team_name and str(team_name).strip():
-                        team_wins_map[team_name] = team_wins_map.get(team_name, 0) + 1
 
     if not all_driver_results:
         return None, None
@@ -146,16 +142,21 @@ def _build_driver_standings(
     # who changed teams is attributed to the team at their LATEST round.
     df_all_drivers = df_all_drivers.sort_values("RoundNumber", kind="stable")
     logging.info(f"DEBUG DASHBOARD: total session rows = {len(df_all_drivers)}")
+
+    df_race_only = df_all_drivers[df_all_drivers["SessionType"] == "R"].copy()
+
     df_all_teams = df_all_drivers[["TeamName", "Points"]]
     total_team_standings = df_all_teams.groupby("TeamName", as_index=False)[
         "Points"
     ].sum()
 
-    # Add race wins computed above (official race wins only, no sprint wins).
+    team_wins = df_race_only[df_race_only["Position"] == 1].groupby("TeamName").size()
+    team_podiums = df_race_only[df_race_only["Position"] <= 3].groupby("TeamName").size()
     total_team_standings["wins"] = (
-        total_team_standings["TeamName"]
-        .apply(lambda x: team_wins_map.get(x, 0))
-        .astype(int)
+        total_team_standings["TeamName"].map(team_wins).fillna(0).astype(int)
+    )
+    total_team_standings["podiums"] = (
+        total_team_standings["TeamName"].map(team_podiums).fillna(0).astype(int)
     )
 
     if last_race_driver_results:
@@ -177,28 +178,76 @@ def _build_driver_standings(
         dashboard_teams["points_last_race"] = 0.0
 
     dashboard_teams["Points"] = dashboard_teams["Points"].astype(float).round(2)
-    dashboard_teams = dashboard_teams.sort_values(
-        by=["Points", "wins"], ascending=[False, False]
-    ).reset_index(drop=True)
     dashboard_teams.rename(
         columns={"TeamName": "name", "Points": "points"}, inplace=True
     )
+    team_countback = build_countback_map(df_race_only, "TeamName")
+    team_records = dashboard_teams.to_dict(orient="records")
+    for rec in team_records:
+        rec["countback"] = team_countback.get(str(rec["name"]), [])
+    team_records = sorted(team_records, key=standings_sort_key, reverse=True)
+    for idx, rec in enumerate(team_records):
+        rec["position"] = idx + 1
 
-    df_all_drivers.dropna(subset=["FirstName", "LastName"], inplace=True)
-    df_all_drivers["FullName"] = (
-        df_all_drivers["FirstName"] + " " + df_all_drivers["LastName"]
+    df_named_drivers = df_all_drivers.dropna(subset=["FirstName", "LastName"]).copy()
+    df_named_drivers["FullName"] = (
+        df_named_drivers["FirstName"].astype(str).str.strip()
+        + " "
+        + df_named_drivers["LastName"].astype(str).str.strip()
     )
+    df_named_race_only = df_named_drivers[df_named_drivers["SessionType"] == "R"]
+
     dashboard_drivers = (
-        df_all_drivers.groupby("FullName")
+        df_named_drivers.groupby("FullName")
         .agg(points=("Points", "sum"), team=("TeamName", "last"))
         .reset_index()
     )
-    dashboard_drivers = dashboard_drivers.sort_values(
-        by="points", ascending=False
-    ).reset_index(drop=True)
-    dashboard_drivers.rename(columns={"FullName": "name"}, inplace=True)
+    driver_wins = (
+        df_named_race_only[df_named_race_only["Position"] == 1]
+        .groupby("FullName")
+        .size()
+    )
+    driver_podiums = (
+        df_named_race_only[df_named_race_only["Position"] <= 3]
+        .groupby("FullName")
+        .size()
+    )
+    dashboard_drivers["points"] = dashboard_drivers["points"].astype(float).round(2)
+    dashboard_drivers["wins"] = (
+        dashboard_drivers["FullName"].map(driver_wins).fillna(0).astype(int)
+    )
+    dashboard_drivers["podiums"] = (
+        dashboard_drivers["FullName"].map(driver_podiums).fillna(0).astype(int)
+    )
 
-    return dashboard_teams, dashboard_drivers
+    if last_race_driver_results:
+        df_last_named = df_last_race.dropna(subset=["FirstName", "LastName"]).copy()
+        df_last_named["FullName"] = (
+            df_last_named["FirstName"].astype(str).str.strip()
+            + " "
+            + df_last_named["LastName"].astype(str).str.strip()
+        )
+        last_race_driver_pts = df_last_named.groupby("FullName")["Points"].sum()
+        dashboard_drivers["points_last_race"] = (
+            dashboard_drivers["FullName"]
+            .map(last_race_driver_pts)
+            .fillna(0.0)
+            .astype(float)
+            .round(2)
+        )
+    else:
+        dashboard_drivers["points_last_race"] = 0.0
+
+    dashboard_drivers.rename(columns={"FullName": "name"}, inplace=True)
+    driver_countback = build_countback_map(df_named_race_only, "FullName")
+    driver_records = dashboard_drivers.to_dict(orient="records")
+    for rec in driver_records:
+        rec["countback"] = driver_countback.get(str(rec["name"]), [])
+    driver_records = sorted(driver_records, key=standings_sort_key, reverse=True)
+    for idx, rec in enumerate(driver_records):
+        rec["position"] = idx + 1
+
+    return team_records, driver_records
 
 
 def _build_race_analytics(schedule: pd.DataFrame, year: int, today: pd.Timestamp):
@@ -340,9 +389,17 @@ def compute_fastf1_dashboard(year: int):
         races_to_process, last_race_round, year
     )
     if dashboard_teams is not None:
-        final_data["team_standings"] = dashboard_teams.to_dict(orient="records")
+        final_data["team_standings"] = (
+            dashboard_teams
+            if isinstance(dashboard_teams, list)
+            else dashboard_teams.to_dict(orient="records")
+        )
     if dashboard_drivers is not None:
-        final_data["driver_standings"] = dashboard_drivers.to_dict(orient="records")
+        final_data["driver_standings"] = (
+            dashboard_drivers
+            if isinstance(dashboard_drivers, list)
+            else dashboard_drivers.to_dict(orient="records")
+        )
     if (
         dashboard_teams is None
         and dashboard_drivers is None

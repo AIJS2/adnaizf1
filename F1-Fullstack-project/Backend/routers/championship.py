@@ -13,7 +13,10 @@ from config.cache import (
     is_cacheable_payload,
 )
 from config.limiter import limiter
-from services.championship_service import compute_fastf1_championship
+from services.championship_service import (
+    compute_fastf1_championship,
+    ensure_championship_countback,
+)
 from services.fastf1_safe import MAX_SEASON, MIN_SEASON
 from services.scraper import apply_f1_official_standings
 from services.standings_db import get_championship_from_db
@@ -27,7 +30,7 @@ async def load_championship_standings(year: int) -> Any:
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached_data:
         logging.info("[Championship] Serving data from cache.")
-        return cached_data
+        return ensure_championship_countback(cached_data)
 
     use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
 

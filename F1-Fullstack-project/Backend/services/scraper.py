@@ -10,6 +10,8 @@ from typing import Optional
 import httpx
 from bs4 import BeautifulSoup
 
+from services.championship_service import standings_sort_key
+
 SCRAPE_CACHE_TTL_HOURS = int(os.environ.get("F1_SCRAPE_CACHE_TTL_HOURS", "24"))
 _MAX_SCRAPE_HTML_CHARS = 2_000_000
 _SCRAPER_HEADERS = {
@@ -48,9 +50,12 @@ KNOWN_DRIVER_ABBREVIATIONS = frozenset(
         "ALB",
         "ALO",
         "ANT",
+        "ARO",
         "BEA",
         "BOR",
         "BOT",
+        "BRO",
+        "CAM",
         "COL",
         "DEV",
         "DOO",
@@ -63,6 +68,7 @@ KNOWN_DRIVER_ABBREVIATIONS = frozenset(
         "HAD",
         "HAM",
         "HAR",
+        "HIR",
         "HUL",
         "KUB",
         "KVY",
@@ -347,7 +353,8 @@ async def apply_f1_official_standings(data: dict) -> dict:
         _normalize_key(k, _TEAM_NAME_ALIASES): v for k, v in official_teams.items()
     }
     norm_drivers = {
-        _normalize_key(k, _DRIVER_NAME_ALIASES): v for k, v in official_drivers.items()
+        _normalize_key(strip_driver_abbreviation(k), _DRIVER_NAME_ALIASES): v
+        for k, v in official_drivers.items()
     }
 
     def _lookup_team_points(name: str) -> Optional[float]:
@@ -358,7 +365,9 @@ async def apply_f1_official_standings(data: dict) -> dict:
     def _lookup_driver_points(name: str) -> Optional[float]:
         if name in official_drivers:
             return official_drivers[name]
-        return norm_drivers.get(_normalize_key(name, _DRIVER_NAME_ALIASES))
+        return norm_drivers.get(
+            _normalize_key(strip_driver_abbreviation(name), _DRIVER_NAME_ALIASES)
+        )
 
     applied = False
 
@@ -367,37 +376,39 @@ async def apply_f1_official_standings(data: dict) -> dict:
             for t in data["team_standings"]:
                 pts = _lookup_team_points(t["name"])
                 if pts is not None:
-                    t["points"] = pts
+                    t["points"] = round(float(pts), 2)
                     applied = True
             data["team_standings"] = sorted(
                 data["team_standings"],
-                key=lambda x: (x.get("points", 0), x.get("wins", 0)),
+                key=standings_sort_key,
                 reverse=True,
             )
+            for i, t in enumerate(data["team_standings"]):
+                t["position"] = i + 1
 
         if "driver_standings" in data:
             for d in data["driver_standings"]:
                 pts = _lookup_driver_points(d["name"])
                 if pts is not None:
-                    d["points"] = pts
+                    d["points"] = round(float(pts), 2)
                     applied = True
             data["driver_standings"] = sorted(
-                data["driver_standings"], key=lambda x: x["points"], reverse=True
+                data["driver_standings"],
+                key=standings_sort_key,
+                reverse=True,
             )
+            for i, d in enumerate(data["driver_standings"]):
+                d["position"] = i + 1
 
         if "teams" in data:
             for t in data["teams"]:
                 pts = _lookup_team_points(t["name"])
                 if pts is not None:
-                    t["points"] = pts
+                    t["points"] = round(float(pts), 2)
                     applied = True
             data["teams"] = sorted(
                 data["teams"],
-                key=lambda x: (
-                    x.get("points", 0),
-                    x.get("wins", 0),
-                    x.get("podiums", 0),
-                ),
+                key=standings_sort_key,
                 reverse=True,
             )
             for i, t in enumerate(data["teams"]):
@@ -407,15 +418,11 @@ async def apply_f1_official_standings(data: dict) -> dict:
             for d in data["drivers"]:
                 pts = _lookup_driver_points(d["name"])
                 if pts is not None:
-                    d["points"] = pts
+                    d["points"] = round(float(pts), 2)
                     applied = True
             data["drivers"] = sorted(
                 data["drivers"],
-                key=lambda x: (
-                    x.get("points", 0),
-                    x.get("wins", 0),
-                    x.get("podiums", 0),
-                ),
+                key=standings_sort_key,
                 reverse=True,
             )
             for i, d in enumerate(data["drivers"]):

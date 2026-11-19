@@ -44,7 +44,7 @@ export const ICONIC_CORNERS_DATABASE: Record<string, Record<string, Partial<Corn
       speedCategory: 'Slow',
       gear: '2nd',
       speedKmh: '105 km/h',
-      description: 'Sharp 90° right-hander following DRS Zone 2. Prime late-braking divebomb hotspot.',
+      description: 'Sharp 90° right-hander following Active Aero Zone 2. Prime late-braking divebomb hotspot.',
     },
     '9': {
       name: 'Waite Chicane (Turn 9)',
@@ -62,7 +62,7 @@ export const ICONIC_CORNERS_DATABASE: Record<string, Record<string, Partial<Corn
       speedCategory: 'High Speed',
       gear: '7th',
       speedKmh: '270 km/h',
-      description: 'Flat-out commitment over the exit kerb feeding into the back straight DRS zone.',
+      description: 'Flat-out commitment over the exit kerb feeding into the back straight Active Aero zone.',
     },
     '11': {
       name: 'Clark Chicane (Turn 11)',
@@ -561,7 +561,7 @@ export const ICONIC_CORNERS_DATABASE: Record<string, Record<string, Partial<Corn
       speedCategory: 'Flat Out',
       gear: '7th',
       speedKmh: '265 km/h',
-      description: 'Steep 18° banked final corner launched flat-out with DRS wide open onto the pit straight.',
+      description: 'Steep 18° banked final corner launched flat-out with Active Aero open onto the pit straight.',
     },
   },
 

@@ -267,6 +267,7 @@ const GhostRacePage: React.FC = () => {
   const gearA = Number(currentTelemetry?.[`gear_${driverA}`] ?? 1);
   const gearB = Number(currentTelemetry?.[`gear_${driverB}`] ?? 1);
 
+  const isActiveAeroEra = CURRENT_YEAR >= 2026;
   const drsA = Boolean(currentTelemetry?.[`drs_${driverA}`]);
   const drsB = Boolean(currentTelemetry?.[`drs_${driverB}`]);
 
@@ -296,293 +297,181 @@ const GhostRacePage: React.FC = () => {
   }, []);
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen bg-tarmac text-white font-sans">
       <div className="fixed inset-0 bg-linear-to-b from-red-900/10 via-neutral-950/80 to-neutral-950 pointer-events-none" />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        {/* --- Header ---------------------------------------------------- */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-          <div>
-            <div className="inline-flex items-center gap-2 bg-red-600/10 border border-red-500/20 text-red-500 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-3">
-              <Zap size={14} /> Telemetry Replay Engine
-            </div>
-            <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white uppercase italic">
-              Ghost <span className="text-red-500">Race</span>
-            </h1>
-            <p className="text-neutral-400 mt-2 text-sm max-w-xl">
-              Synchronous head-to-head lap replay. Watch two drivers race each other over the exact circuit
-              geometry with real-time speed, throttle, brake, and gear instrumentation.
-            </p>
-          </div>
-
-          {/* Quick presets */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-black text-neutral-500 uppercase tracking-wider mr-1">
-              Top Duels:
-            </span>
-            {PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => handlePreset(p.a, p.b)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  driverA === p.a && driverB === p.b
-                    ? 'bg-red-600 text-white shadow-lg shadow-red-600/30'
-                    : 'bg-neutral-900/80 border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700'
-                }`}
-              >
-                {p.a} vs {p.b}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* --- Control Bar & Selectors ----------------------------------- */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-neutral-900/50 backdrop-blur-xl border border-white/5 rounded-2xl p-4">
-          {/* Race Round Picker */}
-          <div>
-            <label htmlFor="ghost-round-select" className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
-              Circuit / Grand Prix
-            </label>
-            <div className="relative">
-              <select
-                id="ghost-round-select"
-                value={selectedRound}
-                onChange={(e) => {
-                  setSelectedRound(Number(e.target.value));
-                  setProgress(0);
-                  setIsPlaying(false);
-                }}
-                className="appearance-none w-full bg-neutral-950/80 border border-neutral-800 hover:border-neutral-700 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
-              >
-                {races.map((r) => (
-                  <option key={r.round} value={r.round}>
-                    R{String(r.round).padStart(2, '0')} · {r.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={16}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
-              />
-            </div>
-          </div>
-
-          {/* Driver A Picker */}
-          <div>
-            <label htmlFor="ghost-driver-a" className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
-              Driver 1 (Car A)
-            </label>
-            <div className="relative">
-              <select
-                id="ghost-driver-a"
-                value={driverA}
-                onChange={(e) => {
-                  setDriverA(e.target.value);
-                  setProgress(0);
-                }}
-                className="appearance-none w-full bg-neutral-950/80 border border-neutral-800 hover:border-neutral-700 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
-              >
-                {availableDrivers.length > 0
-                  ? availableDrivers.map((d) => (
-                      <option key={d.abbreviation} value={d.abbreviation}>
-                        {d.abbreviation} - {d.full_name}
-                      </option>
-                    ))
-                  : Object.keys(DRIVER_TEAM_COLORS_2026).map((code) => (
-                      <option key={code} value={code}>
-                        {code} - {DRIVER_TEAM_COLORS_2026[code].team}
-                      </option>
-                    ))}
-              </select>
-              <ChevronDown
-                size={16}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
-              />
-            </div>
-          </div>
-
-          {/* Driver B Picker */}
-          <div>
-            <label htmlFor="ghost-driver-b" className="block text-[10px] font-black uppercase tracking-wider text-neutral-500 mb-1.5">
-              Driver 2 (Car B)
-            </label>
-            <div className="relative">
-              <select
-                id="ghost-driver-b"
-                value={driverB}
-                onChange={(e) => {
-                  setDriverB(e.target.value);
-                  setProgress(0);
-                }}
-                className="appearance-none w-full bg-neutral-950/80 border border-neutral-800 hover:border-neutral-700 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
-              >
-                {availableDrivers.length > 0
-                  ? availableDrivers.map((d) => (
-                      <option key={d.abbreviation} value={d.abbreviation}>
-                        {d.abbreviation} - {d.full_name}
-                      </option>
-                    ))
-                  : Object.keys(DRIVER_TEAM_COLORS_2026).map((code) => (
-                      <option key={code} value={code}>
-                        {code} - {DRIVER_TEAM_COLORS_2026[code].team}
-                      </option>
-                    ))}
-              </select>
-              <ChevronDown
-                size={16}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Telemetry Status Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 mb-6 rounded-xl border border-white/5 bg-neutral-900/30 text-xs">
-          <div className="flex items-center gap-2">
-            <Radio
-              size={14}
-              className={`${isSimulated ? 'text-amber-400' : 'text-emerald-400'} ${isPlaying ? 'motion-safe:animate-pulse' : ''}`}
-            />
-            <span className="font-bold text-white">
-              {isSimulated ? 'Synthesized Physics Demo (official telemetry pending)' : 'FastF1 Official Session Telemetry'}
-            </span>
-            <span className="text-neutral-500 hidden sm:inline">
-              · {circuitGeom?.name || activeRace?.circuit || 'Circuit'} ({telemetryPoints.length} points)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-neutral-500">Speed:</span>
-            {[0.5, 1, 2, 4].map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => setPlaybackSpeed(spd)}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold cursor-pointer transition-colors ${
-                  playbackSpeed === spd
-                    ? 'bg-red-600 text-white'
-                    : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                }`}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* --- Main Arena: SVG Circuit + Twin HUDs ------------------------ */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start mb-6">
-          {/* Driver A Cockpit Card */}
-          <div className="lg:col-span-1 bg-neutral-900/60 backdrop-blur-xl border border-white/5 rounded-2xl p-5 shadow-2xl relative overflow-hidden">
-            <div
-              className="absolute top-0 left-0 right-0 h-1.5"
-              style={{ backgroundColor: colorA }}
-            />
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-3.5 h-3.5 rounded-full ring-2 ring-white/20"
-                  style={{ backgroundColor: colorA }}
-                />
-                <span className="text-xl font-black tracking-tight text-white font-mono">
-                  {driverA}
-                </span>
+      <div className="relative w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 space-y-6">
+        {/* TOP INTEGRATED GHOST TELEMETRY COMMAND RIBBON */}
+        <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+          <div className="h-1 w-full bg-gradient-to-r from-red-600 via-amber-400/60 to-cyan-400 absolute top-0 left-0 right-0" aria-hidden="true" />
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 pb-5 mb-5 border-b border-white/10">
+            <div>
+              <div className="inline-flex items-center gap-2 bg-red-600/15 border border-red-500/35 text-red-400 text-[11px] font-mono font-black uppercase tracking-widest px-3 py-1 rounded-sm mb-2">
+                <Zap size={13} /> CH-07 // TELEMETRY REPLAY ENGINE
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
-                Ghost Car 1
+              <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white uppercase italic font-display">
+                Ghost <span className="text-red-500">Race</span>
+              </h1>
+              <p className="text-neutral-400 mt-1 text-xs sm:text-sm max-w-xl">
+                Synchronous head-to-head lap replay. Watch two drivers race each other over the exact circuit
+                geometry with real-time speed, throttle, brake, and gear instrumentation.
+              </p>
+            </div>
+
+            {/* Quick presets */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono font-black text-neutral-400 uppercase tracking-wider mr-1">
+                Top Duels:
               </span>
-            </div>
-
-            {/* Speed Gauge */}
-            <div className="bg-neutral-950/80 rounded-xl p-4 border border-neutral-800/80 mb-4 text-center">
-              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500 block mb-1">
-                Speed
-              </span>
-              <div className="text-4xl font-black font-mono text-white tracking-tight">
-                {speedA} <span className="text-xs font-bold text-neutral-500 uppercase">km/h</span>
-              </div>
-            </div>
-
-            {/* Inputs: Throttle & Brake Bars */}
-            <div className="space-y-3 mb-4">
-              <div>
-                <div className="flex justify-between text-[10px] font-black uppercase tracking-wider mb-1">
-                  <span className="text-emerald-400">Throttle</span>
-                  <span className="text-white font-mono">{throttleA}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-neutral-950 overflow-hidden border border-neutral-800">
-                  <div
-                    className="h-full bg-linear-to-r from-emerald-500 to-green-400 transition-all duration-75"
-                    style={{ width: `${throttleA}%` }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] font-black uppercase tracking-wider mb-1">
-                  <span className="text-red-400">Brake</span>
-                  <span className="text-white font-mono">{brakeA}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-neutral-950 overflow-hidden border border-neutral-800">
-                  <div
-                    className="h-full bg-linear-to-r from-red-600 to-rose-400 transition-all duration-75"
-                    style={{ width: `${brakeA}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Micro Badges: Gear & DRS */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className="bg-neutral-950/80 border border-neutral-800/80 rounded-lg p-2 text-center">
-                <span className="text-[9px] font-black uppercase text-neutral-500 block">Gear</span>
-                <span className="text-lg font-black font-mono text-white">{gearA}</span>
-              </div>
-              <div className="bg-neutral-950/80 border border-neutral-800/80 rounded-lg p-2 text-center">
-                <span className="text-[9px] font-black uppercase text-neutral-500 block">DRS</span>
-                <span
-                  className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded ${
-                    drsA ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-600'
+              {PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handlePreset(p.a, p.b)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                    driverA === p.a && driverB === p.b
+                      ? 'bg-red-600 text-white shadow-lg shadow-red-600/30'
+                      : 'bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white hover:border-red-500/40'
                   }`}
                 >
-                  {drsA ? 'ACTIVE' : 'OFF'}
-                </span>
-              </div>
+                  {p.a} vs {p.b}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Circuit Canvas (Centre, Span 2) */}
-          <div className="lg:col-span-2 bg-neutral-900/60 backdrop-blur-xl border border-white/5 rounded-2xl p-4 shadow-2xl relative flex flex-col items-center">
-            {/* Speed Delta Badge */}
-            <div className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-neutral-950/80 border border-neutral-800 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-lg">
-              <Gauge size={14} className="text-neutral-400" />
-              <span className="text-[11px] font-bold text-neutral-400">Delta:</span>
-              <span
-                className={`text-xs font-black font-mono ${
-                  speedDelta > 0
-                    ? 'text-emerald-400'
-                    : speedDelta < 0
-                    ? 'text-rose-400'
-                    : 'text-neutral-400'
-                }`}
-              >
-                {speedDelta > 0 ? `+${speedDelta}` : speedDelta} km/h
-              </span>
+          {/* Integrated Selectors + Telemetry Status Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="ghost-round-select" className="block text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5">
+                Circuit / Grand Prix
+              </label>
+              <div className="relative">
+                <select
+                  id="ghost-round-select"
+                  value={selectedRound}
+                  onChange={(e) => {
+                    setSelectedRound(Number(e.target.value));
+                    setProgress(0);
+                    setIsPlaying(false);
+                  }}
+                  className="appearance-none w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
+                >
+                  {races.map((r) => (
+                    <option key={r.round} value={r.round}>
+                      R{String(r.round).padStart(2, '0')} · {r.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={16}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
+                />
+              </div>
             </div>
 
-            {/* Distance ticker */}
-            <div className="absolute top-4 right-4 z-10 text-[11px] font-mono text-neutral-400 bg-neutral-950/80 border border-neutral-800 px-3 py-1.5 rounded-xl">
-              Lap {Math.round(progress * 100)}% · {currentTelemetry?.distance ?? 0}m
+            <div>
+              <label htmlFor="ghost-driver-a" className="block text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5">
+                Driver 1 (Car A)
+              </label>
+              <div className="relative">
+                <select
+                  id="ghost-driver-a"
+                  value={driverA}
+                  onChange={(e) => {
+                    setDriverA(e.target.value);
+                    setProgress(0);
+                  }}
+                  className="appearance-none w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
+                >
+                  {availableDrivers.length > 0
+                    ? availableDrivers.map((d) => (
+                        <option key={d.abbreviation} value={d.abbreviation}>
+                          {d.abbreviation} - {d.full_name}
+                        </option>
+                      ))
+                    : Object.keys(DRIVER_TEAM_COLORS_2026).map((code) => (
+                        <option key={code} value={code}>
+                          {code} - {DRIVER_TEAM_COLORS_2026[code].team}
+                        </option>
+                      ))}
+                </select>
+                <ChevronDown
+                  size={16}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="ghost-driver-b" className="block text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5">
+                Driver 2 (Car B)
+              </label>
+              <div className="relative">
+                <select
+                  id="ghost-driver-b"
+                  value={driverB}
+                  onChange={(e) => {
+                    setDriverB(e.target.value);
+                    setProgress(0);
+                  }}
+                  className="appearance-none w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
+                >
+                  {availableDrivers.length > 0
+                    ? availableDrivers.map((d) => (
+                        <option key={d.abbreviation} value={d.abbreviation}>
+                          {d.abbreviation} - {d.full_name}
+                        </option>
+                      ))
+                    : Object.keys(DRIVER_TEAM_COLORS_2026).map((code) => (
+                        <option key={code} value={code}>
+                          {code} - {DRIVER_TEAM_COLORS_2026[code].team}
+                        </option>
+                      ))}
+                </select>
+                <ChevronDown
+                  size={16}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SPLIT TELEMETRY REPLAY STUDIO: CIRCUIT ARENA + TRANSPORT DOCK (7 COLS) & SIDE-BY-SIDE DUAL COCKPIT RACK (5 COLS) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+          {/* Left 7 Columns: Widescreen Circuit Map + Integrated Transport Scrubber Dock */}
+          <div className="xl:col-span-7 pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
+            <div className="h-0.5 w-full bg-gradient-to-r from-red-600 via-cyan-400/50 to-transparent absolute top-0 left-0 right-0" aria-hidden="true" />
+
+            {/* Map Top Status Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 text-xs">
+              <div className="flex items-center gap-2">
+                <Radio
+                  size={14}
+                  className={`${isSimulated ? 'text-amber-400' : 'text-emerald-400'} ${isPlaying ? 'motion-safe:animate-pulse' : ''}`}
+                />
+                <span className="font-bold text-white">
+                  {isSimulated ? 'Synthesized Physics Demo (official telemetry pending)' : 'FastF1 Official Session Telemetry'}
+                </span>
+                <span className="text-neutral-400 hidden sm:inline font-mono text-[11px]">
+                  · {circuitGeom?.name || activeRace?.circuit || 'Circuit'} ({telemetryPoints.length} points)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 font-mono text-[11px] text-neutral-300 bg-neutral-950/90 border border-white/10 px-3 py-1 rounded-lg">
+                <span>Lap {Math.round(progress * 100)}%</span>
+                <span className="text-neutral-600">·</span>
+                <span>{currentTelemetry?.distance ?? 0}m</span>
+              </div>
             </div>
 
             {/* SVG Track View */}
-            <div className="w-full aspect-4/3 flex items-center justify-center p-2">
+            <div className="w-full flex-1 min-h-[320px] sm:min-h-[380px] bg-tarmac pit-grid-bg rounded-xl border border-white/10 flex items-center justify-center p-3 relative overflow-hidden">
               <svg
                 viewBox={viewBox}
-                className="w-full h-full max-h-[460px] overflow-visible"
+                className="w-full h-full max-h-[420px] overflow-visible"
               >
-                {/* Ambient glow behind circuit */}
                 <path
                   d={trackPathStr}
                   fill="none"
@@ -591,8 +480,6 @@ const GhostRacePage: React.FC = () => {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-
-                {/* Track Base Asphalt Line */}
                 <path
                   d={trackPathStr}
                   fill="none"
@@ -601,8 +488,6 @@ const GhostRacePage: React.FC = () => {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-
-                {/* Inner Racing Kerb Guide */}
                 <path
                   d={trackPathStr}
                   fill="none"
@@ -612,23 +497,20 @@ const GhostRacePage: React.FC = () => {
                   opacity={0.3}
                 />
 
-                {/* Ghost Car B (Secondary) */}
+                {/* Ghost Car B */}
                 <g transform={`translate(${carBPos.x}, ${carBPos.y})`}>
-                  {/* Outer pulse */}
                   <circle
                     r={Math.max(14, trackDimensions.width * 0.024)}
                     fill={colorB}
                     opacity={0.25}
                     className={isPlaying ? 'motion-safe:animate-pulse' : undefined}
                   />
-                  {/* Solid core */}
                   <circle
                     r={Math.max(7, trackDimensions.width * 0.012)}
                     fill={colorB}
                     stroke="#ffffff"
                     strokeWidth={Math.max(1.5, trackDimensions.width * 0.002)}
                   />
-                  {/* Label */}
                   <text
                     y={-Math.max(12, trackDimensions.width * 0.02)}
                     textAnchor="middle"
@@ -642,23 +524,20 @@ const GhostRacePage: React.FC = () => {
                   </text>
                 </g>
 
-                {/* Ghost Car A (Primary) */}
+                {/* Ghost Car A */}
                 <g transform={`translate(${carAPos.x}, ${carAPos.y})`}>
-                  {/* Outer pulse */}
                   <circle
                     r={Math.max(16, trackDimensions.width * 0.026)}
                     fill={colorA}
                     opacity={0.35}
                     className={isPlaying ? 'motion-safe:animate-pulse' : undefined}
                   />
-                  {/* Solid core */}
                   <circle
                     r={Math.max(8, trackDimensions.width * 0.013)}
                     fill={colorA}
                     stroke="#ffffff"
                     strokeWidth={Math.max(1.5, trackDimensions.width * 0.002)}
                   />
-                  {/* Label */}
                   <text
                     y={-Math.max(14, trackDimensions.width * 0.022)}
                     textAnchor="middle"
@@ -673,133 +552,267 @@ const GhostRacePage: React.FC = () => {
                 </g>
               </svg>
             </div>
+
+            {/* Integrated Transport Scrubber & Playback Dock */}
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <div className="mb-3">
+                <div className="flex justify-between items-center text-[11px] font-mono font-bold text-neutral-400 mb-1.5">
+                  <span>LAP START</span>
+                  <span className="text-white">SECTOR {progress < 0.33 ? '1' : progress < 0.66 ? '2' : '3'}</span>
+                  <span>CHECKERED FLAG</span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Replay lap progress"
+                  min={0}
+                  max={1}
+                  step={0.001}
+                  value={progress}
+                  onChange={handleScrubberChange}
+                  className="w-full h-2.5 bg-neutral-950 rounded-lg appearance-none cursor-pointer accent-red-600 border border-neutral-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={togglePlay}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-red-600 text-white hover:bg-red-500 shadow-lg shadow-red-600/30 transition-all cursor-pointer"
+                  >
+                    {isPlaying ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}
+                    {isPlaying ? 'Pause Replay' : 'Play Ghost Lap'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={resetReplay}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white hover:border-neutral-700 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw size={13} /> Reset
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400">Speed:</span>
+                  {[0.5, 1, 2, 4].map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      onClick={() => setPlaybackSpeed(spd)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold cursor-pointer transition-colors ${
+                        playbackSpeed === spd
+                          ? 'bg-red-600 text-white'
+                          : 'bg-neutral-950 border border-white/10 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {spd}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Driver B Cockpit Card */}
-          <div className="lg:col-span-1 bg-neutral-900/60 backdrop-blur-xl border border-white/5 rounded-2xl p-5 shadow-2xl relative overflow-hidden">
-            <div
-              className="absolute top-0 left-0 right-0 h-1.5"
-              style={{ backgroundColor: colorB }}
-            />
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-3.5 h-3.5 rounded-full ring-2 ring-white/20"
+          {/* Right 5 Columns: Side-by-Side Dual Cockpit Telemetry Rack */}
+          <div className="xl:col-span-5 flex flex-col gap-5">
+            {/* Live Head-to-Head Speed Delta Pod */}
+            <div className="pit-panel rounded-2xl p-5 relative overflow-hidden">
+              <div
+                className="h-1 w-full absolute top-0 left-0 right-0"
+                style={{ background: `linear-gradient(90deg, ${colorA} 0%, ${colorB} 100%)` }}
+                aria-hidden="true"
+              />
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Gauge size={16} className="text-red-500" />
+                  <span className="text-xs font-mono font-black uppercase tracking-widest text-neutral-300">
+                    Instantaneous Speed Delta
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-neutral-950 border border-white/10 px-3 py-1 rounded-lg">
+                  <span className="text-[11px] font-bold text-neutral-400">Delta:</span>
+                  <span
+                    className={`text-sm font-black font-mono telemetry-readout ${
+                      speedDelta > 0
+                        ? 'text-emerald-400'
+                        : speedDelta < 0
+                        ? 'text-rose-400'
+                        : 'text-neutral-300'
+                    }`}
+                  >
+                    {speedDelta > 0 ? `+${speedDelta}` : speedDelta} km/h
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-3 text-xs text-neutral-400 flex items-center gap-2">
+                <Sliders size={13} className="text-cyan-400 shrink-0" />
+                <span>Drag the scrubber slider anytime to inspect corner apexes</span>
+              </div>
+            </div>
+
+            {/* Side-by-Side Twin Cockpit Cards (Car A & Car B next to each other) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+              {/* Driver A Cockpit Card */}
+              <div className="pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
+                <div
+                  className="absolute top-0 left-0 right-0 h-1.5"
+                  style={{ backgroundColor: colorA }}
+                />
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3.5 h-3.5 rounded-full ring-2 ring-white/20"
+                        style={{ backgroundColor: colorA }}
+                      />
+                      <span className="text-xl font-black tracking-tight text-white font-mono">
+                        {driverA}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
+                      Ghost Car 1
+                    </span>
+                  </div>
+
+                  <div className="bg-neutral-950/90 rounded-xl p-4 border border-white/10 mb-4 text-center">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-500 block mb-1">
+                      Speed
+                    </span>
+                    <div className="text-4xl font-black font-mono text-white tracking-tight telemetry-readout">
+                      {speedA} <span className="text-xs font-bold text-neutral-500 uppercase">km/h</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3.5 mb-4">
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
+                        <span className="text-emerald-400">Throttle</span>
+                        <span className="text-white telemetry-readout">{throttleA}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
+                        <div
+                          className="h-full bg-linear-to-r from-emerald-500 to-green-400 transition-all duration-75"
+                          style={{ width: `${throttleA}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
+                        <span className="text-red-400">Brake</span>
+                        <span className="text-white telemetry-readout">{brakeA}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
+                        <div
+                          className="h-full bg-linear-to-r from-red-600 to-rose-400 transition-all duration-75"
+                          style={{ width: `${brakeA}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
+                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">Gear</span>
+                    <span className="text-xl font-black font-mono text-white telemetry-readout">{gearA}</span>
+                  </div>
+                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">
+                      {isActiveAeroEra ? 'Active Aero' : 'DRS'}
+                    </span>
+                    <span
+                      className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 ${
+                        drsA ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-600'
+                      }`}
+                    >
+                      {drsA ? (isActiveAeroEra ? 'STRAIGHT' : 'ACTIVE') : (isActiveAeroEra ? 'CORNER' : 'OFF')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Driver B Cockpit Card */}
+              <div className="pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
+                <div
+                  className="absolute top-0 left-0 right-0 h-1.5"
                   style={{ backgroundColor: colorB }}
                 />
-                <span className="text-xl font-black tracking-tight text-white font-mono">
-                  {driverB}
-                </span>
-              </div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
-                Ghost Car 2
-              </span>
-            </div>
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3.5 h-3.5 rounded-full ring-2 ring-white/20"
+                        style={{ backgroundColor: colorB }}
+                      />
+                      <span className="text-xl font-black tracking-tight text-white font-mono">
+                        {driverB}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
+                      Ghost Car 2
+                    </span>
+                  </div>
 
-            {/* Speed Gauge */}
-            <div className="bg-neutral-950/80 rounded-xl p-4 border border-neutral-800/80 mb-4 text-center">
-              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500 block mb-1">
-                Speed
-              </span>
-              <div className="text-4xl font-black font-mono text-white tracking-tight">
-                {speedB} <span className="text-xs font-bold text-neutral-500 uppercase">km/h</span>
-              </div>
-            </div>
+                  <div className="bg-neutral-950/90 rounded-xl p-4 border border-white/10 mb-4 text-center">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-500 block mb-1">
+                      Speed
+                    </span>
+                    <div className="text-4xl font-black font-mono text-white tracking-tight telemetry-readout">
+                      {speedB} <span className="text-xs font-bold text-neutral-500 uppercase">km/h</span>
+                    </div>
+                  </div>
 
-            {/* Inputs: Throttle & Brake Bars */}
-            <div className="space-y-3 mb-4">
-              <div>
-                <div className="flex justify-between text-[10px] font-black uppercase tracking-wider mb-1">
-                  <span className="text-emerald-400">Throttle</span>
-                  <span className="text-white font-mono">{throttleB}%</span>
+                  <div className="space-y-3.5 mb-4">
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
+                        <span className="text-emerald-400">Throttle</span>
+                        <span className="text-white telemetry-readout">{throttleB}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
+                        <div
+                          className="h-full bg-linear-to-r from-emerald-500 to-green-400 transition-all duration-75"
+                          style={{ width: `${throttleB}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
+                        <span className="text-red-400">Brake</span>
+                        <span className="text-white telemetry-readout">{brakeB}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
+                        <div
+                          className="h-full bg-linear-to-r from-red-600 to-rose-400 transition-all duration-75"
+                          style={{ width: `${brakeB}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div className="h-2 rounded-full bg-neutral-950 overflow-hidden border border-neutral-800">
-                  <div
-                    className="h-full bg-linear-to-r from-emerald-500 to-green-400 transition-all duration-75"
-                    style={{ width: `${throttleB}%` }}
-                  />
+
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
+                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">Gear</span>
+                    <span className="text-xl font-black font-mono text-white telemetry-readout">{gearB}</span>
+                  </div>
+                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">
+                      {isActiveAeroEra ? 'Active Aero' : 'DRS'}
+                    </span>
+                    <span
+                      className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 ${
+                        drsB ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-600'
+                      }`}
+                    >
+                      {drsB ? (isActiveAeroEra ? 'STRAIGHT' : 'ACTIVE') : (isActiveAeroEra ? 'CORNER' : 'OFF')}
+                    </span>
+                  </div>
                 </div>
               </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] font-black uppercase tracking-wider mb-1">
-                  <span className="text-red-400">Brake</span>
-                  <span className="text-white font-mono">{brakeB}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-neutral-950 overflow-hidden border border-neutral-800">
-                  <div
-                    className="h-full bg-linear-to-r from-red-600 to-rose-400 transition-all duration-75"
-                    style={{ width: `${brakeB}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Micro Badges: Gear & DRS */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className="bg-neutral-950/80 border border-neutral-800/80 rounded-lg p-2 text-center">
-                <span className="text-[9px] font-black uppercase text-neutral-500 block">Gear</span>
-                <span className="text-lg font-black font-mono text-white">{gearB}</span>
-              </div>
-              <div className="bg-neutral-950/80 border border-neutral-800/80 rounded-lg p-2 text-center">
-                <span className="text-[9px] font-black uppercase text-neutral-500 block">DRS</span>
-                <span
-                  className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded ${
-                    drsB ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-600'
-                  }`}
-                >
-                  {drsB ? 'ACTIVE' : 'OFF'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* --- Replay Scrubber & Playback Controls ----------------------- */}
-        <div className="bg-neutral-900/60 backdrop-blur-xl border border-white/5 rounded-2xl p-5 shadow-2xl">
-          {/* Scrubber slider */}
-          <div className="mb-4">
-            <div className="flex justify-between items-center text-xs font-mono font-bold text-neutral-400 mb-2">
-              <span>LAP START</span>
-              <span className="text-white">SECTOR {progress < 0.33 ? '1' : progress < 0.66 ? '2' : '3'}</span>
-              <span>CHECKERED FLAG</span>
-            </div>
-            <input
-              type="range"
-              aria-label="Replay lap progress"
-              min={0}
-              max={1}
-              step={0.001}
-              value={progress}
-              onChange={handleScrubberChange}
-              className="w-full h-2.5 bg-neutral-950 rounded-lg appearance-none cursor-pointer accent-red-600 border border-neutral-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
-            />
-          </div>
-
-          {/* Playback Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={togglePlay}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-red-600 text-white hover:bg-red-500 shadow-lg shadow-red-600/30 transition-all cursor-pointer"
-              >
-                {isPlaying ? <Pause size={16} /> : <Play size={16} fill="currentColor" />}
-                {isPlaying ? 'Pause Replay' : 'Play Ghost Lap'}
-              </button>
-
-              <button
-                type="button"
-                onClick={resetReplay}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-neutral-950/80 border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700 transition-colors cursor-pointer"
-              >
-                <RotateCcw size={14} /> Reset
-              </button>
-            </div>
-
-            <div className="text-xs text-neutral-500 flex items-center gap-2">
-              <Sliders size={14} />
-              <span>Drag the scrubber slider anytime to inspect corner apexes</span>
             </div>
           </div>
         </div>

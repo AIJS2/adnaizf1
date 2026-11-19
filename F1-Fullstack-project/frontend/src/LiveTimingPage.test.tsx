@@ -586,4 +586,57 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Full Sectors$/i }));
     expect(screen.getByRole('columnheader', { name: /^S1$/i })).toBeInTheDocument();
   });
+
+  it('renders OT Overtake Mode badge instead of DRS when interval is under 1.0s', () => {
+    renderLiveTiming();
+    const socket = MockWebSocket.instances[0];
+    expect(socket).toBeDefined();
+
+    act(() => {
+      socket.emitOpen();
+      socket.emitMessage({
+        type: 'TimingData',
+        status: 'live',
+        is_live_session: true,
+        session_state: 'live',
+        session_title: 'Australian Grand Prix - Race',
+        lap: 12,
+        total_laps: 58,
+        lines: [
+          {
+            position: 1,
+            driver: 'ANT',
+            team: 'Mercedes',
+            status: 'TRACK',
+            gap: 'LEADER',
+            interval: '-',
+            lastLap: '1:21.100',
+            pits: 0,
+            tyre: 'M',
+            tyre_age: 12,
+          },
+          {
+            position: 2,
+            driver: 'VER',
+            team: 'Red Bull Racing',
+            status: 'TRACK',
+            gap: '+0.640',
+            interval: '+0.640',
+            lastLap: '1:20.950',
+            pits: 0,
+            tyre: 'M',
+            tyre_age: 12,
+          },
+        ],
+        trackStatus: 'GREEN',
+        weather: { air: '21°C', track: '29°C', humidity: '50%', rain: 'DRY' },
+        messages: [],
+        radio: [],
+      });
+    });
+
+    const otBadge = screen.getByTitle('Within 1.0s Overtake Mode Window');
+    expect(otBadge).toHaveTextContent('OT');
+    expect(screen.queryByText(/^DRS$/)).not.toBeInTheDocument();
+  });
 });

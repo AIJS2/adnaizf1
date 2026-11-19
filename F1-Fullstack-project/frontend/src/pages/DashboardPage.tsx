@@ -461,7 +461,7 @@ function DashboardPage() {
                       aria-label="Dashboard Circuit View Modes"
                       className="inline-flex items-center p-0.5 rounded-lg bg-neutral-900 border border-white/10"
                     >
-                      {(['Turns', 'Sectors', 'DRS'] as const).map((mode) => {
+                      {(['Turns', 'Sectors', 'Aero'] as const).map((mode) => {
                         const isActive = dashTrackMode === mode;
                         return (
                           <button

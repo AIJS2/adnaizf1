@@ -20,7 +20,7 @@ export interface BingoEvent {
 
 export const BINGO_EVENTS: BingoEvent[] = [
   // --- Common: most race weekends deliver these -------------------------
-  { id: 'drs-overtake', label: 'A DRS overtake on the main straight', weight: 'common' },
+  { id: 'drs-overtake', label: 'An Overtake Mode pass on the main straight', weight: 'common' },
   { id: 'team-radio-angry', label: 'Angry team radio', weight: 'common' },
   { id: 'lock-up', label: 'Visible lock-up into a braking zone', weight: 'common' },
   { id: 'track-limits', label: 'A track-limits warning', weight: 'common' },

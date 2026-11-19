@@ -12,7 +12,7 @@ import { getCornerDetail } from '../../data/cornerDetails';
 import { CircuitCornerMarkers } from './CircuitCornerMarkers';
 import { CornerDetailCard } from './CornerDetailCard';
 
-export type CircuitVectorMode = 'Tracking' | 'Sectors' | 'DRS' | 'Turns';
+export type CircuitVectorMode = 'Tracking' | 'Sectors' | 'Aero' | 'Turns';
 
 export interface CircuitVectorViewProps {
   circuitLookup?: CircuitLookup | null;
@@ -30,7 +30,7 @@ export interface CircuitVectorViewProps {
  * Renders an ultra-sharp, glowing vector circuit path with support for:
  * - Turns mode: Numbered corner badges with precision dark apex dots
  * - Sectors mode: S1 (pink), S2 (cyan), S3 (amber) color coding + pin badges
- * - DRS mode: Glowing green straight-line Active Aero / DRS zones
+ * - Aero mode: Glowing green straight-line Active Aero (Straight Mode) zones
  * - Tracking mode: Clean circuit outline with Speed Trap pin
  * - Start/Finish chequered line bar
  * - Fallback to static bitmap if vector geometry is missing
@@ -159,16 +159,16 @@ export function CircuitVectorView({
     };
   }, [geom, geomMetrics]);
 
-  // DRS straight zones for DRS mode
-  const drsZones = useMemo(() => {
+  // Active Aero straight-line zones for Aero mode (2026 Active Aero Straight Mode)
+  const activeAeroZones = useMemo(() => {
     if (!geom || !geomMetrics) return [];
     const { flipY } = geomMetrics;
 
     const zonesDef = [
-      { start: 0.95, end: 0.05, label: 'DRS 1' },
-      { start: 0.15, end: 0.28, label: 'DRS 2' },
-      { start: 0.55, end: 0.68, label: 'DRS 3' },
-    ].slice(0, spec.drsZones ?? spec.activeAeroZones ?? 3);
+      { start: 0.95, end: 0.05, label: 'AERO 1' },
+      { start: 0.15, end: 0.28, label: 'AERO 2' },
+      { start: 0.55, end: 0.68, label: 'AERO 3' },
+    ].slice(0, spec.activeAeroZones ?? spec.drsZones ?? 3);
 
     return zonesDef.map((z) => {
       const pts = geom.points.filter((p) => {
@@ -360,9 +360,9 @@ export function CircuitVectorView({
             </g>
           )}
 
-          {/* MODE: DRS / Active Aero straight zones */}
-          {mode === 'DRS' && (
-            <g data-testid="drs-zones">
+          {/* MODE: Active Aero straight-line zones */}
+          {mode === 'Aero' && (
+            <g data-testid="active-aero-zones">
               {/* Dim core track */}
               <polyline
                 points={geom.points.map((p) => `${p.x},${geomMetrics.flipY(p.y)}`).join(' ')}
@@ -372,8 +372,8 @@ export function CircuitVectorView({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              {/* Glowing DRS straights */}
-              {drsZones.map((z, idx) => (
+              {/* Glowing Active Aero straights */}
+              {activeAeroZones.map((z, idx) => (
                 <g key={idx}>
                   <polyline
                     points={z.polyline}
@@ -385,9 +385,9 @@ export function CircuitVectorView({
                     className="drop-shadow-[0_0_14px_rgba(16,185,129,0.9)]"
                   />
                   <rect
-                    x={z.midPoint.x - geomMetrics.maxDim * 0.045}
+                    x={z.midPoint.x - geomMetrics.maxDim * 0.0525}
                     y={z.midPoint.y - geomMetrics.maxDim * 0.022}
-                    width={geomMetrics.maxDim * 0.09}
+                    width={geomMetrics.maxDim * 0.105}
                     height={geomMetrics.maxDim * 0.044}
                     rx={geomMetrics.maxDim * 0.022}
                     fill="#064e3b"

@@ -147,7 +147,7 @@ export function createInitialSimulation(options: SimulationStateOptions = {}): L
   };
 
   const messages: LiveTimingMessage[] = [
-    { time: '14:55:04', msg: 'DRS ENABLED IN ZONES 1 AND 2', type: 'system' },
+    { time: '14:55:04', msg: 'ACTIVE AERO STRAIGHT MODE ENABLED', type: 'system' },
     { time: '14:48:22', msg: 'CAR 1 (NOR) - LAP TIME 1:12.115 DELETED - TRACK LIMITS TURN 4', type: 'system' },
     { time: '14:38:15', msg: 'PIT LANE INCIDENT NOTED - NO FURTHER INVESTIGATION', type: 'pit' },
     { time: '14:30:00', msg: 'GREEN LIGHT - PIT EXIT OPEN', type: 'flag' },

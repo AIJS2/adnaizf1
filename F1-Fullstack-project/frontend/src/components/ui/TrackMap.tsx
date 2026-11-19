@@ -76,7 +76,7 @@ export function TrackMap({
     [spec.length, spec.lapRecord],
   );
 
-  const MODES: TrackMapMode[] = ['Tracking', 'Sectors', 'DRS', 'Turns'];
+  const MODES: TrackMapMode[] = ['Tracking', 'Sectors', 'Aero', 'Turns'];
 
   return (
     <section

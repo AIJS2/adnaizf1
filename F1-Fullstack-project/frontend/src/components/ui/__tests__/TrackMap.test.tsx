@@ -23,7 +23,7 @@ describe('TrackMap Component (Image 1 Style Circuit Layout)', () => {
     // 2. Segmented mode tabs
     expect(screen.getByTestId('circuit-tab-turns')).toBeInTheDocument();
     expect(screen.getByTestId('circuit-tab-sectors')).toBeInTheDocument();
-    expect(screen.getByTestId('circuit-tab-drs')).toBeInTheDocument();
+    expect(screen.getByTestId('circuit-tab-aero')).toBeInTheDocument();
     expect(screen.getByTestId('circuit-tab-tracking')).toBeInTheDocument();
 
     // 3. Turns are rendered by default
@@ -48,7 +48,7 @@ describe('TrackMap Component (Image 1 Style Circuit Layout)', () => {
     expect(screen.getByText('1:19.813')).toBeInTheDocument();
   });
 
-  it('switches between Sectors, DRS, and Tracking tabs smoothly', () => {
+  it('switches between Sectors, Aero, and Tracking tabs smoothly', () => {
     render(
       <TrackMap
         raceInfo={{
@@ -65,15 +65,16 @@ describe('TrackMap Component (Image 1 Style Circuit Layout)', () => {
     expect(screen.getByTestId('sector-segments')).toBeInTheDocument();
     expect(screen.queryByTestId('circuit-corner-markers')).not.toBeInTheDocument();
 
-    // Switch to DRS
-    fireEvent.click(screen.getByTestId('circuit-tab-drs'));
-    expect(screen.getByTestId('drs-zones')).toBeInTheDocument();
+    // Switch to Aero (2026 Active Aero zones)
+    fireEvent.click(screen.getByTestId('circuit-tab-aero'));
+    expect(screen.getByTestId('active-aero-zones')).toBeInTheDocument();
+    expect(screen.getByText('AERO 1')).toBeInTheDocument();
     expect(screen.queryByTestId('sector-segments')).not.toBeInTheDocument();
 
     // Switch to Tracking
     fireEvent.click(screen.getByTestId('circuit-tab-tracking'));
     expect(screen.getByTestId('speed-trap-markers')).toBeInTheDocument();
-    expect(screen.queryByTestId('drs-zones')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('active-aero-zones')).not.toBeInTheDocument();
 
     // Switch back to Turns
     fireEvent.click(screen.getByTestId('circuit-tab-turns'));

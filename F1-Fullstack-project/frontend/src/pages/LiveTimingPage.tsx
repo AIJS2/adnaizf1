@@ -1450,7 +1450,7 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
   const posNum = parseInt(String(row.position), 10);
 
   const parsedInt = row.interval ? parseFloat(row.interval.replace('+', '')) : NaN;
-  const isInDrsRange = Boolean(!Number.isNaN(parsedInt) && parsedInt > 0 && parsedInt < 1.0);
+  const isInOvertakeRange = Boolean(!Number.isNaN(parsedInt) && parsedInt > 0 && parsedInt < 1.0);
   const isOut = isLineOut(row);
 
   const posBadgeClass =
@@ -1537,12 +1537,12 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
                 OUT
               </span>
             )}
-            {row.status !== 'PIT' && !isOut && (isInDrsRange || row.telemetry?.drs) && (
+            {row.status !== 'PIT' && !isOut && (isInOvertakeRange || row.telemetry?.drs) && (
               <span
                 className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9.5px] font-mono rounded-xs uppercase tracking-wider"
-                title="Within 1.0s DRS / Overtake Window"
+                title="Within 1.0s Overtake Mode Window"
               >
-                DRS
+                OT
               </span>
             )}
           </div>
@@ -1573,7 +1573,7 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
 
       <td
         className={`p-2.5 text-right font-mono font-bold border-r border-white/5 tabular-nums telemetry-readout ${
-          row.catching || isInDrsRange ? 'text-emerald-300' : 'text-neutral-300'
+          row.catching || isInOvertakeRange ? 'text-emerald-300' : 'text-neutral-300'
         }`}
       >
         {row.interval}

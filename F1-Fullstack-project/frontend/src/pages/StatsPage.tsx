@@ -338,7 +338,7 @@ const StatsPage = () => {
 
   // Normalize driver data (preserving FIA countback & half-points)
   const normalizedDrivers: LeaderboardEntry[] = useMemo(() => {
-    return rawDrivers.map((d, index) => {
+    const mapped = rawDrivers.map((d, index) => {
       const id = d.id || (d.name ? d.name.toLowerCase().replace(/\s+/g, '_') : `driver_${index}`);
       const team = d.team || '';
       const color = getDriverColor(d.abbreviation || d.code || d.name, team);
@@ -359,11 +359,13 @@ const StatsPage = () => {
         color,
       };
     });
+    mapped.sort(compareChampionshipEntries);
+    return mapped.map((entry, idx) => ({ ...entry, position: idx + 1 }));
   }, [rawDrivers]);
 
-  // Normalize constructor data
+  // Normalize constructor data (FIA countback ranked)
   const normalizedTeams: LeaderboardEntry[] = useMemo(() => {
-    return rawTeams.map((t, index) => {
+    const mapped = rawTeams.map((t, index) => {
       const id = t.id || (t.name ? t.name.toLowerCase().replace(/\s+/g, '_') : `team_${index}`);
       const color = getTeamColor(t.name);
       return {
@@ -379,6 +381,8 @@ const StatsPage = () => {
         color,
       };
     });
+    mapped.sort(compareChampionshipEntries);
+    return mapped.map((entry, idx) => ({ ...entry, position: idx + 1 }));
   }, [rawTeams]);
 
   const maxDriverPoints = safeMax(normalizedDrivers.map((d) => d.points), 1);

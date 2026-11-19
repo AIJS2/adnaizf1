@@ -180,7 +180,10 @@ const SimulatorPage = () => {
       ? (raw as Race[])
       : ((raw as { races?: Race[] } | undefined)?.races ?? []);
     return list
-      .filter((r) => String(r.status ?? '').toLowerCase() !== 'finished')
+      .filter((r) => {
+        const s = String(r.status ?? '').trim().toLowerCase();
+        return s !== 'finished' && s !== 'completed';
+      })
       .sort((a, b) => Number(a.round) - Number(b.round));
   }, [racesData]);
 

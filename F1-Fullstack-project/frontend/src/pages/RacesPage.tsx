@@ -230,15 +230,22 @@ const MonthDivider = ({
   </div>
 );
 
+function isRaceFinishedStatus(status?: string): boolean {
+  const normalized = String(status ?? '').trim().toLowerCase();
+  return normalized === 'finished' || normalized === 'completed';
+}
+
 function getStatusConfig(status: string) {
-  switch (status) {
-    case 'Finished':
+  switch (String(status ?? '').trim().toLowerCase()) {
+    case 'finished':
+    case 'completed':
       return { classes: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30', label: 'COMPLETED', dot: 'bg-emerald-400' };
-    case 'Race Day':
+    case 'race day':
       return { classes: 'bg-amber-500/20 text-amber-300 border-amber-500/45', label: 'TODAY', dot: 'bg-amber-400 motion-safe:animate-pulse' };
-    case 'Ongoing':
+    case 'ongoing':
       return { classes: 'bg-red-600/20 text-red-300 border-red-500/45', label: 'LIVE', dot: 'bg-red-500 motion-safe:animate-pulse' };
-    case 'Upcoming':
+    case 'upcoming':
+    case 'scheduled':
       return { classes: 'bg-neutral-900 text-neutral-300 border-white/15', label: 'UPCOMING', dot: 'bg-neutral-400' };
     default:
       return { classes: 'bg-neutral-900 text-neutral-300 border-white/15', label: status, dot: 'bg-neutral-400' };
@@ -303,7 +310,7 @@ const SingleRaceFeatureCard = ({
           style={{
             backgroundColor: isNextRace
               ? '#e10600'
-              : race.status === 'Finished' && race.winner_team
+              : isRaceFinishedStatus(race.status) && race.winner_team
                 ? winnerTeamColor
                 : 'rgba(255,255,255,0.14)',
           }}
@@ -370,7 +377,7 @@ const SingleRaceFeatureCard = ({
             </div>
 
             <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-              {race.status === 'Finished' ? (
+              {isRaceFinishedStatus(race.status) ? (
                 race.winner ? (
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0">
@@ -548,7 +555,7 @@ const RaceCard = ({
             style={{
               backgroundColor: isNextRace
                 ? '#e10600'
-                : race.status === 'Finished' && race.winner_team
+                : isRaceFinishedStatus(race.status) && race.winner_team
                   ? winnerTeamColor
                   : 'rgba(255,255,255,0.12)',
             }}
@@ -644,7 +651,7 @@ const RaceCard = ({
             </div>
 
             <div className="flex flex-col gap-1.5 pr-16">
-              {race.status === 'Finished' ? (
+              {isRaceFinishedStatus(race.status) ? (
                 race.winner ? (
                   <>
                     <div className="text-[10px] text-neutral-400 font-mono font-bold uppercase tracking-widest">
@@ -755,9 +762,9 @@ const RacesPage = () => {
   const filteredRaces = useMemo(() => {
     switch (filter) {
       case 'completed':
-        return races.filter((r: Race) => r.status === 'Finished');
+        return races.filter((r: Race) => isRaceFinishedStatus(r.status));
       case 'upcoming':
-        return races.filter((r: Race) => r.status === 'Upcoming' || r.status === 'Ongoing');
+        return races.filter((r: Race) => !isRaceFinishedStatus(r.status));
       case 'sprint':
         return races.filter((r: Race) => Boolean(r.is_sprint));
       default:
@@ -789,8 +796,8 @@ const RacesPage = () => {
   const counts = useMemo<RaceFilterCounts>(
     () => ({
       all: races.length,
-      completed: races.filter((r: Race) => r.status === 'Finished').length,
-      upcoming: races.filter((r: Race) => r.status === 'Upcoming' || r.status === 'Ongoing').length,
+      completed: races.filter((r: Race) => isRaceFinishedStatus(r.status)).length,
+      upcoming: races.filter((r: Race) => !isRaceFinishedStatus(r.status)).length,
       sprints: races.filter((r: Race) => Boolean(r.is_sprint)).length,
     }),
     [races],

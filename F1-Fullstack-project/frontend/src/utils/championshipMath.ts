@@ -120,7 +120,8 @@ export const F1_POINTS = {
 export function getSeasonRemainingRaces(
   races: ChampionshipRace[] = [],
   fallbackTotalRaces: number = 24,
-  fallbackCompletedRaces: number = 0
+  fallbackCompletedRaces: number = 0,
+  now: Date = new Date()
 ): {
   totalRaces: number;
   completedRaces: number;
@@ -137,7 +138,6 @@ export function getSeasonRemainingRaces(
     };
   }
 
-  const now = new Date();
   let completed = 0;
   let remainingSprints = 0;
   let maxFinishedRound = 0;
@@ -157,12 +157,24 @@ export function getSeasonRemainingRaces(
       statusLower === 'ongoing' ||
       statusLower === 'live';
 
-    // Compare calendar date against current time (6-hour buffer after start/midnight UTC)
+    // Date-only strings stay valid until end of race day UTC; full ISO timestamps allow a 4h buffer
     let isPastDate = false;
     if (r.date) {
-      const raceDate = new Date(r.date);
-      if (!isNaN(raceDate.getTime())) {
-        isPastDate = raceDate.getTime() + 6 * 3600 * 1000 < now.getTime();
+      const trimmed = r.date.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        const raceMs = Date.parse(`${trimmed}T23:59:59Z`);
+        if (!Number.isNaN(raceMs)) {
+          isPastDate = raceMs < now.getTime();
+        }
+      } else if (trimmed) {
+        const isoReady = trimmed.replace(' ', 'T');
+        const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoReady)
+          ? isoReady
+          : `${isoReady}Z`;
+        const raceMs = Date.parse(normalized);
+        if (!Number.isNaN(raceMs)) {
+          isPastDate = raceMs + 4 * 3600 * 1000 < now.getTime();
+        }
       }
     }
 

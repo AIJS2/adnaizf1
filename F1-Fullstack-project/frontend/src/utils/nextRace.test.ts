@@ -149,10 +149,18 @@ describe('resolveNextRace', () => {
     expect(r?.isOngoing).not.toBe(true);
   });
 
-  it('returns null for an empty or all-finished list', () => {
+  it('returns null for an empty or all-finished list and treats Completed identically to Finished', () => {
     expect(resolveNextRace([], RACE_DAY)).toBeNull();
     expect(resolveNextRace(null, RACE_DAY)).toBeNull();
     expect(resolveNextRace(undefined, RACE_DAY)).toBeNull();
+
+    const completedList = [
+      { round: 19, name: 'Mexico City GP', date: '2026-11-01', status: 'Completed' },
+      { round: 20, name: 'Sao Paulo GP', date: '2026-11-08', status: 'completed' },
+      { round: 21, name: 'Las Vegas GP', date: '2026-11-22', status: 'Upcoming' },
+    ];
+    const resolved = resolveNextRace(completedList, new Date('2026-10-15T12:00:00Z'));
+    expect(resolved?.round).toBe(21);
   });
 });
 

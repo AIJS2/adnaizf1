@@ -103,11 +103,13 @@ export function countdownTarget(date?: string | null): string | null {
   return /^\d{4}-\d{2}-\d{2}T/.test(date) ? date : `${date}T12:00:00Z`;
 }
 
-const isFinished = (r: NextRaceCandidate): boolean =>
-  r.status === 'Finished' || r.status === 'finished' || r.status === 'completed';
+const isFinished = (r: NextRaceCandidate): boolean => {
+  const s = r.status?.trim().toLowerCase();
+  return s === 'finished' || s === 'completed';
+};
 
 const isOngoing = (r: NextRaceCandidate): boolean =>
-  r.status === 'Ongoing' || r.status === 'ongoing';
+  r.status?.trim().toLowerCase() === 'ongoing';
 
 /**
  * Pick the single event every "next race" surface should show: the earliest
@@ -136,7 +138,10 @@ export function resolveNextRace(
   if (candidates.length === 0) {
     // Nothing dated today-or-later: fall back to any Upcoming race so the
     // surface still renders rather than going blank.
-    const fallback = races.find((r) => r.status === 'Upcoming' || r.status === 'upcoming');
+    const fallback = races.find((r) => {
+      const s = r.status?.trim().toLowerCase();
+      return s === 'upcoming' || s === 'scheduled';
+    });
     return fallback ? { ...fallback, phase: 'future', isOngoing: false, startTime: toTimestamp(fallback) } : null;
   }
 

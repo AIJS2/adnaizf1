@@ -132,17 +132,25 @@ function DashboardPage() {
   if (error) return <ErrorState message={error.message} onRetry={refetch} />;
 
   // Derived Values
+  const isFinishedRaceStatus = (status?: string) => {
+    const normalized = status?.trim().toLowerCase();
+    return normalized === 'finished' || normalized === 'completed';
+  };
+  const isUpcomingOrOngoingStatus = (status?: string) => {
+    const normalized = status?.trim().toLowerCase();
+    return normalized === 'ongoing' || normalized === 'upcoming' || normalized === 'scheduled';
+  };
+
   const raceAnalytics = dashboardData?.race_analytics ?? [];
-  const upcomingRace = raceAnalytics.find((r) => r.status === 'Upcoming') || raceAnalytics[raceAnalytics.length - 1];
-  const finishedRaces = raceAnalytics.filter((r) => r.status === 'Finished');
+  const upcomingRace =
+    raceAnalytics.find((r) => r.status?.trim().toLowerCase() === 'ongoing') ||
+    raceAnalytics.find((r) => isUpcomingOrOngoingStatus(r.status)) ||
+    raceAnalytics[raceAnalytics.length - 1];
+  const finishedRaces = raceAnalytics.filter((r) => isFinishedRaceStatus(r.status));
   const lastRace = finishedRaces.length > 0 ? finishedRaces[finishedRaces.length - 1] : null;
 
   const driverStandings = dashboardData?.driver_standings ?? [];
   const teamStandings = dashboardData?.team_standings ?? [];
-  const p1Driver = driverStandings[0];
-  const p2Driver = driverStandings[1];
-  const p1Team = teamStandings[0];
-  const p2Team = teamStandings[1];
 
   const nextEvent = resolveNextRaceFromSources(
     dashboardData?.race_analytics,
@@ -178,23 +186,6 @@ function DashboardPage() {
   const sessionParts = rawSessionName.split(' - ');
   const nextSessionLabel = sessionParts.length > 1 ? sessionParts.slice(1).join(' - ') : null;
 
-  const maxTeamPoints = safeMax(teamStandings.map((t) => toNumber(t.points)), 1);
-
-  const p1Points = roundPoints(p1Driver?.points);
-  const p2Points = roundPoints(p2Driver?.points);
-  const p1Name = p1Driver?.name ?? '';
-  const p2Name = p2Driver?.name ?? '';
-  const titleGap = p1Driver && p2Driver ? roundPoints(p1Points - p2Points) : 0;
-  const totalDuelPoints = p1Driver && p2Driver ? p1Points + p2Points : 1;
-  const p1DuelPct =
-    p1Driver && p2Driver && totalDuelPoints > 0
-      ? Math.round((p1Points / totalDuelPoints) * 100)
-      : 100;
-
-  const p1TeamPoints = roundPoints(p1Team?.points);
-  const p2TeamPoints = roundPoints(p2Team?.points);
-  const teamGap = p1Team && p2Team ? roundPoints(p1TeamPoints - p2TeamPoints) : null;
-
   // Mathematical championship calculations using full season calendar when available
   const fullSeasonRaces: ChampionshipRace[] =
     seasonRacesRaw && seasonRacesRaw.length > 0
@@ -212,7 +203,8 @@ function DashboardPage() {
           status: r.status,
         }));
 
-  const wdcEntries: ChampionshipEntry[] = driverStandings.map((d) => ({
+  const wdcEntries: Array<(typeof driverStandings)[number] & ChampionshipEntry> = driverStandings.map((d) => ({
+    ...d,
     name: d.name,
     team: d.team,
     position: d.position,
@@ -222,7 +214,8 @@ function DashboardPage() {
     countback: Array.isArray(d.countback) ? d.countback : undefined,
   }));
 
-  const wccEntries: ChampionshipEntry[] = teamStandings.map((t) => ({
+  const wccEntries: (TeamStanding & ChampionshipEntry)[] = teamStandings.map((t) => ({
+    ...t,
     name: t.name,
     position: t.position,
     points: roundPoints(t.points),
@@ -244,6 +237,37 @@ function DashboardPage() {
     totalRaces: totalSeasonRaces,
     isConstructor: true,
   });
+
+  const sortedDriverStandings = wdcCalc.entries.map((row, idx) => ({
+    ...row.entry,
+    position: idx + 1,
+  }));
+  const sortedTeamStandings = wccCalc.entries.map((row, idx) => ({
+    ...row.entry,
+    position: idx + 1,
+  }));
+
+  const p1Driver = sortedDriverStandings[0] ?? driverStandings[0];
+  const p2Driver = sortedDriverStandings[1] ?? driverStandings[1];
+  const p1Team = sortedTeamStandings[0] ?? teamStandings[0];
+  const p2Team = sortedTeamStandings[1] ?? teamStandings[1];
+
+  const maxTeamPoints = safeMax(sortedTeamStandings.map((t) => toNumber(t.points)), 1);
+
+  const p1Points = roundPoints(p1Driver?.points);
+  const p2Points = roundPoints(p2Driver?.points);
+  const p1Name = p1Driver?.name ?? '';
+  const p2Name = p2Driver?.name ?? '';
+  const titleGap = p1Driver && p2Driver ? roundPoints(p1Points - p2Points) : 0;
+  const totalDuelPoints = p1Driver && p2Driver ? p1Points + p2Points : 1;
+  const p1DuelPct =
+    p1Driver && p2Driver && totalDuelPoints > 0
+      ? Math.round((p1Points / totalDuelPoints) * 100)
+      : 100;
+
+  const p1TeamPoints = roundPoints(p1Team?.points);
+  const p2TeamPoints = roundPoints(p2Team?.points);
+  const teamGap = p1Team && p2Team ? roundPoints(p1TeamPoints - p2TeamPoints) : null;
 
   const eliminatedDriverNames = new Set(
     wdcCalc.entries.filter((e) => e.isEliminated).map((e) => e.entry.name),
@@ -852,7 +876,7 @@ function DashboardPage() {
           {/* Column 1: Driver Standings Tower (4 cols) */}
           <div className="xl:col-span-4 flex flex-col">
             <DriverStandingsList
-              drivers={driverStandings.slice(0, 7)}
+              drivers={sortedDriverStandings.slice(0, 7)}
               championName={wdcCalc.isClinched ? wdcCalc.champion?.name : undefined}
               eliminatedNames={eliminatedDriverNames}
             />
@@ -886,7 +910,7 @@ function DashboardPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2.5">
-                {(teamStandings.slice(0, 4) || []).map((team: TeamStanding, index: number) => (
+                {(sortedTeamStandings.slice(0, 4) || []).map((team: TeamStanding, index: number) => (
                   <TeamCard
                     key={team.name}
                     team={team}

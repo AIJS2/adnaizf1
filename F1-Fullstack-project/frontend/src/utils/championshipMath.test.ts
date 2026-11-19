@@ -246,4 +246,55 @@ describe('championshipMath utilities', () => {
       expect(tiedCeilingClinched.magicNumber).toBe(0);
     });
   });
+
+  describe('getSeasonRemainingRaces date buffers & status parity', () => {
+    it('keeps date-only race-day events remaining until 23:59:59Z and respects 4h ISO buffer', () => {
+      const dateOnlyRace = [
+        { round: 1, name: 'Opening Grand Prix', status: 'Completed', date: '2026-11-08' },
+        { round: 2, name: 'Second Grand Prix', status: 'Upcoming', date: '2026-11-19' },
+      ];
+      const raceDayEvening = getSeasonRemainingRaces(
+        dateOnlyRace,
+        2,
+        0,
+        new Date('2026-11-19T18:00:00Z'),
+      );
+      expect(raceDayEvening.completedRaces).toBe(1);
+      expect(raceDayEvening.remainingRaces).toBe(1);
+
+      const isoRace = [
+        { round: 1, name: 'Opening Grand Prix', status: 'completed', date: '2026-11-08T17:00:00Z' },
+        { round: 2, name: 'Second Grand Prix', status: 'Upcoming', date: '2026-11-19T14:00:00Z' },
+      ];
+      // 3.5h after lights out: inside 4h buffer -> still remaining
+      const withinBuffer = getSeasonRemainingRaces(
+        isoRace,
+        2,
+        0,
+        new Date('2026-11-19T17:30:00Z'),
+      );
+      expect(withinBuffer.remainingRaces).toBe(1);
+
+      // 5h after lights out: outside 4h buffer -> counted as past
+      const afterBuffer = getSeasonRemainingRaces(
+        isoRace,
+        2,
+        0,
+        new Date('2026-11-19T19:00:00Z'),
+      );
+      expect(afterBuffer.remainingRaces).toBe(0);
+    });
+
+    it('ranks tied championship leaders identically via FIA countback in evaluateChampionship', () => {
+      const calc = evaluateChampionship(
+        [
+          { name: 'Driver B', points: 100, wins: 1, countback: [1, 2] },
+          { name: 'Driver A', points: 100, wins: 3, countback: [3, 0] },
+        ],
+        { remainingRaces: 5, remainingSprints: 0 },
+      );
+      expect(calc.leader?.name).toBe('Driver A');
+      expect(calc.runnerUp?.name).toBe('Driver B');
+    });
+  });
 });

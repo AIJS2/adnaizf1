@@ -2,7 +2,7 @@
 
 ## Pillar 1: Dashboard & World Championship (Accuracy & UX Priority)
 - [x] [Pillar 1A] Backend stale-cache auto-invalidation for races, dashboard, championship, and standings
-- [ ] [Pillar 1B] Championship date math, FIA tie-breaker parity, and Finished/Completed status normalization
+- [x] [Pillar 1B] Championship date math, FIA tie-breaker parity, and Finished/Completed status normalization
 - [ ] [Pillar 1C] Unify constructor logo contrast and clean up Pit Wall UI hierarchy across Championship, Compare, and Rosters
 
 ## Pillar 2 & 3: Race Data Layout & Dutch GP / TrackMap Visual Inspection

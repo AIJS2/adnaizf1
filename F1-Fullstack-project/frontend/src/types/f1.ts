@@ -10,6 +10,8 @@ export interface Race {
   country?: string;
   /** True when the event runs a Sprint session (from the FastF1 schedule). */
   is_sprint?: boolean;
+  /** Optional resolved circuit outline vector from backend `/api/races/{year}`. */
+  circuit_svg?: LiveTimingCircuit | null;
   /** `null` until the race is classified; `"Data not available"` when the session load failed. */
   winner?: string | null;
   winner_team?: string | null;

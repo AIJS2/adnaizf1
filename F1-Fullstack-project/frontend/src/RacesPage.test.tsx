@@ -9,7 +9,7 @@
 //
 // The fix compares by whole calendar day and includes "Ongoing" races, so a
 // race happening today wins over one next weekend.
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, afterEach } from 'vitest';
@@ -149,5 +149,67 @@ describe('RacesPage "Next Up" hero banner', () => {
     expect(screen.getAllByText(/^\d+d$/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^\d+h$/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^\d+m$/).length).toBeGreaterThan(0);
+  });
+
+  it('renders single-race months (August · Dutch GP R12) as a wide Sprint feature card and supports Sprint filter', async () => {
+    const dutchGpCalendar = [
+      {
+        round: 11,
+        name: 'Hungarian Grand Prix',
+        date: '2026-07-26',
+        location: 'Budapest',
+        country: 'Hungary',
+        status: 'Finished',
+        is_sprint: false,
+        winner: 'Lando Norris',
+        winner_team: 'McLaren',
+      },
+      {
+        round: 12,
+        name: 'Dutch Grand Prix',
+        date: '2026-08-23',
+        location: 'Zandvoort',
+        country: 'Netherlands',
+        status: 'Finished',
+        is_sprint: true,
+        winner: 'Andrea Kimi Antonelli',
+        winner_team: 'Mercedes',
+      },
+      {
+        round: 14,
+        name: 'Spanish Grand Prix',
+        date: NEXT_WEEKEND,
+        location: 'Madrid',
+        country: 'Spain',
+        status: 'Upcoming',
+        is_sprint: false,
+        circuit_svg: {
+          key: 'madrid',
+          name: 'Madrid Circuit',
+          viewBox: '0 0 500 500',
+          path: 'M 40 40 L 420 40 L 420 420 Z',
+        },
+        winner: null,
+      },
+    ];
+
+    globalThis.fetch = mockRacesFetch(dutchGpCalendar);
+    renderRacesPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Dutch Grand Prix')).toBeInTheDocument();
+    });
+
+    // Dutch GP R12 is the sole race in August -> renders balanced wide feature card with Sprint Weekend badge
+    const dutchCard = document.querySelector('[data-race-round="12"]') as HTMLElement;
+    expect(dutchCard).not.toBeNull();
+    expect(dutchCard.getAttribute('data-layout')).toBe('single-race-feature');
+    expect(screen.getByText('Sprint Weekend')).toBeInTheDocument();
+
+    // Sprint filter tab narrows calendar cleanly to Sprint rounds only
+    const sprintTab = screen.getByRole('tab', { name: /Sprint/i });
+    fireEvent.click(sprintTab);
+    expect(screen.getByText('Dutch Grand Prix')).toBeInTheDocument();
+    expect(screen.queryByText('Hungarian Grand Prix')).not.toBeInTheDocument();
   });
 });

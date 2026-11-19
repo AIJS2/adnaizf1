@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Trophy, Gauge, Timer, Table2 } from 'lucide-react';
 import { teamLogos, getDriverColor } from '../../data/teamData';
 import EmptyState, { EMPTY_TABLE_MESSAGES } from '../ui/EmptyState';
-import { driverSlug, hasItems, safeMax, teamSlug, toNumber } from '../../utils/data';
+import { driverSlug, formatPoints, hasItems, safeMax, teamSlug, toNumber } from '../../utils/data';
 import type {
   GridTableProps,
   RaceTableProps,
@@ -111,13 +111,18 @@ const isPendingClassification = (row: SessionResultRow): boolean => {
 /** The five numeric cells, each masked while the classification is pending. */
 const PendingAwareCells: React.FC<{ row: SessionResultRow }> = ({ row }) => {
   if (!isPendingClassification(row)) {
+    const ptsNum = toNumber(row.points);
     return (
       <>
-        <td className="p-3 text-right font-mono text-xs">{row.time || row.status}</td>
-        <td className="p-3 text-right font-mono text-xs">{row.gap_to_leader}</td>
-        <td className="p-3 text-right font-mono text-xs">{row.interval}</td>
-        <td className="p-3 text-right font-bold">{row.points}</td>
-        <td className="p-3 text-right">{row.laps}</td>
+        <td className="p-3 text-right font-mono text-xs text-neutral-200 telemetry-readout">{row.time || row.status}</td>
+        <td className="p-3 text-right font-mono text-xs text-neutral-300 telemetry-readout">{row.gap_to_leader}</td>
+        <td className="p-3 text-right font-mono text-xs text-neutral-400 telemetry-readout">{row.interval}</td>
+        <td className="p-3 text-right font-mono font-bold telemetry-readout">
+          <span className={ptsNum > 0 ? 'text-white' : 'text-neutral-400'}>
+            {formatPoints(row.points)}
+          </span>
+        </td>
+        <td className="p-3 text-right font-mono text-neutral-300 telemetry-readout">{row.laps}</td>
       </>
     );
   }
@@ -139,8 +144,18 @@ const PendingAwareCells: React.FC<{ row: SessionResultRow }> = ({ row }) => {
  */
 const PositionCell: React.FC<{ row: SessionResultRow }> = ({ row }) => {
   const position = toNumber(row.position);
+  const badgeClass =
+    position === 1
+      ? 'text-amber-300 font-black'
+      : position === 2
+        ? 'text-slate-200 font-black'
+        : position === 3
+          ? 'text-amber-400 font-black'
+          : position > 0
+            ? 'text-white font-bold'
+            : 'text-red-400 font-mono text-xs font-bold';
   return (
-    <td className="p-3 font-bold text-center text-base">
+    <td className={`p-3 text-center text-sm font-mono telemetry-readout ${badgeClass}`}>
       {position > 0 ? position : (row.status || '-')}
     </td>
   );

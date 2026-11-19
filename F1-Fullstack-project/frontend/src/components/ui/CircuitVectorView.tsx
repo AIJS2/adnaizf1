@@ -7,7 +7,7 @@ import {
   sampleCircuitPosition,
 } from '../../data/circuitPaths';
 import { getCircuitCorners, CircuitCorner } from '../../data/circuitCorners';
-import { getCircuitSpec } from '../../data/circuitSpecs';
+import { computeAeroZoneRenderData } from '../../data/circuitAeroZones';
 import { getCornerDetail } from '../../data/cornerDetails';
 import { CircuitCornerMarkers } from './CircuitCornerMarkers';
 import { CornerDetailCard } from './CornerDetailCard';
@@ -47,13 +47,6 @@ export function CircuitVectorView({
 }: CircuitVectorViewProps) {
   const geom = useMemo(() => getCircuitGeometry(circuitLookup), [circuitLookup]);
   const corners = useMemo(() => getCircuitCorners(circuitLookup), [circuitLookup]);
-  const spec = useMemo(
-    () =>
-      getCircuitSpec(
-        circuitLookup?.name || circuitLookup?.location || circuitLookup?.country,
-      ),
-    [circuitLookup],
-  );
 
   const circuitName =
     circuitLookup?.name ||
@@ -159,32 +152,6 @@ export function CircuitVectorView({
     };
   }, [geom, geomMetrics]);
 
-  // Active Aero straight-line zones for Aero mode (2026 Active Aero Straight Mode)
-  const activeAeroZones = useMemo(() => {
-    if (!geom || !geomMetrics) return [];
-    const { flipY } = geomMetrics;
-
-    const zonesDef = [
-      { start: 0.95, end: 0.05, label: 'AERO 1' },
-      { start: 0.15, end: 0.28, label: 'AERO 2' },
-      { start: 0.55, end: 0.68, label: 'AERO 3' },
-    ].slice(0, spec.activeAeroZones ?? spec.drsZones ?? 3);
-
-    return zonesDef.map((z) => {
-      const pts = geom.points.filter((p) => {
-        if (z.start > z.end) return p.d >= z.start || p.d <= z.end;
-        return p.d >= z.start && p.d <= z.end;
-      });
-      const midD = z.start > z.end ? ((z.start + z.end + 1) / 2) % 1 : (z.start + z.end) / 2;
-      const midPt = sampleCircuitPosition(geom, midD);
-      return {
-        polyline: pts.map((p) => `${p.x},${flipY(p.y)}`).join(' '),
-        label: z.label,
-        midPoint: { x: midPt.x, y: flipY(midPt.y) },
-      };
-    });
-  }, [geom, geomMetrics, spec.activeAeroZones, spec.drsZones]);
-
   // Start/Finish bar coordinates
   const startFinishData = useMemo(() => {
     if (!geom || !geomMetrics) return null;
@@ -210,6 +177,17 @@ export function CircuitVectorView({
       anchor: { x: sf.x, y: flipY(sf.y) },
     };
   }, [geom, geomMetrics]);
+
+  // Active Aero straight-line zones for Aero mode (2026 Active Aero Straight Mode)
+  const activeAeroZones = useMemo(() => {
+    if (!geom || !geomMetrics) return [];
+    return computeAeroZoneRenderData(
+      geom,
+      geomMetrics.flipY,
+      geomMetrics.maxDim,
+      startFinishData?.anchor ?? null,
+    );
+  }, [geom, geomMetrics, startFinishData]);
 
   if (geom && geomMetrics) {
     return (
@@ -375,6 +353,7 @@ export function CircuitVectorView({
               {/* Glowing Active Aero straights */}
               {activeAeroZones.map((z, idx) => (
                 <g key={idx}>
+                  <title>{`${z.label}: ${z.name} (2026 Straight Mode)`}</title>
                   <polyline
                     points={z.polyline}
                     fill="none"
@@ -483,6 +462,20 @@ export function CircuitVectorView({
             className="absolute top-3 left-3 z-20 pointer-events-none hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-950/80 border border-neutral-800/80 text-[11px] text-neutral-400 font-medium backdrop-blur-xs shadow-md"
           >
             <Lightbulb size={12} className="text-amber-400" aria-hidden="true" /> Click any turn for iconic lore & telemetry
+          </div>
+        )}
+
+        {/* Aero Mode helper legend pill */}
+        {mode === 'Aero' && showCornerFunFact && activeAeroZones.length > 0 && (
+          <div
+            data-testid="aero-mode-legend"
+            className="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-950/85 border border-emerald-500/30 text-[11px] text-neutral-300 font-medium backdrop-blur-xs shadow-md"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+            <span className="font-mono font-bold text-emerald-300 uppercase tracking-wider">Straight Mode</span>
+            <span className="text-neutral-500" aria-hidden="true">·</span>
+            <span className="hidden sm:inline">2026 Active Aero (low-drag wings on designated straights)</span>
+            <span className="sm:hidden">2026 Active Aero</span>
           </div>
         )}
 

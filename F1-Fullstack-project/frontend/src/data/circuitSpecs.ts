@@ -53,7 +53,7 @@ export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
     turns: 18,
     laps: 53,
     raceDistance: "307.47 km",
-    activeAeroZones: 1,
+    activeAeroZones: 2,
     drsZones: 1,
     lapRecord: "1:30.983",
   },
@@ -196,9 +196,20 @@ export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
     turns: 11,
     laps: 53,
     raceDistance: "306.72 km",
-    activeAeroZones: 2,
+    activeAeroZones: 3,
     drsZones: 2,
     lapRecord: "1:21.046",
+  },
+  // Madrid
+  "madrid": {
+    circuitName: "Madrid Circuit",
+    length: "5.470 km",
+    turns: 20,
+    laps: 57,
+    raceDistance: "311.79 km",
+    activeAeroZones: 2,
+    drsZones: 2,
+    lapRecord: "TBA",
   },
   // Azerbaijan
   "azerbaijan": {
@@ -218,8 +229,8 @@ export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
     turns: 19,
     laps: 62,
     raceDistance: "306.14 km",
-    activeAeroZones: 3,
-    drsZones: 3,
+    activeAeroZones: 4,
+    drsZones: 4,
     lapRecord: "1:34.486",
   },
   // USA / Austin
@@ -320,11 +331,12 @@ export function getCircuitSpec(query?: string | null): CircuitSpec {
   if (normalized.includes("vegas") || normalized.includes("strip")) return CIRCUIT_SPECS["las vegas"];
   if (normalized.includes("lusail") || normalized.includes("doha")) return CIRCUIT_SPECS["qatar"];
   if (normalized.includes("yas marina") || normalized.includes("yas island")) return CIRCUIT_SPECS["abu dhabi"];
+  if (normalized.includes("madrid") || normalized.includes("madring")) return CIRCUIT_SPECS["madrid"];
   if (normalized.includes("catalunya") || normalized.includes("barcelona")) return CIRCUIT_SPECS["spain"];
   if (normalized.includes("spielberg") || normalized.includes("red bull ring")) return CIRCUIT_SPECS["austria"];
   if (normalized.includes("montreal") || normalized.includes("gilles")) return CIRCUIT_SPECS["canada"];
   if (normalized.includes("monte carlo")) return CIRCUIT_SPECS["monaco"];
-  if (normalized.includes("emilia romagna")) return CIRCUIT_SPECS["imola"];
+  if (normalized.includes("emilia romagna") || normalized.includes("imola")) return CIRCUIT_SPECS["imola"];
   if (normalized.includes("italy") || normalized.includes("italian")) return CIRCUIT_SPECS["monza"];
 
   const trimmedQuery = query.trim();
@@ -340,4 +352,21 @@ export function getCircuitSpec(query?: string | null): CircuitSpec {
     activeAeroZones: 0,
     drsZones: 0,
   };
+}
+
+/**
+ * Resolves circuit specs across location, name, and country in specificity order
+ * so multi-venue countries (US, Italy, Spain) always match the specific circuit.
+ */
+export function resolveCircuitSpec(
+  lookup?: { name?: string | null; location?: string | null; country?: string | null } | null,
+): CircuitSpec {
+  for (const field of [lookup?.location, lookup?.name, lookup?.country]) {
+    if (!field) continue;
+    const spec = getCircuitSpec(field);
+    if (spec.turns > 0) {
+      return spec;
+    }
+  }
+  return getCircuitSpec(lookup?.name || lookup?.location || lookup?.country);
 }

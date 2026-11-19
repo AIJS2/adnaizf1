@@ -59,13 +59,77 @@ const matchesText = (needle: string, haystack: string): boolean => {
   return needle === haystack || needle.includes(haystack) || haystack.includes(needle);
 };
 
+const CORNER_VENUE_ALIASES: Array<{ round: number; tokens: string[] }> = [
+  { round: 1, tokens: ['albert park', 'melbourne', 'australian grand prix'] },
+  { round: 2, tokens: ['shanghai', 'chinese grand prix'] },
+  { round: 3, tokens: ['suzuka', 'japanese grand prix'] },
+  { round: 4, tokens: ['miami'] },
+  { round: 5, tokens: ['montreal', 'gilles villeneuve', 'canadian grand prix'] },
+  { round: 6, tokens: ['monte carlo', 'monaco'] },
+  { round: 7, tokens: ['barcelona', 'catalunya', 'montmelo'] },
+  { round: 8, tokens: ['spielberg', 'red bull ring', 'austrian grand prix', 'styrian'] },
+  { round: 9, tokens: ['silverstone', 'british grand prix'] },
+  { round: 10, tokens: ['spa', 'francorchamps', 'belgian grand prix'] },
+  { round: 11, tokens: ['budapest', 'hungaroring', 'mogyorod', 'hungarian grand prix'] },
+  { round: 12, tokens: ['zandvoort', 'dutch grand prix'] },
+  { round: 13, tokens: ['monza', 'italian grand prix'] },
+  { round: 14, tokens: ['madrid', 'madring'] },
+  { round: 15, tokens: ['baku', 'azerbaijan grand prix'] },
+  { round: 16, tokens: ['sakhir', 'bahrain'] },
+  { round: 17, tokens: ['marina bay', 'singapore'] },
+  { round: 18, tokens: ['austin', 'cota', 'circuit of the americas', 'united states grand prix', 'texas'] },
+  { round: 19, tokens: ['mexico', 'hermanos rodriguez'] },
+  { round: 20, tokens: ['sao paulo', 'interlagos', 'jose carlos pace', 'brazilian grand prix'] },
+  { round: 21, tokens: ['las vegas', 'vegas', 'las vegas strip'] },
+  { round: 22, tokens: ['lusail', 'losail', 'qatar'] },
+  { round: 23, tokens: ['yas marina', 'yas island', 'abu dhabi'] },
+  { round: 24, tokens: ['jeddah', 'saudi'] },
+  { round: 25, tokens: ['imola', 'emilia romagna', 'enzo e dino ferrari'] },
+];
+
 /**
- * Resolve the numbered corners for a circuit payload.  Text aliases win over
- * the numeric key because the 2026 calendar reuses key 15 for two venues.
+ * Resolve the numbered corners for a circuit payload. Specific venue text
+ * (location, name, aliases) wins over numeric round and circuitKey so multi-season
+ * calendars and shared keys (Barcelona/Madrid key 15) resolve accurately.
  */
 export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[] {
   if (!lookup) return [];
 
+  const name = normalise(lookup.name);
+  const location = normalise(lookup.location);
+  const country = normalise(lookup.country);
+
+  // 1. Specific location match
+  if (location) {
+    const byLocation = CIRCUIT_CORNERS.find((entry) => {
+      const aliases = [normalise(entry.location), normalise(entry.apiName), normalise(entry.name)];
+      return aliases.some((alias) => matchesText(location, alias));
+    });
+    if (byLocation) return byLocation.corners;
+  }
+
+  // 2. Specific circuit / event name match
+  if (name) {
+    const byName = CIRCUIT_CORNERS.find((entry) => {
+      const aliases = [normalise(entry.name), normalise(entry.apiName), normalise(entry.location)];
+      return aliases.some((alias) => matchesText(name, alias));
+    });
+    if (byName) return byName.corners;
+  }
+
+  // 3. Venue/event aliases (check location first, then name)
+  for (const field of [location, name]) {
+    if (!field) continue;
+    const aliasMatch = CORNER_VENUE_ALIASES.find((entry) =>
+      entry.tokens.some((token) => field.includes(token)),
+    );
+    if (aliasMatch) {
+      const byAlias = CIRCUIT_CORNERS.find((entry) => entry.round === aliasMatch.round);
+      if (byAlias) return byAlias.corners;
+    }
+  }
+
+  // 4. Round number fallback
   if (lookup.round !== undefined && lookup.round !== null && (lookup.round as unknown) !== '') {
     const rNum = typeof lookup.round === 'string' ? parseInt(lookup.round, 10) : lookup.round;
     if (!isNaN(rNum)) {
@@ -74,30 +138,19 @@ export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[
     }
   }
 
-  const name = normalise(lookup.name);
-  const location = normalise(lookup.location);
-  const country = normalise(lookup.country);
-
-  if (name || location || country) {
-    const byName = CIRCUIT_CORNERS.find((entry) => {
-      const aliases = [normalise(entry.name), normalise(entry.apiName), normalise(entry.location)];
-      return aliases.some((alias) => matchesText(name, alias));
-    });
-    if (byName) return byName.corners;
-
-    const byPlace = CIRCUIT_CORNERS.find((entry) => {
-      const aliases = [normalise(entry.location), normalise(entry.country)];
-      return aliases.some((alias) => matchesText(location, alias) || matchesText(country, alias));
-    });
-    if (byPlace) return byPlace.corners;
-  }
-
+  // 5. Numeric circuit key fallback
   if (lookup.circuitKey !== undefined && lookup.circuitKey !== null) {
     const key = Number(lookup.circuitKey);
     if (!Number.isNaN(key)) {
       const byKey = CIRCUIT_CORNERS.find((entry) => entry.circuitKey === key && entry.corners.length > 0);
       if (byKey) return byKey.corners;
     }
+  }
+
+  // 6. Country fallback
+  if (country) {
+    const byCountry = CIRCUIT_CORNERS.find((entry) => matchesText(country, normalise(entry.country)));
+    if (byCountry) return byCountry.corners;
   }
 
   return [];

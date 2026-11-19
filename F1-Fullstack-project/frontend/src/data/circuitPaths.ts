@@ -26,45 +26,113 @@ export interface CircuitLookup {
   name?: string | null;
 }
 
+const normaliseLookupText = (value?: string | null): string =>
+  (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+const matchesLookupText = (needle: string, haystack: string): boolean => {
+  if (!needle || !haystack) return false;
+  return needle === haystack || needle.includes(haystack) || haystack.includes(needle);
+};
+
+const CANONICAL_VENUE_ALIASES: Array<{ round: number; tokens: string[] }> = [
+  { round: 1, tokens: ['albert park', 'melbourne', 'australian grand prix'] },
+  { round: 2, tokens: ['shanghai', 'chinese grand prix'] },
+  { round: 3, tokens: ['suzuka', 'japanese grand prix'] },
+  { round: 4, tokens: ['miami'] },
+  { round: 5, tokens: ['montreal', 'gilles villeneuve', 'canadian grand prix'] },
+  { round: 6, tokens: ['monte carlo', 'monaco'] },
+  { round: 7, tokens: ['barcelona', 'catalunya', 'montmelo'] },
+  { round: 8, tokens: ['spielberg', 'red bull ring', 'austrian grand prix', 'styrian'] },
+  { round: 9, tokens: ['silverstone', 'british grand prix'] },
+  { round: 10, tokens: ['spa', 'francorchamps', 'belgian grand prix'] },
+  { round: 11, tokens: ['budapest', 'hungaroring', 'mogyorod', 'hungarian grand prix'] },
+  { round: 12, tokens: ['zandvoort', 'dutch grand prix'] },
+  { round: 13, tokens: ['monza', 'italian grand prix'] },
+  { round: 14, tokens: ['madrid', 'madring'] },
+  { round: 15, tokens: ['baku', 'azerbaijan grand prix'] },
+  { round: 16, tokens: ['sakhir', 'bahrain'] },
+  { round: 17, tokens: ['marina bay', 'singapore'] },
+  { round: 18, tokens: ['austin', 'cota', 'circuit of the americas', 'united states grand prix', 'texas'] },
+  { round: 19, tokens: ['mexico', 'hermanos rodriguez'] },
+  { round: 20, tokens: ['sao paulo', 'interlagos', 'jose carlos pace', 'brazilian grand prix'] },
+  { round: 21, tokens: ['las vegas', 'vegas', 'las vegas strip'] },
+  { round: 22, tokens: ['lusail', 'losail', 'qatar'] },
+  { round: 23, tokens: ['yas marina', 'yas island', 'abu dhabi'] },
+  { round: 24, tokens: ['jeddah', 'saudi'] },
+  { round: 25, tokens: ['imola', 'emilia romagna', 'enzo e dino ferrari'] },
+];
+
 /**
  * Find canonical circuit geometry for a given round, country, location, or name.
+ * Specific venue text (location, name, venue aliases) takes precedence over round/circuitKey
+ * so historical calendars (e.g. 2025 US venues) and shared keys (Barcelona/Madrid key 15) resolve accurately.
  */
 export function getCircuitGeometry(lookup?: CircuitLookup | null): CircuitGeometry | null {
   if (!lookup) return null;
 
-  // 1. By Round number
+  const loc = normaliseLookupText(lookup.location);
+  const nm = normaliseLookupText(lookup.name);
+  const cty = normaliseLookupText(lookup.country);
+
+  // 1. Specific location match across all canonical circuits
+  if (loc) {
+    const byLoc = CANONICAL_CIRCUITS.find((c) => matchesLookupText(loc, normaliseLookupText(c.location)));
+    if (byLoc) return byLoc;
+  }
+
+  // 2. Circuit / event name match against canonical name or location
+  if (nm) {
+    const byName = CANONICAL_CIRCUITS.find((c) => {
+      const cNm = normaliseLookupText(c.name);
+      const cLoc = normaliseLookupText(c.location);
+      return matchesLookupText(nm, cNm) || matchesLookupText(nm, cLoc);
+    });
+    if (byName) return byName;
+  }
+
+  // 3. Explicit venue/event aliases (prioritize location text, then name text)
+  for (const field of [loc, nm]) {
+    if (!field) continue;
+    const aliasMatch = CANONICAL_VENUE_ALIASES.find((entry) =>
+      entry.tokens.some((token) => field.includes(token)),
+    );
+    if (aliasMatch) {
+      const found = CANONICAL_CIRCUITS.find((c) => c.round === aliasMatch.round);
+      if (found) return found;
+    }
+  }
+
+  // 4. By Round number (calendar round fallback when venue text wasn't specific)
   if (lookup.round !== undefined && lookup.round !== null && lookup.round !== '') {
     const rNum = typeof lookup.round === 'string' ? parseInt(lookup.round, 10) : lookup.round;
     if (!isNaN(rNum)) {
-      const match = CANONICAL_CIRCUITS.find(c => c.round === rNum);
+      const match = CANONICAL_CIRCUITS.find((c) => c.round === rNum);
       if (match) return match;
     }
   }
 
-  // 2. By Circuit Key
+  // 5. By Circuit Key
   if (lookup.circuitKey !== undefined && lookup.circuitKey !== null && lookup.circuitKey !== '') {
     const kNum = typeof lookup.circuitKey === 'string' ? parseInt(lookup.circuitKey, 10) : lookup.circuitKey;
     if (!isNaN(kNum)) {
-      const match = CANONICAL_CIRCUITS.find(c => c.circuitKey === kNum);
+      const match = CANONICAL_CIRCUITS.find((c) => c.circuitKey === kNum);
       if (match) return match;
     }
   }
 
-  // 3. By Country or Location or Name
-  const loc = (lookup.location || '').toLowerCase().trim();
-  const cty = (lookup.country || '').toLowerCase().trim();
-  const nm = (lookup.name || '').toLowerCase().trim();
-
-  if (loc || cty || nm) {
-    for (const c of CANONICAL_CIRCUITS) {
-      const cLoc = c.location.toLowerCase();
-      const cCty = c.country.toLowerCase();
-      const cNm = c.name.toLowerCase();
-
-      if (loc && (cLoc.includes(loc) || loc.includes(cLoc))) return c;
-      if (cty && (cCty.includes(cty) || cty.includes(cCty))) return c;
-      if (nm && (cNm.includes(nm) || nm.includes(cNm))) return c;
+  // 6. By Country (last resort, e.g. bare country payloads)
+  if (cty) {
+    if (cty === 'united kingdom' || cty === 'uk') {
+      const gbMatch = CANONICAL_CIRCUITS.find((c) => c.round === 9);
+      if (gbMatch) return gbMatch;
     }
+    const byCountry = CANONICAL_CIRCUITS.find((c) => matchesLookupText(cty, normaliseLookupText(c.country)));
+    if (byCountry) return byCountry;
   }
 
   return null;

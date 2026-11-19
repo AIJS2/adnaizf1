@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Flag, Thermometer } from 'lucide-react';
 import { getTrackMap, getCountryCode } from '../../data/trackData';
-import { getCircuitSpec } from '../../data/circuitSpecs';
+import { resolveCircuitSpec } from '../../data/circuitSpecs';
 import { CountryFlag } from './CountryFlag';
 import { getCircuitGeometry } from '../../data/circuitPaths';
 import { CircuitVectorView, CircuitVectorMode } from './CircuitVectorView';
@@ -43,11 +43,11 @@ function calculateAverageSpeed(lengthStr: string, lapRecordStr?: string): string
  *
  * Features:
  * - Country Flag + Circuit Name + Country Header
- * - Segmented Tab Switcher: [ Tracking | Sectors | DRS | Turns ]
+ * - Segmented Tab Switcher: [ Tracking | Sectors | Aero | Turns ]
  * - High-fidelity Vector Circuit Path with glowing outline
  * - Clean Turn Markers (apex anchor dots + compact badges, no long leader lines)
  * - Sector 1 / 2 / 3 segment highlighting
- * - DRS / Active Aero straight-line zones
+ * - Active Aero straight-line zones (2026 Straight Mode)
  * - Telemetry Footer: Average Speed, Circuit Length, Lap Record
  */
 export function TrackMap({
@@ -62,7 +62,7 @@ export function TrackMap({
   const country = raceInfo?.country;
   const circuitName = raceInfo?.name || raceInfo?.circuit_name || raceInfo?.location || 'Circuit';
   const countryCode = getCountryCode(raceInfo);
-  const spec = getCircuitSpec(raceInfo?.name || raceInfo?.location || raceInfo?.country);
+  const spec = resolveCircuitSpec(raceInfo);
 
   const trackMapImg = getTrackMap(raceInfo);
   const geom = useMemo(() => getCircuitGeometry(raceInfo), [raceInfo]);
@@ -122,6 +122,7 @@ export function TrackMap({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    title={mode === 'Aero' ? '2026 Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                     onClick={() => setActiveMode(mode)}
                     data-testid={`circuit-tab-${mode.toLowerCase()}`}
                     className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-xs font-black tracking-wide transition-all duration-200 cursor-pointer ${

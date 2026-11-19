@@ -217,6 +217,8 @@ const LiveTimingPage: React.FC = () => {
   const [towerSearch, setTowerSearch] = useState<string>('');
   const [towerFilter, setTowerFilter] = useState<TowerFilter>('all');
   const [towerDensity, setTowerDensity] = useState<TowerDensity>('full');
+  const [selectedContenderCode, setSelectedContenderCode] = useState<string | null>(null);
+  const [showTrackDeck, setShowTrackDeck] = useState<boolean>(true);
 
   const previewCircuit = useMemo<LiveTimingCircuit | null>(() => {
     if (data.circuit) return null;
@@ -416,10 +418,15 @@ const LiveTimingPage: React.FC = () => {
     ],
   );
 
-  // Filtered timing rows (Search + Quick Filter pills)
+  // Filtered timing rows (Search + Quick Filter pills + Contender Focus)
   const filteredLines = useMemo(() => {
     const q = towerSearch.trim().toLowerCase();
     return sortedLines.filter((row) => {
+      if (selectedContenderCode) {
+        const code = (row.driver || '').trim().toUpperCase();
+        if (code !== selectedContenderCode) return false;
+      }
+
       if (q) {
         const matchDriver = (row.driver || '').toLowerCase().includes(q);
         const matchName = (row.full_name || row.driver_name || '').toLowerCase().includes(q);
@@ -445,7 +452,7 @@ const LiveTimingPage: React.FC = () => {
       }
       return true;
     });
-  }, [sortedLines, towerSearch, towerFilter, liveImpact.contenderCodes]);
+  }, [sortedLines, towerSearch, towerFilter, liveImpact.contenderCodes, selectedContenderCode]);
 
   const pitOutCount = useMemo(
     () => sortedLines.filter((r) => r.status === 'PIT' || isLineOut(r)).length,
@@ -604,6 +611,17 @@ const LiveTimingPage: React.FC = () => {
                 </button>
               </div>
 
+              <button
+                type="button"
+                aria-expanded={showTrackDeck}
+                onClick={() => setShowTrackDeck((prev) => !prev)}
+                data-testid="toggle-track-deck"
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/15 bg-neutral-900 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
+              >
+                <Compass size={14} className="text-neutral-300" aria-hidden="true" />
+                {showTrackDeck ? 'Hide Track & Weather' : 'Show Track & Weather'}
+              </button>
+
               <Link
                 to="/overlay/live?preview=1"
                 viewTransition
@@ -669,20 +687,26 @@ const LiveTimingPage: React.FC = () => {
                 <Gauge size={16} className="text-purple-400 shrink-0" aria-hidden="true" />
               </div>
 
-              <div className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-                <div>
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Track Surface</div>
-                  <div className="mt-0.5 text-sm font-mono font-black text-chalk telemetry-readout">
-                    {activeData.weather.air} Air · {activeData.weather.track} Track
+              <div
+                data-testid="live-title-pulse"
+                className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Title Pulse</div>
+                  <div className="mt-0.5 text-sm font-mono font-black text-chalk telemetry-readout truncate">
+                    {liveImpact.drivers[0]
+                      ? `${liveImpact.drivers[0].code || liveImpact.drivers[0].name} · ${liveImpact.drivers[0].provisionalPoints} PTS${liveImpact.drivers[0].livePointsDelta > 0 ? ` (+${liveImpact.drivers[0].livePointsDelta})` : ''}`
+                      : 'Standings synced'}
                   </div>
                 </div>
-                <Thermometer size={16} className="text-amber-400 shrink-0" aria-hidden="true" />
+                <Crown size={16} className="text-amber-400 shrink-0" aria-hidden="true" />
               </div>
             </div>
           )}
         </div>
 
-        {/* DECK 2: 3-ZONE TRACK RADAR, WEATHER STATION & RACE CONTROL COCKPIT */}
+        {/* DECK 2: COLLAPSIBLE TRACK RADAR, WEATHER STATION & RACE CONTROL COCKPIT */}
+        {showTrackDeck && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
           <div className="xl:col-span-5 pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
             <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
@@ -923,6 +947,7 @@ const LiveTimingPage: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
 
         {/* DECK 3: FIA TIMING TOWER (8 COLS) + CHAMPIONSHIP LIVE IMPACT, STINT STRATEGY & TEAM RADIO (4 COLS) */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -1084,7 +1109,7 @@ const LiveTimingPage: React.FC = () => {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setTowerFilter(f.id)}
-                          className={`px-2.5 py-1.5 rounded-md text-[11px] font-mono font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                          className={`inline-flex min-h-9 items-center px-2.5 py-1.5 rounded-md text-[11px] font-mono font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
                             active
                               ? 'bg-red-600 text-white border-red-500'
                               : 'bg-neutral-900 text-neutral-300 border-white/10 hover:text-white hover:border-white/25'
@@ -1094,6 +1119,15 @@ const LiveTimingPage: React.FC = () => {
                         </button>
                       );
                     })}
+                    {selectedContenderCode && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedContenderCode(null)}
+                        className="inline-flex min-h-9 items-center px-2.5 py-1.5 rounded-md text-[11px] font-mono font-bold uppercase tracking-wider border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                      >
+                        Clear focus ({selectedContenderCode})
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1368,6 +1402,12 @@ const LiveTimingPage: React.FC = () => {
                 impact={liveImpact}
                 hasBaselineStandings={baselineDrivers.length > 0}
                 mode={activeModeForImpact}
+                selectedDriverCode={selectedContenderCode}
+                onSelectDriver={(driverCode) =>
+                  setSelectedContenderCode((prev) =>
+                    prev === driverCode ? null : driverCode,
+                  )
+                }
               />
             )}
 

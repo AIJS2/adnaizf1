@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { computeLiveChampionshipImpact } from './LiveChampionshipImpact';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import LiveChampionshipImpact, { computeLiveChampionshipImpact } from './LiveChampionshipImpact';
 import type { LiveTimingLine } from '../../types/f1';
 
 describe('computeLiveChampionshipImpact', () => {
@@ -110,5 +111,81 @@ describe('computeLiveChampionshipImpact', () => {
     expect(impact.isSprintSession).toBe(true);
     expect(impact.livePointsByDriverCode.get('VER')).toBe(8);
     expect(impact.livePointsByDriverCode.get('ANT')).toBe(7);
+  });
+
+  it('prevents Red Bull vs Racing Bulls collision and breaks equal-point WCC ties via P1 provisional win', () => {
+    const rbAndVcarbTeams = [
+      { id: 'mercedes', name: 'Mercedes', points: 500, wins: 6 },
+      { id: 'red_bull', name: 'Red Bull Racing', points: 485, wins: 6 },
+      { id: 'racing_bulls', name: 'Racing Bulls', points: 90, wins: 0 },
+    ];
+    const drivers = [
+      { id: 'ver', name: 'Max Verstappen', abbreviation: 'VER', team: 'Red Bull Racing', points: 290, wins: 5 },
+      { id: 'law', name: 'Liam Lawson', abbreviation: 'LAW', team: 'Racing Bulls', points: 30, wins: 0 },
+      { id: 'ant', name: 'Andrea Kimi Antonelli', abbreviation: 'ANT', team: 'Mercedes', points: 300, wins: 6 },
+    ];
+
+    const lines = [
+      makeLine(1, 'VER', 'Max Verstappen', 'Red Bull Racing'),
+      makeLine(5, 'ANT', 'Andrea Kimi Antonelli', 'Mercedes'),
+      makeLine(6, 'LAW', 'Liam Lawson', 'VCARB'),
+    ];
+
+    const impact = computeLiveChampionshipImpact({
+      lines,
+      baselineDrivers: drivers,
+      baselineTeams: rbAndVcarbTeams,
+      races,
+      sessionTitle: 'Qatar Grand Prix - Race',
+      mode: 'live',
+      isSessionFinished: false,
+    });
+
+    // Red Bull (485 + 25 = 510, wins: 6 + 1 = 7) vs Mercedes (500 + 10 = 510, wins: 6) -> Red Bull wins countback!
+    expect(impact.teams[0].name).toBe('Red Bull Racing');
+    expect(impact.teams[0].provisionalPoints).toBe(510);
+    expect(impact.teams[0].livePointsDelta).toBe(25);
+    expect(impact.teams[1].name).toBe('Mercedes');
+    expect(impact.teams[1].provisionalPoints).toBe(510);
+
+    // Racing Bulls stays strictly isolated (+8 from P6, never bleeding into Red Bull Racing)
+    const vcarb = impact.teams.find((t) => t.name === 'Racing Bulls');
+    expect(vcarb?.livePointsDelta).toBe(8);
+    expect(vcarb?.provisionalPoints).toBe(98);
+  });
+
+  it('supports contender click-to-focus callback and displays WDC magic number pill', () => {
+    const impact = computeLiveChampionshipImpact({
+      lines: [
+        makeLine(1, 'VER', 'Max Verstappen', 'Red Bull Racing'),
+        makeLine(2, 'ANT', 'Andrea Kimi Antonelli', 'Mercedes'),
+      ],
+      baselineDrivers,
+      baselineTeams,
+      races,
+      sessionTitle: 'Qatar Grand Prix - Race',
+      mode: 'live',
+      isSessionFinished: false,
+    });
+
+    const onSelectDriver = vi.fn();
+    render(
+      <LiveChampionshipImpact
+        impact={impact}
+        hasBaselineStandings={true}
+        mode="live"
+        selectedDriverCode="ANT"
+        onSelectDriver={onSelectDriver}
+      />,
+    );
+
+    expect(screen.getByText(/Magic:\s*\d+\s*PTS/i)).toBeInTheDocument();
+    const verBtn = screen.getByRole('button', { name: /Max Verstappen/i });
+    expect(verBtn).toHaveAttribute('aria-pressed', 'false');
+    const antBtn = screen.getByRole('button', { name: /Andrea Kimi Antonelli/i });
+    expect(antBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(verBtn);
+    expect(onSelectDriver).toHaveBeenCalledWith('VER');
   });
 });

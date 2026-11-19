@@ -639,4 +639,56 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     expect(otBadge).toHaveTextContent('OT');
     expect(screen.queryByText(/^DRS$/)).not.toBeInTheDocument();
   });
+
+  it('supports Title Pulse KPI, collapsible Track & Weather deck, and contender click-to-focus', async () => {
+    const mockChamp = {
+      drivers: [
+        { id: 'kimi_antonelli', name: 'Andrea Kimi Antonelli', abbreviation: 'ANT', team: 'Mercedes', points: 300, wins: 7 },
+        { id: 'lando_norris', name: 'Lando Norris', abbreviation: 'NOR', team: 'McLaren', points: 290, wins: 4 },
+      ],
+      teams: [
+        { id: 'mercedes', name: 'Mercedes', points: 500, wins: 9 },
+        { id: 'mclaren', name: 'McLaren', points: 480, wins: 6 },
+      ],
+    };
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const payload = url.includes('/api/championship/') ? mockChamp : MOCK_DASHBOARD;
+      return {
+        ok: true,
+        json: async () => payload,
+        text: async () => JSON.stringify(payload),
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+
+    renderLiveTiming('/live-timing?sim=1');
+
+    // Title Pulse KPI replaces redundant Track Surface card in Deck 1
+    await waitFor(() => {
+      expect(screen.getByTestId('live-title-pulse')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('live-title-pulse')).toHaveTextContent(/Title Pulse/i);
+
+    // Collapsible Track & Weather deck toggle hides and restores Deck 2
+    const trackToggle = screen.getByTestId('toggle-track-deck');
+    expect(trackToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/Weather & Surface/i)).toBeInTheDocument();
+    fireEvent.click(trackToggle);
+    expect(trackToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/Weather & Surface/i)).not.toBeInTheDocument();
+    fireEvent.click(trackToggle);
+    expect(screen.getByText(/Weather & Surface/i)).toBeInTheDocument();
+
+    // Clicking a contender focuses Timing Tower to that car and Clear focus restores grid
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Andrea Kimi Antonelli/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Andrea Kimi Antonelli/i }));
+    expect(screen.getByText(/1 \/ 22 cars shown/i)).toBeInTheDocument();
+
+    const clearFocusBtn = screen.getByRole('button', { name: /Clear focus \(ANT\)/i });
+    fireEvent.click(clearFocusBtn);
+    expect(screen.getByText(/22 \/ 22 cars shown/i)).toBeInTheDocument();
+  });
 });

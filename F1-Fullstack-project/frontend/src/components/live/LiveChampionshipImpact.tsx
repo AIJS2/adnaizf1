@@ -110,12 +110,40 @@ function matchLineToDriverEntry(
   });
 }
 
+function canonicalTeamKey(rawTeam?: string): string {
+  const n = normalizeName(rawTeam).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!n) return '';
+  if (
+    n.includes('racing bulls') ||
+    n.includes('visa cash app') ||
+    n.includes('vcarb') ||
+    n === 'rb' ||
+    n === 'rb f1 team' ||
+    n.includes('alphatauri')
+  ) {
+    return 'racing_bulls';
+  }
+  if (n.includes('red bull')) return 'red_bull';
+  if (n.includes('mercedes')) return 'mercedes';
+  if (n.includes('ferrari')) return 'ferrari';
+  if (n.includes('mclaren')) return 'mclaren';
+  if (n.includes('aston')) return 'aston_martin';
+  if (n.includes('alpine')) return 'alpine';
+  if (n.includes('williams')) return 'williams';
+  if (n.includes('audi') || n.includes('sauber') || n.includes('kick') || n.includes('stake')) return 'audi';
+  if (n.includes('haas')) return 'haas';
+  if (n.includes('cadillac') || n.includes('andretti')) return 'cadillac';
+  return n;
+}
+
 function matchTeamName(rawTeam: string | undefined, teams: ChampionshipEntry[]): ChampionshipEntry | undefined {
   const norm = normalizeName(rawTeam);
   if (!norm) return undefined;
+  const targetKey = canonicalTeamKey(rawTeam);
   return teams.find((t) => {
-    const tn = normalizeName(t.name);
-    return tn === norm || tn.includes(norm) || norm.includes(tn);
+    const candidateKey = canonicalTeamKey(t.name);
+    if (targetKey && candidateKey && targetKey === candidateKey) return true;
+    return normalizeName(t.name) === norm;
   });
 }
 
@@ -141,12 +169,14 @@ export function computeLiveChampionshipImpact(params: {
   const driverDeltaByName = new Map<string, number>();
   const teamDeltaByName = new Map<string, number>();
   const driverCodeByName = new Map<string, string>();
+  let winningTeamName: string | null = null;
 
   lines.forEach((line) => {
     const code = (line.driver || '').trim().toUpperCase();
     const pos = parseInt(String(line.position), 10);
+    const retired = isRetiredLine(line);
     const pts =
-      isScoringSession && !isRetiredLine(line) && !Number.isNaN(pos) && pos >= 1 && pos <= pointsTable.length
+      isScoringSession && !retired && !Number.isNaN(pos) && pos >= 1 && pos <= pointsTable.length
         ? pointsTable[pos - 1]
         : 0;
 
@@ -165,12 +195,18 @@ export function computeLiveChampionshipImpact(params: {
       }
     }
 
-    const matchedTeam = matchTeamName(line.team || matchedDriver?.team, baselineTeams);
+    const rawLineTeam = line.team || matchedDriver?.team;
+    const matchedTeam = matchTeamName(rawLineTeam, baselineTeams);
     if (matchedTeam && pts > 0) {
       teamDeltaByName.set(
         matchedTeam.name,
         roundPoints((teamDeltaByName.get(matchedTeam.name) ?? 0) + pts),
       );
+      if (!isSprintSession && pos === 1 && !retired) {
+        winningTeamName = matchedTeam.name;
+      }
+    } else if (!isSprintSession && pos === 1 && !retired && rawLineTeam && baselineTeams.length === 0) {
+      winningTeamName = rawLineTeam;
     }
   });
 
@@ -244,9 +280,15 @@ export function computeLiveChampionshipImpact(params: {
     const provisionalPts = addsProvisionalPoints || baselineTeams.length === 0
       ? roundPoints(basePts + delta)
       : basePts;
+    const teamWonNow =
+      addsProvisionalPoints &&
+      !isSprintSession &&
+      winningTeamName !== null &&
+      (winningTeamName === t.name || canonicalTeamKey(winningTeamName) === canonicalTeamKey(t.name));
     return {
       ...t,
       points: provisionalPts,
+      wins: typeof t.wins === 'number' ? t.wins + (teamWonNow ? 1 : 0) : t.wins,
     };
   });
 
@@ -362,12 +404,16 @@ interface LiveChampionshipImpactProps {
   impact: LiveChampionshipImpactResult;
   hasBaselineStandings: boolean;
   mode: 'live' | 'previous' | 'simulation';
+  selectedDriverCode?: string | null;
+  onSelectDriver?: (driverCode: string) => void;
 }
 
 export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
   impact,
   hasBaselineStandings,
   mode,
+  selectedDriverCode = null,
+  onSelectDriver,
 }) => {
   const [view, setView] = useState<'wdc' | 'wcc'>('wdc');
 
@@ -457,8 +503,12 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
             )}
             <span>{isClinched ? `${view.toUpperCase()} Title Clinched` : `${view.toUpperCase()} Lead: +${formatPoints(gap)} PTS`}</span>
           </span>
-          <span className="text-[10px] text-neutral-400 whitespace-nowrap shrink-0">
-            {maxRem > 0 ? `${formatPoints(maxRem)} max left` : 'Final'}
+          <span className="text-[10px] text-neutral-300 whitespace-nowrap shrink-0">
+            {view === 'wdc' && !isClinched && impact.wdcMagicNumber > 0
+              ? `Magic: ${formatPoints(impact.wdcMagicNumber)} PTS`
+              : maxRem > 0
+                ? `${formatPoints(maxRem)} max left`
+                : 'Final'}
           </span>
         </div>
       )}
@@ -470,12 +520,12 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
             view === 'wdc'
               ? getDriverColor(row.code || row.name, row.team)
               : getTeamColor(row.name);
+          const upperCode = row.code ? row.code.toUpperCase() : '';
+          const canFocus = Boolean(view === 'wdc' && onSelectDriver && upperCode);
+          const isSelected = canFocus && selectedDriverCode?.toUpperCase() === upperCode;
 
-          return (
-            <div
-              key={row.id}
-              className="rounded-lg border border-white/10 bg-neutral-950/85 px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden"
-            >
+          const rowContent = (
+            <>
               <span
                 className="absolute left-0 top-0 bottom-0 w-1"
                 style={{ backgroundColor: barColor }}
@@ -529,6 +579,33 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
                   {formatPoints(row.provisionalPoints)}
                 </span>
               </div>
+            </>
+          );
+
+          if (canFocus) {
+            return (
+              <button
+                key={row.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelectDriver?.(upperCode)}
+                className={`w-full text-left rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                  isSelected
+                    ? 'border-red-500/75 bg-red-600/15'
+                    : 'border-white/10 bg-neutral-950/85 hover:border-white/25 hover:bg-neutral-900'
+                }`}
+              >
+                {rowContent}
+              </button>
+            );
+          }
+
+          return (
+            <div
+              key={row.id}
+              className="rounded-lg border border-white/10 bg-neutral-950/85 px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden"
+            >
+              {rowContent}
             </div>
           );
         })}

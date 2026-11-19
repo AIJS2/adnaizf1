@@ -52,11 +52,11 @@
 - [x] **Task 7: Area 2 — Race Data Layout (Below Circuit & Above Official Sessions) & Non-Scrolling Navigation**
   - Overhaul `RaceDetailPage.tsx` & `RaceMiniComponents.tsx` to fix Screenshot 2: render a proportional, multi-column **Race Data & Weekend Telemetry Hub** cleanly positioned *below* the Circuit TrackMap and *above* Official Sessions; replace the cramped `overflow-x-auto` single-strip slider with a responsive, wrapped two-group selector (`Official Sessions` and `Analysis & Telemetry`) with zero horizontal scrolling or clipped labels; fix and expand `RaceDetailPage.test.tsx`.
 
-- [ ] **Task 8: Area 3 — Dutch GP R12, Sprint Consistency, Single-Race Month Grid & 4th Visual Component Polish**
+- [x] **Task 8: Area 3 — Dutch GP R12, Sprint Consistency, Single-Race Month Grid & 4th Visual Component Polish**
   - Overhaul `RacesPage.tsx` (Screenshot 3): transform single-race months (August · Dutch GP R12) into balanced wide Pit Wall feature cards with circuit outline & Sprint Weekend badge; polish `RaceTables.tsx` / `TyreStrategy.tsx` / race visual sections across completed GPs including Dutch GP R12 so all 4 page-flow sections render crisply and consistently; update/expand `RacesPage.test.tsx`.
 
-- [ ] **Task 9: Area 4 — Live Timing UX Overhaul & Live World Championship Integration**
+- [x] **Task 9: Area 4 — Live Timing UX Overhaul & Live World Championship Integration**
   - Overhaul `LiveTimingPage.tsx` (and extract clean subcomponents where helpful): streamline mode switching, add driver/team search, quick filters (`All`, `Top 10`, `Pit/Out`, `Contenders`), and row density toggle (`Focus` vs `Full Sectors`), simplify the offline/idle centerpiece, and integrate **World Championship Live Impact** (real-time provisional WDC/WCC points delta, live title gap, contender badges in the timing tower, and live clinching status); expand `LiveTimingPage.test.tsx`.
 
-- [ ] **Task 10: Final Cross-Stack Regression Verification & Live Smoke Validation**
+- [x] **Task 10: Final Cross-Stack Regression Verification & Live Smoke Validation**
   - Run full frontend (`npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`), backend (`unittest`, `ruff check .`), and live API endpoint smoke checks (`/health`, `/api/dashboard/2026`, `/api/championship/2026`, `/api/races/2026`, `/api/race/2026/1`, `/api/race/2026/12`, `/api/race/2026/14`); finalize `TASKS.md` and commit.

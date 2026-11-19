@@ -17,16 +17,24 @@ import {
   Compass,
   ArrowUp,
   ArrowDown,
+  Search,
+  Crown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { API_URL } from '../config';
-import { fetchDashboardData } from '../services/api';
+import { fetchAllRaces, fetchChampionship, fetchDashboardData } from '../services/api';
 import { resolveNextRaceFromSources, countdownTarget } from '../utils/nextRace';
+import { roundPoints } from '../utils/data';
+import type { ChampionshipEntry, ChampionshipRace } from '../utils/championshipMath';
 import HeroCountdown from '../components/ui/HeroCountdown';
 import TyreStrategy from '../components/ui/TyreStrategy';
 import EmptyState from '../components/ui/EmptyState';
 import TeamRadioSection from '../components/dashboard/TeamRadioSection';
+import LiveChampionshipImpact, {
+  computeLiveChampionshipImpact,
+} from '../components/live/LiveChampionshipImpact';
 import {
   LiveTimingCircuit,
   LiveTimingClock,
@@ -49,6 +57,9 @@ import { getTyreVisualSpec } from '../utils/tyreCompound';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
+type TowerFilter = 'all' | 'top10' | 'pit_out' | 'contenders';
+type TowerDensity = 'full' | 'focus';
+
 function parseDurationSeconds(hms?: string): number | null {
   if (!hms) return null;
   const parts = hms.trim().split(':').map(Number);
@@ -68,6 +79,16 @@ function formatRcTimestamp(raw?: string): string {
   if (!raw) return '--:--:--';
   const match = raw.match(/(\d{2}:\d{2}(?::\d{2})?)/);
   return match ? match[1] : raw;
+}
+
+function isLineOut(row: LiveTimingLine): boolean {
+  const lastLapText = row.lastLap || row.last_lap || '-';
+  return (
+    row.retired === true ||
+    row.status === 'OUT' ||
+    ['OUT', 'RET', 'STOP', 'DNF', 'DNS'].includes((row.gap || '').toUpperCase()) ||
+    ['OUT', 'RET', 'STOP', 'DNF', 'DNS'].includes(lastLapText.toUpperCase())
+  );
 }
 
 const SessionClockDisplay: React.FC<{ clock?: LiveTimingClock; isFinished: boolean }> = ({
@@ -110,6 +131,39 @@ const LiveTimingPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   });
 
+  const { data: championshipRaw } = useQuery({
+    queryKey: ['championship', currentYear],
+    queryFn: async ({ signal }) => {
+      try {
+        const res = await fetchChampionship(currentYear, signal);
+        if (res && (Array.isArray(res.drivers) || Array.isArray(res.teams))) {
+          return res;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: seasonRacesRaw } = useQuery({
+    queryKey: ['races', currentYear],
+    queryFn: async ({ signal }) => {
+      try {
+        const res = await fetchAllRaces(currentYear, signal);
+        const list = Array.isArray(res) ? res : res?.races;
+        if (Array.isArray(list) && list.length > 0 && typeof list[0] === 'object' && list[0] !== null && 'round' in list[0]) {
+          return list;
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const nextEvent = useMemo(() => {
     return resolveNextRaceFromSources(
       dashboardData?.race_analytics,
@@ -128,8 +182,19 @@ const LiveTimingPage: React.FC = () => {
 
   const { data, connectionStatus, gaveUp } = useLiveTimingFeed();
 
+  const normalizeTrackStatusLabel = (status: string) => {
+    const raw = (status || '').trim().toUpperCase();
+    if (raw === '1' || raw === 'GREEN' || raw === 'ALLCLEAR') return 'GREEN';
+    if (raw === '2' || raw === 'YELLOW') return 'YELLOW FLAG';
+    if (raw === '4' || raw === 'SC') return 'SC · SAFETY CAR';
+    if (raw === '5' || raw === 'RED') return 'RED FLAG';
+    if (raw === '6' || raw === 'VSC') return 'VSC · VIRTUAL SAFETY CAR';
+    if (raw === '7' || raw === 'VSC ENDING') return 'VSC ENDING';
+    return status || 'GREEN';
+  };
+
   const getStatusColor = (status: string) => {
-    const upper = (status || '').toUpperCase();
+    const upper = normalizeTrackStatusLabel(status).toUpperCase();
     if (upper.includes('YELLOW')) return 'bg-yellow-400 text-neutral-950 border-yellow-300';
     if (upper.includes('RED')) return 'bg-red-600 text-white border-red-400 motion-safe:animate-pulse';
     if (upper.includes('SC') || upper.includes('VSC')) return 'bg-amber-500 text-neutral-950 border-amber-300';
@@ -149,16 +214,20 @@ const LiveTimingPage: React.FC = () => {
   const [topDownView, setTopDownView] = useState<boolean>(true);
   const [satelliteView, setSatelliteView] = useState<boolean>(false);
   const [showMapCorners, setShowMapCorners] = useState<boolean>(true);
+  const [towerSearch, setTowerSearch] = useState<string>('');
+  const [towerFilter, setTowerFilter] = useState<TowerFilter>('all');
+  const [towerDensity, setTowerDensity] = useState<TowerDensity>('full');
 
   const previewCircuit = useMemo<LiveTimingCircuit | null>(() => {
     if (data.circuit) return null;
-    const geom = (nextEvent
-      ? getCircuitGeometry({
-          round: nextEvent.round,
-          name: nextEvent.name,
-          location: nextEvent.location,
-        })
-      : null) ?? getCircuitGeometry({ round: 21 });
+    const geom =
+      (nextEvent
+        ? getCircuitGeometry({
+            round: nextEvent.round,
+            name: nextEvent.name,
+            location: nextEvent.location,
+          })
+        : null) ?? getCircuitGeometry({ round: 21 });
     return geom ? buildPreviewCircuit(geom) : null;
   }, [data.circuit, nextEvent]);
 
@@ -178,7 +247,7 @@ const LiveTimingPage: React.FC = () => {
       if (!res.ok) throw new Error('Failed to fetch previous session telemetry');
       return res.json();
     },
-    enabled: sessionView === 'previous' && !hasEmbeddedPreviousLines,
+    enabled: (sessionView === 'previous' || !data.isLiveSession) && !hasEmbeddedPreviousLines,
     staleTime: 60 * 1000,
   });
 
@@ -244,6 +313,145 @@ const LiveTimingPage: React.FC = () => {
     });
   }, [activeData.lines]);
 
+  // Baseline World Championship standings for Live Championship Impact
+  const baselineDrivers = useMemo<ChampionshipEntry[]>(() => {
+    if (Array.isArray(championshipRaw?.drivers) && championshipRaw.drivers.length > 0) {
+      return championshipRaw.drivers.map((d) => ({
+        id: d.id || d.driverId || d.name,
+        name: d.name || `${d.firstName || ''} ${d.lastName || ''}`.trim() || d.code || '',
+        team: d.team,
+        points: roundPoints(d.points),
+        wins: typeof d.wins === 'number' ? d.wins : undefined,
+        podiums: typeof d.podiums === 'number' ? d.podiums : undefined,
+        countback: Array.isArray(d.countback) ? d.countback : undefined,
+        ...(d.abbreviation || d.code ? { abbreviation: d.abbreviation || d.code } : {}),
+      })) as ChampionshipEntry[];
+    }
+    if (Array.isArray(dashboardData?.driver_standings) && dashboardData.driver_standings.length > 0) {
+      return dashboardData.driver_standings.map((d) => ({
+        id: d.name,
+        name: d.name,
+        team: d.team,
+        points: roundPoints(d.points),
+        wins: typeof d.wins === 'number' ? d.wins : undefined,
+        podiums: typeof d.podiums === 'number' ? d.podiums : undefined,
+        countback: Array.isArray(d.countback) ? d.countback : undefined,
+      }));
+    }
+    return [];
+  }, [championshipRaw, dashboardData]);
+
+  const baselineTeams = useMemo<ChampionshipEntry[]>(() => {
+    if (Array.isArray(championshipRaw?.teams) && championshipRaw.teams.length > 0) {
+      return championshipRaw.teams.map((t) => ({
+        id: t.id || t.name,
+        name: t.name,
+        points: roundPoints(t.points),
+        wins: typeof t.wins === 'number' ? t.wins : undefined,
+        podiums: typeof t.podiums === 'number' ? t.podiums : undefined,
+        countback: Array.isArray(t.countback) ? t.countback : undefined,
+      }));
+    }
+    if (Array.isArray(dashboardData?.team_standings) && dashboardData.team_standings.length > 0) {
+      return dashboardData.team_standings.map((t) => ({
+        id: t.name,
+        name: t.name,
+        points: roundPoints(t.points),
+        wins: typeof t.wins === 'number' ? t.wins : undefined,
+        podiums: typeof t.podiums === 'number' ? t.podiums : undefined,
+        countback: Array.isArray(t.countback) ? t.countback : undefined,
+      }));
+    }
+    return [];
+  }, [championshipRaw, dashboardData]);
+
+  const championshipRaces = useMemo<ChampionshipRace[]>(() => {
+    if (Array.isArray(seasonRacesRaw) && seasonRacesRaw.length > 0) {
+      return seasonRacesRaw.map((r) => ({
+        round: Number(r.round),
+        name: r.name,
+        date: r.date,
+        status: r.status,
+        is_sprint: Boolean(r.is_sprint),
+      }));
+    }
+    if (Array.isArray(dashboardData?.race_analytics)) {
+      return dashboardData.race_analytics.map((r) => ({
+        round: Number(r.round),
+        name: r.name,
+        date: r.date,
+        status: r.status,
+      }));
+    }
+    return [];
+  }, [seasonRacesRaw, dashboardData]);
+
+  const activeModeForImpact: 'live' | 'previous' | 'simulation' = isViewingSimulation
+    ? 'simulation'
+    : isViewingPrevious
+      ? 'previous'
+      : 'live';
+
+  const isFinished = activeData.session_state === 'finished';
+
+  const liveImpact = useMemo(
+    () =>
+      computeLiveChampionshipImpact({
+        lines: sortedLines,
+        baselineDrivers,
+        baselineTeams,
+        races: championshipRaces,
+        sessionTitle: activeData.session_title,
+        mode: activeModeForImpact,
+        isSessionFinished: isFinished,
+      }),
+    [
+      sortedLines,
+      baselineDrivers,
+      baselineTeams,
+      championshipRaces,
+      activeData.session_title,
+      activeModeForImpact,
+      isFinished,
+    ],
+  );
+
+  // Filtered timing rows (Search + Quick Filter pills)
+  const filteredLines = useMemo(() => {
+    const q = towerSearch.trim().toLowerCase();
+    return sortedLines.filter((row) => {
+      if (q) {
+        const matchDriver = (row.driver || '').toLowerCase().includes(q);
+        const matchName = (row.full_name || row.driver_name || '').toLowerCase().includes(q);
+        const matchTeam = (row.team || '').toLowerCase().includes(q);
+        const matchNum = (row.racing_number || '').toLowerCase().includes(q);
+        if (!matchDriver && !matchName && !matchTeam && !matchNum) return false;
+      }
+
+      if (towerFilter === 'top10') {
+        const pos = parseInt(String(row.position), 10);
+        return !Number.isNaN(pos) && pos >= 1 && pos <= 10;
+      }
+      if (towerFilter === 'pit_out') {
+        return row.status === 'PIT' || isLineOut(row);
+      }
+      if (towerFilter === 'contenders') {
+        const code = (row.driver || '').toUpperCase();
+        if (liveImpact.contenderCodes.size > 0) {
+          return liveImpact.contenderCodes.has(code);
+        }
+        const pos = parseInt(String(row.position), 10);
+        return !Number.isNaN(pos) && pos <= 5;
+      }
+      return true;
+    });
+  }, [sortedLines, towerSearch, towerFilter, liveImpact.contenderCodes]);
+
+  const pitOutCount = useMemo(
+    () => sortedLines.filter((r) => r.status === 'PIT' || isLineOut(r)).length,
+    [sortedLines],
+  );
+
   const fastestLapEntry = useMemo(() => {
     const purple = sortedLines.find((r) => r.best_lap_color === 'purple' && r.best_lap && r.best_lap !== '-');
     if (purple) return { driver: purple.driver, lap: purple.best_lap };
@@ -257,15 +465,14 @@ const LiveTimingPage: React.FC = () => {
     !isViewingPrevious &&
     !isViewingSimulation &&
     activeData.status === 'unavailable_subscription';
-  const isFinished = activeData.session_state === 'finished';
   const isNoSession = activeData.session_state === 'no_session' && !isViewingSimulation;
   const sessionSubBadge = activeData.session_title
     ? activeData.session_title.replace(/\s+(?:\u2014|-)\s+/g, ' • ')
     : '';
   const trackStatusClass = isFinished
-    ? 'bg-linear-to-r from-neutral-100 via-amber-200 to-neutral-100 text-neutral-950 border-amber-400/70 text-sm'
+    ? 'bg-neutral-100 text-neutral-950 border-amber-400/70 text-sm'
     : isNoSession
-      ? 'bg-neutral-900 text-neutral-300 border-neutral-700 text-sm'
+      ? 'bg-neutral-900 text-neutral-300 border-white/15 text-sm'
       : `text-base ${getStatusColor(activeData.trackStatus)}`;
 
   const trackCircuit = activeData.circuit ?? previewCircuit;
@@ -274,18 +481,28 @@ const LiveTimingPage: React.FC = () => {
       ? Math.min(100, Math.round((activeData.lap / activeData.total_laps) * 100))
       : 0;
 
+  const isFocusDensity = towerDensity === 'focus';
+  const visibleColCount = isFocusDensity ? 8 : 12;
+
   return (
     <div
       className="bg-tarmac min-h-screen text-chalk font-sans selection:bg-red-600 w-full overflow-hidden"
       style={{ overflowAnchor: 'none' }}
     >
-      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-        {/* Header Bar */}
-        <div className="flex flex-col xl:flex-row xl:items-end justify-between mb-6 gap-4 border-b border-neutral-800/80 pb-5">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2.5">
+      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 xl:px-10 py-5 md:py-6 space-y-5">
+        {/* DECK 1: STREAMLINED PIT WALL BROADCAST CONTROL RIBBON */}
+        <div className="pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl sm:text-3xl font-black italic tracking-tight flex items-center gap-2.5 font-display uppercase">
+                <span className="h-6 w-1.5 -skew-x-12 bg-red-600 rounded-[1px]" aria-hidden="true" />
+                <span>Pit Wall</span>
+                <span className="text-neutral-300">Telemetry</span>
+              </h1>
+
               <div
-                className={`inline-flex items-center gap-2 border text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-sm ${
+                className={`inline-flex items-center gap-2 border text-[11px] font-mono font-bold uppercase tracking-widest px-3 py-1 rounded-sm ${
                   isViewingSimulation
                     ? 'bg-purple-600/15 border-purple-500/40 text-purple-200'
                     : connectionStatus === 'connected'
@@ -294,9 +511,9 @@ const LiveTimingPage: React.FC = () => {
                         : isUnavailable
                           ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                           : activeData.isLiveSession
-                            ? 'bg-red-600/15 border-red-500/40 text-red-400'
-                            : 'bg-neutral-900 border-neutral-700 text-neutral-300'
-                      : 'bg-yellow-500/10 border-yellow-500/30 text-yellow-300'
+                            ? 'bg-red-600/15 border-red-500/40 text-red-300'
+                            : 'bg-neutral-900 border-white/10 text-neutral-300'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                 }`}
               >
                 {isViewingSimulation ? (
@@ -324,669 +541,308 @@ const LiveTimingPage: React.FC = () => {
                               ? 'LIVE SIGNAL DETECTED'
                               : 'NO LIVE SESSION'}
               </div>
+
               {sessionSubBadge && (
-                <div className="inline-flex items-center gap-2 border border-neutral-700 bg-neutral-900/80 text-[11px] font-bold uppercase tracking-wider text-neutral-200 px-3 py-1 rounded-sm">
+                <div className="inline-flex items-center gap-2 border border-white/15 bg-neutral-900 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 px-3 py-1 rounded-sm">
                   {sessionSubBadge}
                 </div>
               )}
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black italic tracking-tight flex items-center gap-2.5">
-              <span className="h-6 w-2 -skew-x-12 bg-red-600" aria-hidden="true" />
-              <span>Pit Wall</span>
-              <span className="text-neutral-300">Telemetry</span>
-            </h1>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div
-              role="group"
-              aria-label="Session feed mode"
-              className="flex bg-neutral-950 border border-neutral-800 rounded-md p-1"
-            >
-              <button
-                type="button"
-                aria-pressed={sessionView === 'latest'}
-                onClick={() => setSessionView('latest')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-sm transition-colors flex items-center gap-1.5 ${
-                  sessionView === 'latest'
-                    ? 'bg-red-600 text-white'
-                    : 'text-neutral-300 hover:text-white'
-                }`}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                role="group"
+                aria-label="Session feed mode"
+                className="flex bg-neutral-950 border border-white/10 rounded-lg p-1"
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    data.isLiveSession
-                      ? 'bg-emerald-400 motion-safe:animate-pulse'
-                      : 'bg-neutral-500'
-                  }`}
-                />
-                Live Race
-              </button>
-              <button
-                type="button"
-                aria-pressed={sessionView === 'previous'}
-                onClick={() => setSessionView('previous')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-sm transition-colors flex items-center gap-1.5 ${
-                  sessionView === 'previous'
-                    ? 'bg-neutral-800 text-white'
-                    : 'text-neutral-300 hover:text-white'
-                }`}
-              >
-                <Flag size={12} aria-hidden="true" />
-                Previous
-              </button>
-              <button
-                type="button"
-                aria-pressed={sessionView === 'simulation'}
-                onClick={() => setSessionView('simulation')}
-                data-testid="toggle-simulation"
-                className={`px-3 py-1.5 text-xs font-bold rounded-sm transition-colors flex items-center gap-1.5 ${
-                  sessionView === 'simulation'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-neutral-300 hover:text-white'
-                }`}
-              >
-                <Zap size={12} aria-hidden="true" />
-                Live Sim
-              </button>
-            </div>
-
-            <Link
-              to="/overlay/live?preview=1"
-              viewTransition
-              onMouseEnter={() => preloadRouteChunk('/overlay/live')}
-              onClick={() => applyNavigationDirection(location.pathname, '/overlay/live')}
-              className="inline-flex min-h-9 items-center gap-2 rounded-md border border-red-500/40 bg-red-600/10 px-3 py-2 text-[11px] font-black uppercase tracking-widest text-red-300 transition-colors hover:border-red-400 hover:bg-red-600/20 hover:text-white"
-              title="Open the transparent stream overlay"
-            >
-              <MonitorPlay size={14} aria-hidden="true" /> Stream Overlay
-            </Link>
-
-            <div className="flex flex-wrap items-center gap-3.5 text-[11px] font-bold bg-neutral-950 border border-neutral-800 rounded-md px-3.5 py-2 uppercase tracking-wider text-neutral-300 w-full md:w-auto">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-purple-400" aria-hidden="true" />
-                Overall Best
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-green-400" aria-hidden="true" />
-                Personal Best
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-yellow-400" aria-hidden="true" />
-                Completed
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Live Session Telemetry Strip when cars are on the board */}
-        {!hasNoSessionData && (
-          <div className="mb-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-lg border border-neutral-800/80 bg-neutral-950/90 px-4 py-3 flex items-center justify-between">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                  Session Clock
-                </div>
-                <div className="mt-0.5 text-lg">
-                  <SessionClockDisplay clock={activeData.clock} isFinished={isFinished} />
-                </div>
-              </div>
-              <Clock size={18} className="text-red-500 shrink-0" aria-hidden="true" />
-            </div>
-
-            <div className="rounded-lg border border-neutral-800/80 bg-neutral-950/90 px-4 py-3 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                <span>Race Distance</span>
-                <span className="text-chalk font-black text-sm tabular-nums">
-                  Lap {activeData.lap ?? '-'} / {activeData.total_laps ?? '-'}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 w-full rounded-full bg-neutral-900 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-red-600 transition-[width] duration-300"
-                  style={{ width: `${lapProgressPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-neutral-800/80 bg-neutral-950/90 px-4 py-3 flex items-center justify-between">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                  Fastest Lap
-                </div>
-                <div className="mt-0.5 text-base font-black tabular-nums text-purple-300">
-                  {fastestLapEntry ? `${fastestLapEntry.driver} · ${fastestLapEntry.lap}` : 'Awaiting lap'}
-                </div>
-              </div>
-              <Gauge size={18} className="text-purple-400 shrink-0" aria-hidden="true" />
-            </div>
-
-            <div className="rounded-lg border border-neutral-800/80 bg-neutral-950/90 px-4 py-3 flex items-center justify-between">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                  Track Surface
-                </div>
-                <div className="mt-0.5 text-base font-black text-chalk">
-                  {activeData.weather.air} Air · {activeData.weather.track} Track
-                </div>
-              </div>
-              <Thermometer size={18} className="text-amber-400 shrink-0" aria-hidden="true" />
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Main Timing Table (Left 3 cols) */}
-          <div className="lg:col-span-3 bg-neutral-950/90 border border-neutral-800/80 rounded-lg overflow-hidden shadow-2xl flex flex-col relative min-w-0">
-            <div className="absolute top-0 left-0 right-0 h-px bg-linear-to-r from-transparent via-red-500/35 to-transparent" />
-
-            {isViewingPrevious && (
-              <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2.5 text-xs font-bold text-amber-200 flex items-center justify-between z-20">
-                <div className="flex items-center gap-2">
-                  <Flag size={14} aria-hidden="true" />
-                  <span>
-                    VIEWING PREVIOUS RACE TELEMETRY:{' '}
-                    <span className="text-white">{activeData.session_title}</span>
-                  </span>
-                </div>
                 <button
                   type="button"
+                  aria-pressed={sessionView === 'latest'}
                   onClick={() => setSessionView('latest')}
-                  className="text-[11px] text-amber-300 hover:text-white underline font-bold"
+                  className={`px-3.5 py-1.5 text-xs font-mono font-bold uppercase tracking-wider rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    sessionView === 'latest'
+                      ? 'bg-red-600 text-white'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
                 >
-                  Return to Live feed
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      data.isLiveSession
+                        ? 'bg-emerald-400 motion-safe:animate-pulse'
+                        : 'bg-neutral-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  Live Race
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sessionView === 'previous'}
+                  onClick={() => setSessionView('previous')}
+                  className={`px-3.5 py-1.5 text-xs font-mono font-bold uppercase tracking-wider rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    sessionView === 'previous'
+                      ? 'bg-amber-500/20 border border-amber-400/45 text-amber-200'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  <Flag size={12} aria-hidden="true" />
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sessionView === 'simulation'}
+                  onClick={() => setSessionView('simulation')}
+                  data-testid="toggle-simulation"
+                  className={`px-3.5 py-1.5 text-xs font-mono font-bold uppercase tracking-wider rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    sessionView === 'simulation'
+                      ? 'bg-purple-600 text-white'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  <Zap size={12} aria-hidden="true" />
+                  Live Sim
                 </button>
               </div>
-            )}
 
-            {isViewingSimulation && (
-              <div className="bg-purple-950/40 border-b border-purple-500/30 px-4 py-2.5 text-xs font-bold text-purple-200 flex flex-wrap items-center justify-between gap-3 z-20">
-                <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1.5 text-purple-300">
-                    <span
-                      className={`w-2 h-2 rounded-full bg-purple-400 ${
-                        simControls.isRunning ? 'motion-safe:animate-pulse' : ''
-                      }`}
-                    />
-                    LIVE SIMULATION ENGINE
-                  </span>
-                  <span className="text-neutral-500 hidden sm:inline">|</span>
-                  <span className="text-neutral-300 text-[11px] hidden md:inline tabular-nums">
-                    Lap {activeData.lap}/{activeData.total_laps} • Interlagos
-                  </span>
-                </div>
+              <Link
+                to="/overlay/live?preview=1"
+                viewTransition
+                onMouseEnter={() => preloadRouteChunk('/overlay/live')}
+                onClick={() => applyNavigationDirection(location.pathname, '/overlay/live')}
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/15 bg-neutral-900 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 transition-colors hover:border-red-500/50 hover:text-white"
+                title="Open the transparent stream overlay"
+              >
+                <MonitorPlay size={14} className="text-red-400" aria-hidden="true" /> Stream Overlay
+              </Link>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={simControls.togglePlayPause}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-neutral-900 hover:bg-neutral-800 text-[11px] border border-neutral-700 transition-colors"
-                  >
-                    {simControls.isRunning ? (
-                      <Pause size={11} aria-hidden="true" />
-                    ) : (
-                      <Play size={11} aria-hidden="true" />
-                    )}
-                    {simControls.isRunning ? 'Pause' : 'Resume'}
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-pressed={simControls.isSafetyCar}
-                    onClick={simControls.toggleSafetyCar}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] border transition-colors ${
-                      simControls.isSafetyCar
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-200'
-                        : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-neutral-300'
-                    }`}
-                  >
-                    <AlertTriangle size={11} aria-hidden="true" />
-                    SC {simControls.isSafetyCar ? 'ON' : 'OFF'}
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-pressed={simControls.isRain}
-                    onClick={simControls.toggleRain}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] border transition-colors ${
-                      simControls.isRain
-                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
-                        : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-neutral-300'
-                    }`}
-                  >
-                    <CloudRain size={11} aria-hidden="true" />
-                    Rain {simControls.isRain ? 'ON' : 'OFF'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextSpeed =
-                        simControls.speed === 1 ? 2 : simControls.speed === 2 ? 4 : 1;
-                      simControls.setSpeed(nextSpeed);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-neutral-900 hover:bg-neutral-800 text-[11px] border border-neutral-700 text-neutral-300 transition-colors tabular-nums"
-                  >
-                    <Zap size={11} aria-hidden="true" />
-                    {simControls.speed}x
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={simControls.reset}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-neutral-900 hover:bg-neutral-800 text-[11px] border border-neutral-700 text-neutral-300 hover:text-white transition-colors"
-                    title="Reset simulation"
-                  >
-                    <RotateCcw size={11} aria-hidden="true" />
-                    Reset
-                  </button>
-                </div>
+              <div className="hidden 2xl:flex items-center gap-3 text-[10px] font-mono font-bold bg-neutral-950 border border-white/10 rounded-lg px-3 py-2 uppercase tracking-wider text-neutral-300">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-purple-400" aria-hidden="true" />
+                  Overall Best
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-green-400" aria-hidden="true" />
+                  Personal Best
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-yellow-400" aria-hidden="true" />
+                  Completed
+                </span>
               </div>
-            )}
-
-            <div
-              data-testid="timing-table-scroll"
-              className={`flex-1 overflow-x-auto ${
-                hasNoSessionData ? 'flex flex-col justify-center' : ''
-              }`}
-              style={{ overflowAnchor: 'none' }}
-            >
-              {hasNoSessionData ? (
-                isUnavailable ? (
-                  <div className="flex flex-col items-center justify-center text-center py-16 px-6">
-                    <div className="relative mb-5 flex items-center justify-center">
-                      <div className="w-14 h-14 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-300">
-                        <Radio size={24} className="text-amber-400" aria-hidden="true" />
-                      </div>
-                    </div>
-
-                    <h2 className="text-base font-black uppercase tracking-[0.22em] text-amber-300">
-                      {LIVE_TIMING_UNAVAILABLE_TITLE}
-                    </h2>
-                    <p className="text-xs text-neutral-300 mt-3 max-w-md leading-relaxed">
-                      {LIVE_TIMING_UNAVAILABLE_MESSAGE}
-                    </p>
-                    <p className="text-[11px] text-neutral-400 mt-2 max-w-md leading-relaxed">
-                      {REAL_DATA_ONLY_NOTE}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-center py-16 px-6">
-                    <div className="relative mb-5 flex items-center justify-center">
-                      <div className="w-14 h-14 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-300">
-                        <Radio size={24} className="text-red-500" aria-hidden="true" />
-                      </div>
-                    </div>
-
-                    <h2 className="text-base font-black uppercase tracking-[0.22em] text-chalk">
-                      No Live Session Data
-                    </h2>
-                    <p className="text-xs text-neutral-400 mt-2 max-w-md leading-relaxed">
-                      Timing appears here only while an F1 session is running. This feed reports
-                      real data only and never simulates telemetry.
-                    </p>
-
-                    {targetCountdownDate && (
-                      <div className="mt-8 flex flex-col items-center w-full max-w-lg">
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-neutral-900 border border-neutral-800 text-[11px] uppercase font-bold tracking-widest text-neutral-300 mb-5">
-                          <span
-                            className={`w-2 h-2 rounded-full bg-red-500 ${
-                              heroPhase === 'live' ? 'motion-safe:animate-ping' : ''
-                            }`}
-                          />
-                          <span>
-                            NEXT UP: <span className="text-white font-black">{heroRaceName}</span>
-                          </span>
-                          {heroSessionName && (
-                            <span className="text-neutral-400 border-l border-neutral-700 pl-2">
-                              {heroSessionName}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="relative p-5 sm:p-6 rounded-lg bg-tarmac border border-neutral-800 flex flex-col items-center w-full sm:w-auto">
-                          <div className="absolute top-0 left-1/4 right-1/4 h-px bg-linear-to-r from-transparent via-red-500/40 to-transparent" />
-                          <HeroCountdown targetDate={targetCountdownDate} phase={heroPhase} />
-                        </div>
-
-                        <div className="mt-4 flex items-center gap-2 text-[11px] text-neutral-400 font-bold tracking-widest uppercase">
-                          <Clock size={12} className="text-neutral-400" aria-hidden="true" />
-                          <span>Lights Out Countdown</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {data.last_session && (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setSessionView('previous')}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setSessionView('previous');
-                          }
-                        }}
-                        className="mt-6 w-full max-w-lg rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 text-left cursor-pointer hover:border-amber-400/50 hover:bg-neutral-900/80 transition-colors group"
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <div className="text-[10px] uppercase tracking-[0.22em] text-neutral-400 font-black">
-                            Last Completed Session
-                          </div>
-                          <span className="text-[10px] uppercase font-bold text-amber-300 group-hover:text-amber-200">
-                            View Session Telemetry
-                          </span>
-                        </div>
-                        <div className="text-sm font-bold text-chalk">
-                          {data.last_session.session_title}
-                        </div>
-                        <div className="text-[11px] text-neutral-400 mt-1">
-                          {data.last_session.circuit?.name}
-                          {data.last_session.lap && data.last_session.total_laps
-                            ? ` • ${data.last_session.lap}/${data.last_session.total_laps} laps`
-                            : ''}
-                          {data.last_session.leader
-                            ? ` • Winner: ${data.last_session.leader}`
-                            : ''}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setSessionView('simulation')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-md border border-purple-500/50 bg-purple-600/20 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-purple-200 hover:bg-purple-600/30 hover:border-purple-400 transition-colors"
-                      >
-                        <Activity size={13} className="text-purple-300" aria-hidden="true" /> Start
-                        Live Sim Demo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSessionView('previous')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-amber-200 hover:bg-amber-500/20 hover:border-amber-400 transition-colors"
-                      >
-                        <Flag size={13} className="text-amber-300" aria-hidden="true" /> View
-                        Previous Race Telemetry
-                      </button>
-                      <Link
-                        to="/races"
-                        viewTransition
-                        onMouseEnter={() => preloadRouteChunk('/races')}
-                        onClick={() => applyNavigationDirection(location.pathname, '/races')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-md border border-neutral-700 bg-neutral-900 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-neutral-200 hover:border-red-500/60 hover:text-white transition-colors"
-                      >
-                        <Flag size={13} className="text-red-500" aria-hidden="true" /> View Race
-                        Archive
-                      </Link>
-                      <Link
-                        to="/simulator"
-                        viewTransition
-                        onMouseEnter={() => preloadRouteChunk('/simulator')}
-                        onClick={() => applyNavigationDirection(location.pathname, '/simulator')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-md border border-neutral-700 bg-neutral-900 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-neutral-200 hover:border-red-500/60 hover:text-white transition-colors"
-                      >
-                        <Activity size={13} className="text-red-500" aria-hidden="true" /> Open
-                        Simulator
-                      </Link>
-                    </div>
-                  </div>
-                )
-              ) : (
-                <table className="w-full text-[13px] tracking-tight whitespace-nowrap min-w-[880px]">
-                  <thead className="bg-neutral-950 text-neutral-400 text-[11px] uppercase tracking-wider font-black text-left border-b border-neutral-800 sticky top-0 z-10">
-                    <tr>
-                      <th className="p-2.5 w-14 text-center border-r border-neutral-900 sticky left-0 bg-neutral-950 z-20">
-                        POS
-                      </th>
-                      <th className="p-2.5 min-w-[165px] border-r border-neutral-900 sticky left-14 bg-neutral-950 z-20">
-                        DRIVER
-                      </th>
-                      <th className="p-2.5 w-24 border-r border-neutral-900">TYRE</th>
-                      <th className="p-2.5 w-20 text-right border-r border-neutral-900">GAP</th>
-                      <th className="p-2.5 w-20 text-right border-r border-neutral-900">INT</th>
-                      <th className="p-2.5 w-24 text-right border-r border-neutral-900">
-                        BEST LAP
-                      </th>
-                      <th className="p-2.5 w-24 text-right border-r border-neutral-900">
-                        LAST LAP
-                      </th>
-                      <th className="p-2.5 w-20 text-center border-r border-neutral-900">S1</th>
-                      <th className="p-2.5 w-20 text-center border-r border-neutral-900">S2</th>
-                      <th className="p-2.5 w-20 text-center border-r border-neutral-900">S3</th>
-                      <th className="p-2.5 w-16 text-right border-r border-neutral-900" title="Speed Trap (km/h)">
-                        ST
-                      </th>
-                      <th className="p-2.5 w-12 text-center">PITS</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-900/90">
-                    {connectionStatus === 'connecting' && !isViewingSimulation && !isViewingPrevious ? (
-                      Array.from({ length: 20 }).map((_, i) => (
-                        <tr key={`skel-${i}`} className="motion-safe:animate-pulse h-[38px]">
-                          {Array.from({ length: 12 }).map((__, colIdx) => (
-                            <td key={colIdx} className="p-2 border-r border-neutral-900 last:border-r-0">
-                              <div className="h-3.5 bg-neutral-850 rounded-sm w-12 mx-auto" />
-                            </td>
-                          ))}
-                        </tr>
-                      ))
-                    ) : sortedLines.length > 0 ? (
-                      sortedLines.map((row) => <TimingRow key={row.driver} row={row} />)
-                    ) : (
-                      <tr>
-                        <td colSpan={12} className="p-0">
-                          <EmptyState
-                            icon={Radio}
-                            title={
-                              activeData.isLiveSession
-                                ? 'Waiting for timing data'
-                                : 'No live session right now'
-                            }
-                            description={
-                              activeData.isLiveSession
-                                ? 'The session is live but no timing rows have arrived yet. This updates automatically.'
-                                : 'Live timing is only available while a Formula 1 session is in progress. The feed will populate automatically when a session starts.'
-                            }
-                            compact
-                            className="border-y-0"
-                          />
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              )}
-            </div>
-
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 bg-neutral-950 px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-              <span className="flex items-center gap-1.5">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    activeData.isLiveSession
-                      ? 'bg-emerald-400 motion-safe:animate-pulse'
-                      : 'bg-neutral-600'
-                  }`}
-                />
-                {activeData.session_title || (isNoSession ? 'No session' : 'Session feed')}
-              </span>
-              <span className="tabular-nums">
-                Lap {activeData.lap ?? '-'}/{activeData.total_laps ?? '-'}
-              </span>
-              <span className="tabular-nums">
-                {sortedLines.length > 0 ? `${sortedLines.length} cars classified` : 'Awaiting cars'}
-              </span>
             </div>
           </div>
 
-          {/* Right Sidebar */}
-          <div className="lg:col-span-1 flex flex-col gap-6">
-            {/* Track Map */}
-            <div className="bg-neutral-950/90 border border-neutral-800/80 rounded-lg p-5 shadow-xl relative overflow-hidden flex flex-col items-center">
-              <div className="absolute top-0 left-0 right-0 h-px bg-linear-to-r from-transparent via-red-500/30 to-transparent" />
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 w-full">
-                <h3 className="text-[11px] text-neutral-300 uppercase font-black tracking-widest flex items-center gap-2">
-                  <Activity size={14} className="text-red-500" aria-hidden="true" />
-                  {!previewCircuit && trackCircuit
-                    ? `${trackCircuit.name.toUpperCase()} · TRACK MAP`
-                    : 'TRACK MAP'}
-                </h3>
-                <div role="group" aria-label="Track map view options" className="flex items-center gap-1 ml-auto">
-                  {previewCircuit && (
-                    <span className="shrink-0 rounded-xs border border-cyan-500/40 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-bold tracking-widest text-cyan-300">
-                      NEXT ROUND
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    aria-pressed={topDownView}
-                    onClick={() => setTopDownView((prev) => !prev)}
-                    className={`rounded-xs border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest transition ${
-                      topDownView
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                        : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
-                    }`}
-                    title="Toggle flat top-down view vs 3D perspective"
-                  >
-                    {topDownView ? 'Top-Down' : '3D Tilt'}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={satelliteView}
-                    onClick={() => setSatelliteView((prev) => !prev)}
-                    className={`rounded-xs border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest transition ${
-                      satelliteView
-                        ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
-                        : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
-                    }`}
-                    title="Toggle aerial satellite imagery backdrop"
-                  >
-                    Sat
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={showMapCorners}
-                    onClick={() => setShowMapCorners((prev) => !prev)}
-                    className={`rounded-xs border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest transition ${
-                      showMapCorners
-                        ? 'border-red-500/40 bg-red-500/15 text-red-300'
-                        : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
-                    }`}
-                    title="Toggle corner numbers"
-                  >
-                    Turns
-                  </button>
+          {!hasNoSessionData && (
+            <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Session Clock</div>
+                  <div className="mt-0.5 text-base font-mono telemetry-readout">
+                    <SessionClockDisplay clock={activeData.clock} isFinished={isFinished} />
+                  </div>
+                </div>
+                <Clock size={16} className="text-red-500 shrink-0" aria-hidden="true" />
+              </div>
+
+              <div className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Race Distance</span>
+                  <span className="text-chalk font-mono font-black text-xs tabular-nums telemetry-readout">
+                    Lap {activeData.lap ?? '-'} / {activeData.total_laps ?? '-'}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-neutral-900 border border-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-red-600 transition-[width] duration-300"
+                    style={{ width: `${lapProgressPct}%` }}
+                  />
                 </div>
               </div>
-              <div className="relative w-full aspect-square bg-tarmac rounded-lg border border-neutral-900 flex items-center justify-center overflow-hidden">
-                {trackCircuit ? (
-                  <Track3D
-                    className="w-full h-full p-1"
-                    tone={previewCircuit ? 'cyan' : 'red'}
-                    flat={topDownView}
-                    tilt={topDownView ? 0 : 12}
-                  >
-                    <LiveCircuitMap
-                      circuit={trackCircuit}
-                      lines={activeData.circuit || isViewingSimulation ? sortedLines : []}
-                      preview={Boolean(previewCircuit) && !isViewingSimulation}
-                      showCorners={showMapCorners}
-                      satellite={satelliteView}
-                    />
-                  </Track3D>
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-full px-6 text-center">
-                    <Activity size={28} className="text-neutral-400 mb-2" aria-hidden="true" />
-                    <p className="text-[11px] text-neutral-400 font-bold uppercase tracking-wider leading-relaxed">
-                      {isNoSession
-                        ? 'No active session: track map unavailable.'
-                        : isUnavailable
-                          ? 'Live track map unavailable: requires the paid data feed.'
-                          : 'Track map unavailable for this circuit.'}
-                    </p>
+
+              <div className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Fastest Lap</div>
+                  <div className="mt-0.5 text-sm font-mono font-black tabular-nums text-purple-300 telemetry-readout">
+                    {fastestLapEntry ? `${fastestLapEntry.driver} · ${fastestLapEntry.lap}` : 'Awaiting lap'}
                   </div>
-                )}
-                {previewCircuit && !isViewingSimulation && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-3 pb-2 pt-6">
-                    <p className="truncate text-center text-[9px] font-bold uppercase tracking-[0.2em] text-cyan-200">
-                      Next · {heroRaceName ?? 'Grand Prix'}
-                    </p>
-                  </div>
-                )}
-                {isUnavailable && activeData.circuit && (
-                  <div className="absolute inset-0 bg-black/75 flex items-center justify-center p-4">
-                    <p className="text-[11px] text-neutral-200 font-bold uppercase tracking-wider text-center leading-relaxed">
-                      Live track map unavailable: requires the paid data feed.
-                    </p>
-                  </div>
-                )}
+                </div>
+                <Gauge size={16} className="text-purple-400 shrink-0" aria-hidden="true" />
               </div>
-              {trackCircuit && (
-                <div className="mt-2 flex w-full items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-neutral-400">
-                  <span>{trackCircuit.location}</span>
-                  <span>{trackCircuit.country}</span>
+
+              <div className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Track Surface</div>
+                  <div className="mt-0.5 text-sm font-mono font-black text-chalk telemetry-readout">
+                    {activeData.weather.air} Air · {activeData.weather.track} Track
+                  </div>
+                </div>
+                <Thermometer size={16} className="text-amber-400 shrink-0" aria-hidden="true" />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* DECK 2: 3-ZONE TRACK RADAR, WEATHER STATION & RACE CONTROL COCKPIT */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+          <div className="xl:col-span-5 pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+            <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 w-full">
+              <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2">
+                <Activity size={14} className="text-red-500" aria-hidden="true" />
+                {!previewCircuit && trackCircuit
+                  ? `${trackCircuit.name.toUpperCase()} · TRACK MAP`
+                  : 'TRACK MAP'}
+              </h3>
+              <div role="group" aria-label="Track map view options" className="flex items-center gap-1 ml-auto">
+                {previewCircuit && (
+                  <span className="shrink-0 rounded-xs border border-white/15 bg-neutral-900 px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-widest text-neutral-300">
+                    NEXT ROUND
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={topDownView}
+                  onClick={() => setTopDownView((prev) => !prev)}
+                  className={`rounded-xs border px-2 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                    topDownView
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
+                  }`}
+                  title="Toggle flat top-down view vs 3D perspective"
+                >
+                  {topDownView ? 'Top-Down' : '3D Tilt'}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={satelliteView}
+                  onClick={() => setSatelliteView((prev) => !prev)}
+                  className={`rounded-xs border px-2 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                    satelliteView
+                      ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+                      : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
+                  }`}
+                  title="Toggle aerial satellite imagery backdrop"
+                >
+                  Sat
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showMapCorners}
+                  onClick={() => setShowMapCorners((prev) => !prev)}
+                  className={`rounded-xs border px-2 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                    showMapCorners
+                      ? 'border-red-500/40 bg-red-600/15 text-red-300'
+                      : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
+                  }`}
+                  title="Toggle corner numbers"
+                >
+                  Turns
+                </button>
+              </div>
+            </div>
+
+            <div className="relative w-full h-[240px] sm:h-[260px] bg-tarmac pit-grid-bg rounded-xl border border-white/10 flex items-center justify-center overflow-hidden">
+              {trackCircuit ? (
+                <Track3D
+                  className="w-full h-full p-1"
+                  tone={previewCircuit ? 'cyan' : 'red'}
+                  flat={topDownView}
+                  tilt={topDownView ? 0 : 12}
+                >
+                  <LiveCircuitMap
+                    circuit={trackCircuit}
+                    lines={activeData.circuit || isViewingSimulation ? sortedLines : []}
+                    preview={Boolean(previewCircuit) && !isViewingSimulation}
+                    showCorners={showMapCorners}
+                    satellite={satelliteView}
+                  />
+                </Track3D>
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full px-6 text-center">
+                  <Activity size={28} className="text-neutral-400 mb-2" aria-hidden="true" />
+                  <p className="text-[11px] text-neutral-400 font-bold uppercase tracking-wider leading-relaxed">
+                    {isNoSession
+                      ? 'No active session: track map unavailable.'
+                      : isUnavailable
+                        ? 'Live track map unavailable: requires the paid data feed.'
+                        : 'Track map unavailable for this circuit.'}
+                  </p>
+                </div>
+              )}
+              {previewCircuit && !isViewingSimulation && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-3 pb-2 pt-6">
+                  <p className="truncate text-center text-[9px] font-mono font-bold uppercase tracking-[0.2em] text-neutral-200">
+                    Next · {heroRaceName ?? 'Grand Prix'}
+                  </p>
+                </div>
+              )}
+              {isUnavailable && activeData.circuit && (
+                <div className="absolute inset-0 bg-black/75 flex items-center justify-center p-4">
+                  <p className="text-[11px] text-neutral-200 font-bold uppercase tracking-wider text-center leading-relaxed">
+                    Live track map unavailable: requires the paid data feed.
+                  </p>
                 </div>
               )}
             </div>
 
-            {/* Track Status */}
-            <div className="bg-neutral-950/90 border border-neutral-800/80 rounded-lg p-5 shadow-xl relative overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-px bg-linear-to-r from-transparent via-red-500/30 to-transparent" />
-              <h3 className="text-[11px] text-neutral-300 uppercase font-black tracking-widest flex items-center gap-2 mb-3.5">
-                <Flag size={14} className="text-red-500" aria-hidden="true" /> Track Status
-              </h3>
-              <div
-                className={`w-full py-3 rounded-md font-black text-center tracking-widest border ${trackStatusClass}`}
-              >
-                {isFinished
-                  ? 'CHEQUERED FLAG (SESSION ENDED)'
-                  : isNoSession
-                    ? 'NO SESSION'
-                    : activeData.trackStatus}
+            {trackCircuit && (
+              <div className="mt-2.5 flex w-full items-center justify-between text-[10px] font-mono font-semibold uppercase tracking-widest text-neutral-400">
+                <span>{trackCircuit.location}</span>
+                <span>{trackCircuit.country}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="xl:col-span-4 flex flex-col gap-4">
+            <div className="pit-panel rounded-2xl p-4 relative overflow-hidden">
+              <div className="h-0.5 w-full bg-white/15 absolute top-0 left-0 right-0" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2 shrink-0">
+                  <Flag size={14} className="text-red-500" aria-hidden="true" /> Track Status
+                </h3>
+                <div
+                  className={`flex-1 py-2 px-3 rounded-lg font-mono font-black text-center tracking-widest border ${trackStatusClass}`}
+                >
+                  {isFinished
+                    ? 'CHEQUERED FLAG (SESSION ENDED)'
+                    : isNoSession
+                      ? 'NO SESSION'
+                      : normalizeTrackStatusLabel(activeData.trackStatus)}
+                </div>
               </div>
             </div>
 
-            {/* Official FIA Weather & Track Conditions (6 Metrics) */}
-            <div className="bg-neutral-950/90 border border-neutral-800/80 rounded-lg p-5 shadow-xl relative overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-px bg-linear-to-r from-transparent via-red-500/30 to-transparent" />
-              <h3 className="text-[11px] text-neutral-300 uppercase font-black tracking-widest flex items-center gap-2 mb-4">
-                <CloudRain size={14} className="text-cyan-400" aria-hidden="true" /> Weather &
-                Surface
+            <div className="pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden flex-1 flex flex-col justify-between">
+              <div className="h-0.5 w-full bg-white/15 absolute top-0 left-0 right-0" aria-hidden="true" />
+              <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2 mb-3">
+                <CloudRain size={14} className="text-neutral-300" aria-hidden="true" /> Weather &amp; Surface
               </h3>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-tarmac/90 p-3 rounded-md border border-neutral-900">
-                  <div className="text-[10px] text-neutral-400 mb-1 font-bold tracking-wider uppercase">
-                    Air Temp
-                  </div>
-                  <div className="font-black flex items-center gap-2 text-sm tabular-nums text-chalk">
-                    <Thermometer size={14} className="text-red-400 shrink-0" aria-hidden="true" />
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 my-auto">
+                <div className="bg-neutral-950 p-2.5 rounded-lg border border-white/10">
+                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Air Temp</div>
+                  <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums text-chalk telemetry-readout">
+                    <Thermometer size={13} className="text-red-400 shrink-0" aria-hidden="true" />
                     {activeData.weather.air}
                   </div>
                 </div>
-                <div className="bg-tarmac/90 p-3 rounded-md border border-neutral-900">
-                  <div className="text-[10px] text-neutral-400 mb-1 font-bold tracking-wider uppercase">
-                    Track Temp
-                  </div>
-                  <div className="font-black flex items-center gap-2 text-sm tabular-nums text-chalk">
-                    <Thermometer size={14} className="text-amber-400 shrink-0" aria-hidden="true" />
+                <div className="bg-neutral-950 p-2.5 rounded-lg border border-white/10">
+                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Track Temp</div>
+                  <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums text-chalk telemetry-readout">
+                    <Thermometer size={13} className="text-amber-400 shrink-0" aria-hidden="true" />
                     {activeData.weather.track}
                   </div>
                 </div>
-                <div className="bg-tarmac/90 p-3 rounded-md border border-neutral-900">
-                  <div className="text-[10px] text-neutral-400 mb-1 font-bold tracking-wider uppercase">
-                    Humidity
-                  </div>
-                  <div className="font-black flex items-center gap-2 text-sm tabular-nums text-chalk">
-                    <Wind size={14} className="text-sky-400 shrink-0" aria-hidden="true" />
+                <div className="bg-neutral-950 p-2.5 rounded-lg border border-white/10">
+                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Humidity</div>
+                  <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums text-chalk telemetry-readout">
+                    <Wind size={13} className="text-sky-400 shrink-0" aria-hidden="true" />
                     {activeData.weather.humidity}
                   </div>
                 </div>
-                <div className="bg-tarmac/90 p-3 rounded-md border border-neutral-900">
-                  <div className="text-[10px] text-neutral-400 mb-1 font-bold tracking-wider uppercase">
-                    Rainfall
-                  </div>
-                  <div className="font-black flex items-center gap-2 text-sm tabular-nums">
-                    <CloudRain size={14} className="text-cyan-400 shrink-0" aria-hidden="true" />
+                <div className="bg-neutral-950 p-2.5 rounded-lg border border-white/10">
+                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Rainfall</div>
+                  <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums telemetry-readout">
+                    <CloudRain size={13} className="text-cyan-400 shrink-0" aria-hidden="true" />
                     <span
                       className={
                         activeData.weather.rain === 'WET'
@@ -1000,17 +856,14 @@ const LiveTimingPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <div className="bg-tarmac/90 p-3 rounded-md border border-neutral-900">
-                  <div className="text-[10px] text-neutral-400 mb-1 font-bold tracking-wider uppercase">
-                    Wind
-                  </div>
-                  <div className="font-black flex items-center gap-1.5 text-xs tabular-nums text-chalk">
-                    <Compass size={14} className="text-emerald-400 shrink-0" aria-hidden="true" />
+                <div className="bg-neutral-950 p-2.5 rounded-lg border border-white/10">
+                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Wind</div>
+                  <div className="font-mono font-black flex items-center gap-1.5 text-xs tabular-nums text-chalk telemetry-readout">
+                    <Compass size={13} className="text-emerald-400 shrink-0" aria-hidden="true" />
                     <span className="truncate">
                       {activeData.weather.wind_speed && activeData.weather.wind_speed !== '--'
                         ? `${activeData.weather.wind_speed}${
-                            activeData.weather.wind_direction &&
-                            activeData.weather.wind_direction !== '--'
+                            activeData.weather.wind_direction && activeData.weather.wind_direction !== '--'
                               ? ` · ${activeData.weather.wind_direction}`
                               : ''
                           }`
@@ -1018,33 +871,25 @@ const LiveTimingPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <div className="bg-tarmac/90 p-3 rounded-md border border-neutral-900">
-                  <div className="text-[10px] text-neutral-400 mb-1 font-bold tracking-wider uppercase">
-                    Pressure
-                  </div>
-                  <div className="font-black flex items-center gap-1.5 text-xs tabular-nums text-chalk">
-                    <Gauge size={14} className="text-purple-400 shrink-0" aria-hidden="true" />
+                <div className="bg-neutral-950 p-2.5 rounded-lg border border-white/10">
+                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Pressure</div>
+                  <div className="font-mono font-black flex items-center gap-1.5 text-xs tabular-nums text-chalk telemetry-readout">
+                    <Gauge size={13} className="text-purple-400 shrink-0" aria-hidden="true" />
                     <span>{activeData.weather.pressure ?? '--'}</span>
                   </div>
                 </div>
               </div>
             </div>
-
-            {/* Real Stint History Matrix */}
-            <TyreStrategy timingData={sortedLines} />
           </div>
-        </div>
 
-        {/* Bottom Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-          <div className="bg-neutral-950/90 border border-neutral-800/80 rounded-lg p-5 flex flex-col shadow-xl min-h-[300px] relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-px bg-linear-to-r from-transparent via-red-500/30 to-transparent" />
-            <h3 className="text-[11px] text-neutral-300 uppercase font-black tracking-widest flex items-center gap-2 mb-3">
+          <div className="xl:col-span-3 pit-panel rounded-2xl p-4 sm:p-5 flex flex-col min-h-[260px] relative overflow-hidden">
+            <div className="h-0.5 w-full bg-white/15 absolute top-0 left-0 right-0" aria-hidden="true" />
+            <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2 mb-3">
               <Radio size={14} className="text-red-500" aria-hidden="true" /> Race Control Log
             </h3>
-            <div className="flex-1 overflow-y-auto pr-2 space-y-2 text-xs max-h-[340px]">
+            <div className="flex-1 overflow-y-auto pr-1.5 space-y-2 text-xs max-h-[260px]">
               {isUnavailable ? (
-                <div className="text-neutral-400 font-semibold flex items-center justify-center h-full text-center px-6 leading-relaxed">
+                <div className="text-neutral-400 font-semibold flex items-center justify-center h-full text-center px-4 leading-relaxed">
                   Live race control is unavailable: real-time messages require a paid data feed
                   that is not connected yet.
                 </div>
@@ -1052,13 +897,13 @@ const LiveTimingPage: React.FC = () => {
                 activeData.messages.map((m, idx) => (
                   <div
                     key={`${m.time}-${idx}`}
-                    className="flex items-start gap-3 py-2 px-2.5 rounded-md border border-neutral-900 bg-tarmac/70"
+                    className="flex items-start gap-2.5 py-2 px-2.5 rounded-lg border border-white/10 bg-neutral-950"
                   >
-                    <span className="text-[11px] text-neutral-400 font-bold tabular-nums shrink-0 mt-0.5">
+                    <span className="text-[10px] font-mono text-neutral-400 font-bold tabular-nums shrink-0 mt-0.5 telemetry-readout">
                       {formatRcTimestamp(m.time)}
                     </span>
                     <span
-                      className={`font-bold leading-snug ${
+                      className={`font-bold leading-snug text-[11px] ${
                         m.type === 'pit'
                           ? 'text-sky-300'
                           : m.type === 'flag'
@@ -1077,14 +922,465 @@ const LiveTimingPage: React.FC = () => {
               )}
             </div>
           </div>
+        </div>
 
-          <TeamRadioSection
-            liveRadio={activeData.radio}
-            liveStatus={activeData.status}
-            connectionStatus={connectionStatus}
-            sessionMode={sessionView === 'simulation' ? 'latest' : sessionView}
-            onSessionModeChange={setSessionView}
-          />
+        {/* DECK 3: FIA TIMING TOWER (8 COLS) + CHAMPIONSHIP LIVE IMPACT, STINT STRATEGY & TEAM RADIO (4 COLS) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Main Timing Table (Left 8 cols) */}
+          <div className="xl:col-span-8 pit-panel rounded-2xl overflow-hidden flex flex-col relative min-w-0">
+            <div className="h-0.5 w-full bg-red-600" aria-hidden="true" />
+
+            {isViewingPrevious && (
+              <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2.5 text-xs font-bold text-amber-200 flex items-center justify-between z-20">
+                <div className="flex items-center gap-2">
+                  <Flag size={14} aria-hidden="true" />
+                  <span>
+                    VIEWING PREVIOUS RACE TELEMETRY:{' '}
+                    <span className="text-white">{activeData.session_title}</span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSessionView('latest')}
+                  className="text-[11px] text-amber-300 hover:text-white underline font-bold cursor-pointer"
+                >
+                  Return to Live feed
+                </button>
+              </div>
+            )}
+
+            {isViewingSimulation && (
+              <div className="bg-purple-950/40 border-b border-purple-500/30 px-4 py-2.5 text-xs font-bold text-purple-200 flex flex-wrap items-center justify-between gap-3 z-20">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1.5 text-purple-300">
+                    <span
+                      className={`w-2 h-2 rounded-full bg-purple-400 ${
+                        simControls.isRunning ? 'motion-safe:animate-pulse' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    LIVE SIMULATION ENGINE
+                  </span>
+                  <span className="text-neutral-500 hidden sm:inline">|</span>
+                  <span className="text-neutral-300 text-[11px] hidden md:inline tabular-nums">
+                    Lap {activeData.lap}/{activeData.total_laps} · Interlagos
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={simControls.togglePlayPause}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-neutral-900 hover:bg-neutral-800 text-[11px] border border-neutral-700 transition-colors cursor-pointer"
+                  >
+                    {simControls.isRunning ? (
+                      <Pause size={11} aria-hidden="true" />
+                    ) : (
+                      <Play size={11} aria-hidden="true" />
+                    )}
+                    {simControls.isRunning ? 'Pause' : 'Resume'}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={simControls.isSafetyCar}
+                    onClick={simControls.toggleSafetyCar}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] border transition-colors cursor-pointer ${
+                      simControls.isSafetyCar
+                        ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                        : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-neutral-300'
+                    }`}
+                  >
+                    <AlertTriangle size={11} aria-hidden="true" />
+                    SC {simControls.isSafetyCar ? 'ON' : 'OFF'}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={simControls.isRain}
+                    onClick={simControls.toggleRain}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] border transition-colors cursor-pointer ${
+                      simControls.isRain
+                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                        : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-neutral-300'
+                    }`}
+                  >
+                    <CloudRain size={11} aria-hidden="true" />
+                    Rain {simControls.isRain ? 'ON' : 'OFF'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextSpeed =
+                        simControls.speed === 1 ? 2 : simControls.speed === 2 ? 4 : 1;
+                      simControls.setSpeed(nextSpeed);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-neutral-900 hover:bg-neutral-800 text-[11px] border border-neutral-700 text-neutral-300 transition-colors tabular-nums cursor-pointer"
+                  >
+                    <Zap size={11} aria-hidden="true" />
+                    {simControls.speed}x
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={simControls.reset}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-neutral-900 hover:bg-neutral-800 text-[11px] border border-neutral-700 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                    title="Reset simulation"
+                  >
+                    <RotateCcw size={11} aria-hidden="true" />
+                    Reset
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* TIMING TOWER SEARCH, QUICK FILTERS & DENSITY TOOLBAR */}
+            {!hasNoSessionData && (
+              <div className="bg-neutral-950 border-b border-white/10 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 flex-1">
+                  <div className="relative min-w-[200px] flex-1 max-w-xs">
+                    <Search
+                      size={13}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      aria-label="Filter drivers or teams"
+                      placeholder="Search driver, code, or team..."
+                      value={towerSearch}
+                      onChange={(e) => setTowerSearch(e.target.value)}
+                      className="w-full bg-neutral-900 border border-white/10 rounded-lg py-1.5 pl-8 pr-12 text-xs font-mono text-white placeholder-neutral-400 focus:outline-hidden focus:border-red-500"
+                    />
+                    {towerSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setTowerSearch('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-neutral-400 hover:text-white cursor-pointer"
+                      >
+                        CLEAR
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label="Timing tower quick filters"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    {(
+                      [
+                        { id: 'all', label: `All (${sortedLines.length})` },
+                        { id: 'top10', label: 'Top 10' },
+                        { id: 'pit_out', label: `Pit / Out${pitOutCount > 0 ? ` (${pitOutCount})` : ''}` },
+                        { id: 'contenders', label: 'Contenders' },
+                      ] as const
+                    ).map((f) => {
+                      const active = towerFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setTowerFilter(f.id)}
+                          className={`px-2.5 py-1.5 rounded-md text-[11px] font-mono font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-red-600 text-white border-red-500'
+                              : 'bg-neutral-900 text-neutral-300 border-white/10 hover:text-white hover:border-white/25'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Density Switcher: Full Sectors (default) vs Focus */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <SlidersHorizontal size={12} className="text-neutral-400" aria-hidden="true" />
+                  <div
+                    role="group"
+                    aria-label="Timing table density"
+                    className="inline-flex bg-neutral-900 border border-white/10 p-0.5 rounded-lg"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={towerDensity === 'focus'}
+                      onClick={() => setTowerDensity('focus')}
+                      className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                        towerDensity === 'focus'
+                          ? 'bg-neutral-100 text-neutral-950'
+                          : 'text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      Focus
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={towerDensity === 'full'}
+                      onClick={() => setTowerDensity('full')}
+                      className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                        towerDensity === 'full'
+                          ? 'bg-neutral-100 text-neutral-950'
+                          : 'text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      Full Sectors
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div
+              data-testid="timing-table-scroll"
+              className={`flex-1 overflow-x-auto ${
+                hasNoSessionData ? 'flex flex-col justify-center' : ''
+              }`}
+              style={{ overflowAnchor: 'none' }}
+            >
+              {hasNoSessionData ? (
+                isUnavailable ? (
+                  <div className="flex flex-col items-center justify-center text-center py-16 px-6">
+                    <div className="w-14 h-14 rounded-lg bg-neutral-900 border border-white/10 flex items-center justify-center mb-5">
+                      <Radio size={24} className="text-amber-400" aria-hidden="true" />
+                    </div>
+
+                    <h2 className="text-base font-black uppercase tracking-[0.22em] text-amber-300">
+                      {LIVE_TIMING_UNAVAILABLE_TITLE}
+                    </h2>
+                    <p className="text-xs text-neutral-300 mt-3 max-w-md leading-relaxed">
+                      {LIVE_TIMING_UNAVAILABLE_MESSAGE}
+                    </p>
+                    <p className="text-[11px] text-neutral-400 mt-2 max-w-md leading-relaxed">
+                      {REAL_DATA_ONLY_NOTE}
+                    </p>
+                  </div>
+                ) : (
+                  /* SIMPLIFIED OFFLINE / IDLE CENTERPIECE */
+                  <div className="flex flex-col items-center justify-center text-center py-10 px-6">
+                    <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-white/10 flex items-center justify-center mb-4">
+                      <Radio size={20} className="text-red-500" aria-hidden="true" />
+                    </div>
+
+                    <h2 className="text-base font-black uppercase tracking-[0.2em] text-chalk">
+                      No Live Session Data
+                    </h2>
+                    <p className="text-xs text-neutral-400 mt-2 max-w-md leading-relaxed">
+                      Timing appears here only while an F1 session is running. This feed reports
+                      real data only and never simulates telemetry.
+                    </p>
+
+                    {targetCountdownDate && (
+                      <div className="mt-6 flex flex-col items-center w-full max-w-lg">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-neutral-900 border border-white/10 text-[11px] font-mono uppercase font-bold tracking-widest text-neutral-300 mb-3.5">
+                          <span
+                            className={`w-2 h-2 rounded-full bg-red-500 ${
+                              heroPhase === 'live' ? 'motion-safe:animate-ping' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            NEXT UP: <span className="text-white font-black">{heroRaceName}</span>
+                          </span>
+                          {heroSessionName && (
+                            <span className="text-neutral-400 border-l border-white/15 pl-2">
+                              {heroSessionName}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="p-4 sm:p-5 rounded-xl bg-tarmac border border-white/10 flex flex-col items-center w-full sm:w-auto">
+                          <HeroCountdown targetDate={targetCountdownDate} phase={heroPhase} />
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-1.5 text-[11px] font-mono text-neutral-400 font-bold tracking-widest uppercase">
+                          <Clock size={12} aria-hidden="true" />
+                          <span>Lights Out Countdown</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {activePreviousSession && activePreviousSession.session_title && (
+                      <button
+                        type="button"
+                        onClick={() => setSessionView('previous')}
+                        className="mt-5 w-full max-w-lg rounded-xl border border-amber-500/30 bg-neutral-900/90 p-4 text-left cursor-pointer hover:border-amber-400/60 hover:bg-neutral-900 transition-colors group"
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400 font-black">
+                            Last Completed Session
+                          </span>
+                          <span className="text-[10px] font-mono uppercase font-bold text-amber-300 group-hover:text-amber-200">
+                            Open Replay &rarr;
+                          </span>
+                        </div>
+                        <div className="text-sm font-black text-chalk uppercase tracking-tight">
+                          {activePreviousSession.session_title}
+                        </div>
+                        <div className="text-[11px] font-mono text-neutral-400 mt-1">
+                          {activePreviousSession.circuit?.name}
+                          {activePreviousSession.lap && activePreviousSession.total_laps
+                            ? ` · ${activePreviousSession.lap}/${activePreviousSession.total_laps} laps`
+                            : ''}
+                          {activePreviousSession.leader
+                            ? ` · Winner: ${activePreviousSession.leader}`
+                            : ''}
+                        </div>
+                      </button>
+                    )}
+
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSessionView('simulation')}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-500/45 bg-red-600/15 px-4 py-2 text-[11px] font-mono font-black uppercase tracking-wider text-red-200 hover:bg-red-600/25 hover:text-white transition-colors cursor-pointer"
+                      >
+                        <Zap size={13} className="text-red-400" aria-hidden="true" />
+                        Start Live Sim Demo
+                      </button>
+                      <Link
+                        to="/races"
+                        viewTransition
+                        onMouseEnter={() => preloadRouteChunk('/races')}
+                        onClick={() => applyNavigationDirection(location.pathname, '/races')}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-neutral-900 px-4 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/25 hover:text-white transition-colors"
+                      >
+                        <Flag size={13} className="text-neutral-400" aria-hidden="true" />
+                        View Race Archive
+                      </Link>
+                      <Link
+                        to="/simulator"
+                        viewTransition
+                        onMouseEnter={() => preloadRouteChunk('/simulator')}
+                        onClick={() => applyNavigationDirection(location.pathname, '/simulator')}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-neutral-900 px-4 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/25 hover:text-white transition-colors"
+                      >
+                        <Activity size={13} className="text-neutral-400" aria-hidden="true" />
+                        Open Simulator
+                      </Link>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <table
+                  className={`w-full text-[13px] tracking-tight whitespace-nowrap ${
+                    isFocusDensity ? 'min-w-[620px]' : 'min-w-[880px]'
+                  }`}
+                >
+                  <thead className="bg-neutral-950 text-neutral-400 text-[11px] uppercase tracking-wider font-black text-left border-b border-white/10 sticky top-0 z-10">
+                    <tr>
+                      <th className="p-2.5 w-14 text-center border-r border-white/5 sticky left-0 bg-neutral-950 z-20">
+                        POS
+                      </th>
+                      <th className="p-2.5 min-w-[175px] border-r border-white/5 sticky left-14 bg-neutral-950 z-20">
+                        DRIVER
+                      </th>
+                      <th className="p-2.5 w-24 border-r border-white/5">TYRE</th>
+                      <th className="p-2.5 w-20 text-right border-r border-white/5">GAP</th>
+                      <th className="p-2.5 w-20 text-right border-r border-white/5">INT</th>
+                      <th className="p-2.5 w-24 text-right border-r border-white/5">BEST LAP</th>
+                      <th className="p-2.5 w-24 text-right border-r border-white/5">LAST LAP</th>
+                      {!isFocusDensity && (
+                        <>
+                          <th className="p-2.5 w-20 text-center border-r border-white/5">S1</th>
+                          <th className="p-2.5 w-20 text-center border-r border-white/5">S2</th>
+                          <th className="p-2.5 w-20 text-center border-r border-white/5">S3</th>
+                          <th className="p-2.5 w-16 text-right border-r border-white/5" title="Speed Trap (km/h)">
+                            ST
+                          </th>
+                        </>
+                      )}
+                      <th className="p-2.5 w-12 text-center">PITS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {connectionStatus === 'connecting' && !isViewingSimulation && !isViewingPrevious ? (
+                      Array.from({ length: 20 }).map((_, i) => (
+                        <tr key={`skel-${i}`} className="motion-safe:animate-pulse h-[38px]">
+                          {Array.from({ length: visibleColCount }).map((__, colIdx) => (
+                            <td key={colIdx} className="p-2 border-r border-white/5 last:border-r-0">
+                              <div className="h-3.5 bg-neutral-850 rounded-sm w-12 mx-auto" />
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    ) : filteredLines.length > 0 ? (
+                      filteredLines.map((row) => {
+                        const code = (row.driver || '').toUpperCase();
+                        return (
+                          <TimingRow
+                            key={row.driver}
+                            row={row}
+                            density={towerDensity}
+                            isContender={liveImpact.contenderCodes.has(code)}
+                            livePointsDelta={liveImpact.livePointsByDriverCode.get(code) ?? 0}
+                          />
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={visibleColCount} className="p-0">
+                          <EmptyState
+                            icon={Search}
+                            title="No matching cars in timing tower"
+                            description="Clear the search filter or switch quick filters to view the full grid."
+                            compact
+                            className="border-y-0"
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-neutral-950 px-4 py-2.5 text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">
+              <span className="flex items-center gap-1.5">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    activeData.isLiveSession
+                      ? 'bg-emerald-400 motion-safe:animate-pulse'
+                      : 'bg-neutral-600'
+                  }`}
+                  aria-hidden="true"
+                />
+                {activeData.session_title || (isNoSession ? 'No session' : 'Session feed')}
+              </span>
+              <span className="tabular-nums">
+                Lap {activeData.lap ?? '-'}/{activeData.total_laps ?? '-'}
+              </span>
+              <span className="tabular-nums">
+                {sortedLines.length > 0
+                  ? `${filteredLines.length} / ${sortedLines.length} cars shown`
+                  : 'Awaiting cars'}
+              </span>
+            </div>
+          </div>
+
+          {/* Right 4 Columns: Live World Championship Impact + Pirelli Stint Strategy + Team Radio */}
+          <div className="xl:col-span-4 flex flex-col gap-5">
+            {!hasNoSessionData && (
+              <LiveChampionshipImpact
+                impact={liveImpact}
+                hasBaselineStandings={baselineDrivers.length > 0}
+                mode={activeModeForImpact}
+              />
+            )}
+
+            <TyreStrategy timingData={sortedLines} />
+
+            <TeamRadioSection
+              liveRadio={activeData.radio}
+              liveStatus={activeData.status}
+              connectionStatus={connectionStatus}
+              sessionMode={sessionView === 'simulation' ? 'latest' : sessionView}
+              onSessionModeChange={setSessionView}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -1093,9 +1389,19 @@ const LiveTimingPage: React.FC = () => {
 
 interface TimingRowProps {
   row: LiveTimingLine;
+  density: TowerDensity;
+  isContender: boolean;
+  livePointsDelta: number;
 }
 
 const areTimingRowsEqual = (prevProps: TimingRowProps, nextProps: TimingRowProps): boolean => {
+  if (
+    prevProps.density !== nextProps.density ||
+    prevProps.isContender !== nextProps.isContender ||
+    prevProps.livePointsDelta !== nextProps.livePointsDelta
+  ) {
+    return false;
+  }
   const p = prevProps.row;
   const n = nextProps.row;
   return (
@@ -1132,7 +1438,7 @@ const areTimingRowsEqual = (prevProps: TimingRowProps, nextProps: TimingRowProps
   );
 };
 
-const TimingRow = memo<TimingRowProps>(({ row }) => {
+const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsDelta }) => {
   const teamColor = row.team_color || getDriverColor(row.driver, row.team);
   const lastLapText = row.lastLap || row.last_lap || '-';
   const bestLapText = row.best_lap || '-';
@@ -1141,80 +1447,124 @@ const TimingRow = memo<TimingRowProps>(({ row }) => {
   const s3Text = row.sector3 || row.s3 || '-';
   const tyreCode = row.tyre || row.tyre_compound || '?';
   const posDelta = typeof row.pos_change === 'number' ? row.pos_change : null;
+  const posNum = parseInt(String(row.position), 10);
 
   const parsedInt = row.interval ? parseFloat(row.interval.replace('+', '')) : NaN;
   const isInDrsRange = Boolean(!Number.isNaN(parsedInt) && parsedInt > 0 && parsedInt < 1.0);
-  const isOut =
-    row.retired === true ||
-    row.status === 'OUT' ||
-    ['OUT', 'RET', 'STOP', 'DNF'].includes((row.gap || '').toUpperCase()) ||
-    ['OUT', 'RET', 'STOP', 'DNF'].includes(lastLapText.toUpperCase());
+  const isOut = isLineOut(row);
+
+  const posBadgeClass =
+    posNum === 1
+      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
+      : posNum === 2
+        ? 'bg-slate-300/15 text-slate-200 border border-slate-300/40'
+        : posNum === 3
+          ? 'bg-amber-600/20 text-amber-400 border border-amber-500/40'
+          : 'text-chalk';
 
   return (
     <tr
-      className={`hover:bg-neutral-900/70 transition-colors group relative ${
-        isOut ? 'opacity-60' : ''
+      className={`hover:bg-neutral-900 transition-colors group relative ${
+        isOut ? 'opacity-55' : ''
       }`}
     >
-      <td className="p-2.5 text-center font-black text-chalk border-r border-neutral-900 sticky left-0 bg-neutral-950 group-hover:bg-neutral-900 z-10 tabular-nums">
+      <td className="p-2.5 text-center font-mono font-black text-chalk border-r border-white/5 sticky left-0 bg-neutral-950 group-hover:bg-neutral-900 z-10 tabular-nums telemetry-readout">
         <div className="inline-flex items-center justify-center gap-1">
-          <span>{row.position}</span>
+          <span className={`inline-flex items-center justify-center min-w-6 h-5 px-1 rounded-xs text-xs ${posBadgeClass}`}>
+            {row.position}
+          </span>
           {posDelta !== null && posDelta !== 0 && (
             <span
-              className={`inline-flex items-center text-[10px] font-bold ${
+              className={`inline-flex items-center text-[10px] font-mono font-bold ${
                 posDelta > 0 ? 'text-emerald-400' : 'text-red-400'
               }`}
               title={posDelta > 0 ? `Gained ${posDelta}` : `Lost ${Math.abs(posDelta)}`}
             >
-              {posDelta > 0 ? <ArrowUp size={9} /> : <ArrowDown size={9} />}
+              {posDelta > 0 ? <ArrowUp size={9} aria-hidden="true" /> : <ArrowDown size={9} aria-hidden="true" />}
               {Math.abs(posDelta)}
             </span>
           )}
         </div>
       </td>
 
-      <td className="p-2.5 font-black text-chalk text-[13px] border-r border-neutral-900 sticky left-14 bg-neutral-950 group-hover:bg-neutral-900 z-10">
+      <td className="p-2.5 font-black text-chalk text-[13px] border-r border-white/5 sticky left-14 bg-neutral-950 group-hover:bg-neutral-900 z-10">
         <div className="flex items-center gap-2">
           <span
-            className="w-1 h-5 rounded-xs shrink-0"
+            className="w-1 h-6 rounded-xs shrink-0"
             style={{ backgroundColor: teamColor }}
             aria-hidden="true"
           />
           {row.racing_number && (
-            <span className="text-[11px] font-bold text-neutral-400 tabular-nums w-4">
-              {row.racing_number}
+            <span className="text-[11px] font-mono font-bold text-neutral-400 tabular-nums w-5 shrink-0">
+              #{row.racing_number}
             </span>
           )}
-          <span className="tracking-wide">{row.driver}</span>
-          {row.status === 'PIT' && !isOut && (
-            <span className="ml-1 px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] rounded-xs motion-safe:animate-pulse uppercase tracking-wider">
-              IN PIT
-            </span>
-          )}
-          {isOut && (
-            <span className="ml-1 px-1.5 py-0.5 bg-red-600/20 text-red-300 border border-red-500/30 text-[10px] rounded-xs uppercase tracking-wider">
-              OUT
-            </span>
-          )}
-          {row.status !== 'PIT' && !isOut && (isInDrsRange || row.telemetry?.drs) && (
-            <span
-              className="ml-1 px-1 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] rounded-xs uppercase tracking-wider"
-              title="Within 1.0s DRS / Overtake Window"
-            >
-              DRS
-            </span>
-          )}
+          <div className="min-w-0 flex flex-col leading-tight">
+            <div className="flex items-center gap-1.5">
+              <span className="tracking-wide font-mono font-black text-white">{row.driver}</span>
+              {isContender && (
+                <span
+                  title="Championship Title Contender"
+                  className="inline-flex items-center text-amber-400"
+                >
+                  <Crown size={10} aria-hidden="true" />
+                </span>
+              )}
+              {row.team && row.team !== 'Unknown' && (
+                <span className="hidden sm:inline text-[10px] font-mono font-semibold text-neutral-400 uppercase truncate max-w-[96px]">
+                  {row.team}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            {livePointsDelta > 0 && !isOut && (
+              <span
+                title={`Live session points: +${livePointsDelta}`}
+                className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9px] font-mono font-black rounded-xs tabular-nums"
+              >
+                +{livePointsDelta}
+              </span>
+            )}
+            {row.status === 'PIT' && !isOut && (
+              <span className="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9.5px] font-mono rounded-xs motion-safe:animate-pulse uppercase tracking-wider">
+                IN PIT
+              </span>
+            )}
+            {isOut && (
+              <span className="px-1.5 py-0.5 bg-red-600/20 text-red-300 border border-red-500/30 text-[9.5px] font-mono rounded-xs uppercase tracking-wider">
+                OUT
+              </span>
+            )}
+            {row.status !== 'PIT' && !isOut && (isInDrsRange || row.telemetry?.drs) && (
+              <span
+                className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9.5px] font-mono rounded-xs uppercase tracking-wider"
+                title="Within 1.0s DRS / Overtake Window"
+              >
+                DRS
+              </span>
+            )}
+          </div>
         </div>
       </td>
 
-      <td className="p-2.5 border-r border-neutral-900">
-        <TyreIcon compound={tyreCode} age={row.tyre_age} isNew={row.tyre_new} />
+      <td className="p-2.5 border-r border-white/5">
+        {tyreCode === '-' ? (
+          <span className="text-neutral-500 font-mono text-xs">-</span>
+        ) : (
+          <TyreIcon compound={tyreCode} age={row.tyre_age} isNew={row.tyre_new} />
+        )}
       </td>
 
-      <td className="p-2.5 text-right text-neutral-200 font-bold border-r border-neutral-900 tabular-nums">
+      <td className="p-2.5 text-right text-neutral-200 font-mono font-bold border-r border-white/5 tabular-nums telemetry-readout">
         {row.gap === 'LEADER' ? (
-          <span className="rounded-xs bg-red-600/20 border border-red-500/30 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-red-300">
+          <span className="rounded-xs bg-red-600/20 border border-red-500/35 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-red-300">
             LEADER
+          </span>
+        ) : row.gap === 'DNF' || row.gap === 'DNS' || row.gap === 'OUT' ? (
+          <span className="rounded-xs bg-neutral-900 border border-neutral-700 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-neutral-400">
+            {row.gap}
           </span>
         ) : (
           row.gap
@@ -1222,36 +1572,42 @@ const TimingRow = memo<TimingRowProps>(({ row }) => {
       </td>
 
       <td
-        className={`p-2.5 text-right font-bold border-r border-neutral-900 tabular-nums ${
+        className={`p-2.5 text-right font-mono font-bold border-r border-white/5 tabular-nums telemetry-readout ${
           row.catching || isInDrsRange ? 'text-emerald-300' : 'text-neutral-300'
         }`}
       >
         {row.interval}
       </td>
 
-      <td className="p-2.5 text-right border-r border-neutral-900 tabular-nums">
+      <td className="p-2.5 text-right border-r border-white/5 tabular-nums font-mono telemetry-readout">
         <SectorTime time={bestLapText} color={row.best_lap_color || 'neutral'} />
       </td>
 
-      <td className="p-2.5 text-right border-r border-neutral-900 tabular-nums">
+      <td className="p-2.5 text-right border-r border-white/5 tabular-nums font-mono telemetry-readout">
         <SectorTime time={lastLapText} color={row.lap_color || 'neutral'} />
       </td>
 
-      <td className="p-2 text-center border-r border-neutral-900">
-        <SectorCell time={s1Text} color={row.s1_color || 'neutral'} segments={row.s1_segments} />
-      </td>
-      <td className="p-2 text-center border-r border-neutral-900">
-        <SectorCell time={s2Text} color={row.s2_color || 'neutral'} segments={row.s2_segments} />
-      </td>
-      <td className="p-2 text-center border-r border-neutral-900">
-        <SectorCell time={s3Text} color={row.s3_color || 'neutral'} segments={row.s3_segments} />
-      </td>
+      {density === 'full' && (
+        <>
+          <td className="p-2 text-center border-r border-white/5 font-mono telemetry-readout">
+            <SectorCell time={s1Text} color={row.s1_color || 'neutral'} segments={s1Text === '-' ? [] : row.s1_segments} />
+          </td>
+          <td className="p-2 text-center border-r border-white/5 font-mono telemetry-readout">
+            <SectorCell time={s2Text} color={row.s2_color || 'neutral'} segments={s2Text === '-' ? [] : row.s2_segments} />
+          </td>
+          <td className="p-2 text-center border-r border-white/5 font-mono telemetry-readout">
+            <SectorCell time={s3Text} color={row.s3_color || 'neutral'} segments={s3Text === '-' ? [] : row.s3_segments} />
+          </td>
 
-      <td className="p-2.5 text-right text-neutral-300 font-bold border-r border-neutral-900 tabular-nums">
-        {row.speed_trap ?? row.telemetry?.speed ?? '-'}
-      </td>
+          <td className="p-2.5 text-right text-neutral-200 font-mono font-bold border-r border-white/5 tabular-nums telemetry-readout">
+            {row.speed_trap ?? row.telemetry?.speed ?? '-'}
+          </td>
+        </>
+      )}
 
-      <td className="p-2.5 text-center text-neutral-300 font-bold tabular-nums">{row.pits}</td>
+      <td className="p-2.5 text-center text-neutral-300 font-mono font-bold tabular-nums telemetry-readout">
+        {row.pits}
+      </td>
     </tr>
   );
 }, areTimingRowsEqual);

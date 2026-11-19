@@ -526,4 +526,64 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     expect(screen.getByTestId('stint-history-NOR')).toBeInTheDocument();
     expect(screen.getAllByTestId('mini-sector-bar').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('supports timing tower search, quick filters, Focus density toggle, and Live World Championship Impact', async () => {
+    const mockChamp = {
+      drivers: [
+        { id: 'kimi_antonelli', name: 'Andrea Kimi Antonelli', abbreviation: 'ANT', team: 'Mercedes', points: 300, wins: 7 },
+        { id: 'lando_norris', name: 'Lando Norris', abbreviation: 'NOR', team: 'McLaren', points: 290, wins: 4 },
+        { id: 'max_verstappen', name: 'Max Verstappen', abbreviation: 'VER', team: 'Red Bull Racing', points: 280, wins: 3 },
+      ],
+      teams: [
+        { id: 'mercedes', name: 'Mercedes', points: 500, wins: 9 },
+        { id: 'mclaren', name: 'McLaren', points: 480, wins: 6 },
+      ],
+    };
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const payload = url.includes('/api/championship/') ? mockChamp : MOCK_DASHBOARD;
+      return {
+        ok: true,
+        json: async () => payload,
+        text: async () => JSON.stringify(payload),
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+
+    renderLiveTiming('/live-timing?sim=1');
+
+    // Live World Championship Impact panel is visible in simulation mode with WDC/WCC toggle
+    await waitFor(() => {
+      expect(screen.getByTestId('live-championship-impact')).toBeInTheDocument();
+      expect(screen.getByText('Championship Live Impact')).toBeInTheDocument();
+    });
+
+    const impactPanel = screen.getByTestId('live-championship-impact');
+    expect(impactPanel).toHaveTextContent(/Lando Norris/i);
+    expect(impactPanel).toHaveTextContent(/\+25/);
+
+    // Switch impact view to WCC
+    const wccButton = screen.getByRole('button', { name: /^WCC$/i });
+    fireEvent.click(wccButton);
+    expect(impactPanel).toHaveTextContent(/Mercedes/i);
+    expect(impactPanel).toHaveTextContent(/McLaren/i);
+
+    // Search filters timing table to Ferrari / Leclerc
+    const searchInput = screen.getByRole('searchbox', { name: /Filter drivers or teams/i });
+    fireEvent.change(searchInput, { target: { value: 'LEC' } });
+    expect(screen.getByText(/1 \/ 22 cars shown/i)).toBeInTheDocument();
+    fireEvent.change(searchInput, { target: { value: '' } });
+
+    // Top 10 quick filter narrows to 10 cars
+    fireEvent.click(screen.getByRole('button', { name: /^Top 10$/i }));
+    expect(screen.getByText(/10 \/ 22 cars shown/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^All \(22\)$/i }));
+
+    // Focus density hides S1/S2/S3 & ST columns; Full Sectors restores them
+    expect(screen.getByRole('columnheader', { name: /^S1$/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Focus$/i }));
+    expect(screen.queryByRole('columnheader', { name: /^S1$/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Full Sectors$/i }));
+    expect(screen.getByRole('columnheader', { name: /^S1$/i })).toBeInTheDocument();
+  });
 });

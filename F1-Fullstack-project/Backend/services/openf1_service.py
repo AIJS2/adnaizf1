@@ -38,6 +38,41 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+_LOWERCASE_NAME_PARTICLES = frozenset(
+    {"da", "de", "del", "della", "di", "la", "le", "van", "von"}
+)
+
+
+def _format_caps_segment(segment: str) -> str:
+    if not segment:
+        return segment
+    if "'" in segment:
+        return "'".join(part[:1].upper() + part[1:].lower() if part else "" for part in segment.split("'"))
+    if "-" in segment:
+        return "-".join(part[:1].upper() + part[1:].lower() if part else "" for part in segment.split("-"))
+    return segment[:1].upper() + segment[1:].lower()
+
+
+def normalize_driver_name(name: Any) -> str:
+    """Normalize OpenF1 ALL-CAPS surnames (e.g. 'Charles LECLERC' -> 'Charles Leclerc')."""
+    text = " ".join(str(name or "").strip().split())
+    if not text:
+        return ""
+    tokens = text.split(" ")
+    last_idx = len(tokens) - 1
+    out: list[str] = []
+    for idx, token in enumerate(tokens):
+        letters = [ch for ch in token if ch.isalpha()]
+        if len(letters) > 1 and all(ch.isupper() for ch in letters):
+            lowered = token.lower()
+            if 0 < idx < last_idx and lowered in _LOWERCASE_NAME_PARTICLES:
+                out.append(lowered)
+            else:
+                out.append(_format_caps_segment(token))
+        else:
+            out.append(token)
+    return " ".join(out)
+
 # OpenF1 has no published SLA and enforces a hard 3 requests/second; exceeding
 # it returns 429. Keep the timeout short so a hang cannot stall a request
 # handler. The app already runs these calls in a worker thread (see
@@ -604,7 +639,7 @@ def fetch_classification(
             {
                 "position": _classify_position(row) if position is not None else 0,
                 "driver_number": _int_or_zero(row.get("driver_number")),
-                "full_name": info.get("full_name") or "Unknown driver",
+                "full_name": normalize_driver_name(info.get("full_name")) or "Unknown driver",
                 "team_name": info.get("team_name") or "",
                 "abbreviation": info.get("name_acronym", ""),
                 "status": _status_for(row),

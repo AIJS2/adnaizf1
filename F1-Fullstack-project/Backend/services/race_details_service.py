@@ -15,8 +15,41 @@ from services.fastf1_safe import (
 from services import openf1_service
 from services import openf1_lap_fallback
 from services.circuit_map_service import resolve_circuit
+from services.openf1_service import normalize_driver_name
 
 DETAIL_LOAD_KWARGS = dict(laps=True, telemetry=False, weather=True, messages=True)
+
+CANONICAL_TAB_ORDER = (
+    "Practice 1",
+    "Practice 2",
+    "Practice 3",
+    "Sprint Qualifying",
+    "Sprint Grid",
+    "Sprint",
+    "Qualifying",
+    "Starting Grid",
+    "Race",
+    "Lap Chart",
+    "Race Progression",
+    "Lap Times",
+    "Tyre Strategy",
+    "Speed & Sectors",
+)
+_TAB_ORDER_RANK = {tab: idx for idx, tab in enumerate(CANONICAL_TAB_ORDER)}
+
+
+def order_available_tabs(tabs: list[str]) -> list[str]:
+    """Deduplicate and sort race tabs into chronological weekend + telemetry order."""
+    seen: set[str] = set()
+    unique: list[str] = []
+    for tab in tabs or []:
+        if not isinstance(tab, str):
+            continue
+        label = tab.strip()
+        if label and label not in seen:
+            seen.add(label)
+            unique.append(label)
+    return sorted(unique, key=lambda t: (_TAB_ORDER_RANK.get(t, 999), unique.index(t)))
 
 
 def _format_points(raw: Any) -> int | float:
@@ -75,10 +108,10 @@ def _extract_race_metadata(event: Any, round_number: Optional[int] = None) -> di
     country = str(get_val("Country") or get_val("country") or "")
     official_name = str(get_val("OfficialEventName") or get_val("circuit") or "")
 
-    # Resolve circuit path & metadata
+    # Resolve circuit path & metadata using physical Location first (never sponsor-laden OfficialEventName)
     circuit_data = resolve_circuit({
         "Meeting": {"Location": location, "Name": race_name},
-        "Circuit": {"Name": official_name or location or race_name},
+        "Circuit": {"ShortName": location or race_name},
     })
 
     circuit_name = (
@@ -1648,6 +1681,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             )
 
     meta = _extract_race_metadata(event, round_number)
+    available_tabs = order_available_tabs(available_tabs)
     race_status = _race_status(meta, results, available_tabs)
 
     final_data = {
@@ -1708,7 +1742,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
         "lap_times_chart": lap_times_chart if lap_times_chart else None,
     }
 
-    cleaned = clean_nans(final_data)
+    cleaned = sanitize_race_details_payload(clean_nans(final_data))
     if cache_file and "error" not in cleaned:
         try:
             set_advanced_cache(cache_file, cleaned)
@@ -1716,6 +1750,93 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
         except Exception as e:
             logging.error(f"Failed to save cache to {cache_file}: {e}")
     return cleaned
+
+
+_RESULT_LIST_KEYS = (
+    "results",
+    "starting_grid",
+    "qualifying_results",
+    "sprint_results",
+    "sprint_grid_results",
+    "sprint_qualifying_results",
+    "practice1_results",
+    "practice2_results",
+    "practice3_results",
+    "tyre_strategy",
+    "speed_traps",
+    "sector_matrix",
+)
+
+
+def _normalize_named_record(record: Any) -> Any:
+    if not isinstance(record, dict):
+        return record
+    raw = record.get("full_name")
+    if isinstance(raw, str) and raw:
+        norm = normalize_driver_name(raw)
+        if norm != raw:
+            updated = dict(record)
+            updated["full_name"] = norm
+            return updated
+    return record
+
+
+def sanitize_race_details_payload(payload: Any) -> Any:
+    """Repair cached circuit mappings, enforce canonical tab order, and normalize OpenF1 names."""
+    if not isinstance(payload, dict) or "error" in payload:
+        return payload
+
+    updated = dict(payload)
+
+    # 1. Canonicalize available_tabs order
+    if isinstance(updated.get("available_tabs"), list):
+        updated["available_tabs"] = order_available_tabs(updated["available_tabs"])
+
+    # 2. Repair circuit resolution using physical location + race name
+    race_info = updated.get("race_info") if isinstance(updated.get("race_info"), dict) else {}
+    location = str(updated.get("location") or race_info.get("location") or "").strip()
+    race_name = str(
+        updated.get("race_name")
+        or updated.get("name")
+        or race_info.get("race_name")
+        or race_info.get("name")
+        or ""
+    ).strip()
+    if location or race_name:
+        resolved = resolve_circuit(
+            {
+                "Meeting": {"Location": location, "Name": race_name},
+                "Circuit": {"ShortName": location or race_name},
+            }
+        )
+        existing_svg = updated.get("circuit_svg")
+        existing_key = (
+            existing_svg.get("key") if isinstance(existing_svg, dict) else None
+        )
+        if resolved and (not existing_svg or existing_key != resolved.get("key")):
+            resolved_name = resolved.get("name") or updated.get("circuit")
+            resolved_path = resolved.get("path")
+            updated["circuit"] = resolved_name
+            updated["circuit_svg"] = resolved
+            updated["circuit_path"] = resolved_path
+            if race_info:
+                new_ri = dict(race_info)
+                new_ri["circuit"] = resolved_name
+                new_ri["circuit_svg"] = resolved
+                new_ri["circuit_path"] = resolved_path
+                updated["race_info"] = new_ri
+
+    # 3. Normalize OpenF1 ALL-CAPS surnames across highlight blocks & result tables
+    for key in ("race_winner", "pole_position", "fastest_lap"):
+        if isinstance(updated.get(key), dict):
+            updated[key] = _normalize_named_record(updated[key])
+
+    for list_key in _RESULT_LIST_KEYS:
+        rows = updated.get(list_key)
+        if isinstance(rows, list) and rows:
+            updated[list_key] = [_normalize_named_record(r) for r in rows]
+
+    return updated
 
 
 def compute_fastf1_race_details(year: int, round_number: int, cache_file: str = None):

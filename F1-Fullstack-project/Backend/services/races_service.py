@@ -85,10 +85,11 @@ def compute_fastf1_all_races(year: int):
         elif race_date == today:
             status = "Ongoing"
 
-        # Resolve circuit path & metadata
+        # Resolve circuit path & metadata using physical Location first (never sponsor-laden OfficialEventName)
+        location_str = str(race.get("Location") or "").strip()
         circuit_data = resolve_circuit({
-            "Meeting": {"Location": race.get("Location"), "Name": race["EventName"]},
-            "Circuit": {"Name": str(race.get("OfficialEventName") or race.get("Location") or race["EventName"])}
+            "Meeting": {"Location": location_str, "Name": race["EventName"]},
+            "Circuit": {"ShortName": location_str or race["EventName"]},
         })
         circuit_name = circuit_data.get("name") if circuit_data else (race.get("Location") or race["EventName"])
         circuit_path = circuit_data.get("path") if circuit_data else None
@@ -148,3 +149,40 @@ def compute_fastf1_all_races(year: int):
         all_races_data.append(race_info)
 
     return clean_nans(all_races_data)
+
+
+def sanitize_races_list(races: list) -> list:
+    """Repair stale cached circuit mappings (e.g. R01 Melbourne->Lusail or missing Madrid SVG)."""
+    if not isinstance(races, list):
+        return races
+    cleaned = []
+    for race in races:
+        if not isinstance(race, dict):
+            cleaned.append(race)
+            continue
+        loc = str(race.get("location") or "").strip()
+        name = str(race.get("name") or race.get("race_name") or "").strip()
+        if loc or name:
+            resolved = resolve_circuit(
+                {
+                    "Meeting": {"Location": loc, "Name": name},
+                    "Circuit": {"ShortName": loc or name},
+                }
+            )
+            existing_svg = race.get("circuit_svg")
+            existing_key = (
+                existing_svg.get("key")
+                if isinstance(existing_svg, dict)
+                else None
+            )
+            if resolved and (
+                not existing_svg or existing_key != resolved.get("key")
+            ):
+                rec = dict(race)
+                rec["circuit"] = resolved.get("name") or rec.get("circuit")
+                rec["circuit_svg"] = resolved
+                rec["circuit_path"] = resolved.get("path")
+                cleaned.append(rec)
+                continue
+        cleaned.append(race)
+    return cleaned

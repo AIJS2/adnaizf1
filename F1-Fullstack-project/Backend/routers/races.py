@@ -11,7 +11,7 @@ from config.cache import (
 )
 from config.limiter import limiter
 from services.fastf1_safe import MAX_SEASON, MIN_SEASON
-from services.races_service import compute_fastf1_all_races
+from services.races_service import compute_fastf1_all_races, sanitize_races_list
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ async def get_all_races_for_year(
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached_data:
         logging.info(f"[Races] Serving data from cache for {year}.")
-        return cached_data
+        return sanitize_races_list(cached_data)
 
     async def _compute_races():
         return await asyncio.to_thread(compute_fastf1_all_races, year)
@@ -36,4 +36,4 @@ async def get_all_races_for_year(
     if not res:
         res = await asyncio.to_thread(_read_cache, cache_file)
     logging.info(f"[Races] Computation complete for {year}.")
-    return res or []
+    return sanitize_races_list(res or [])

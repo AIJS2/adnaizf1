@@ -128,7 +128,7 @@ def _build_roster(
         if number is None:
             continue
         roster[number] = {
-            "full_name": str(row.get("full_name") or ""),
+            "full_name": openf1_service.normalize_driver_name(row.get("full_name") or ""),
             "team_name": str(row.get("team_name") or ""),
             "abbreviation": str(row.get("name_acronym") or "").upper(),
         }

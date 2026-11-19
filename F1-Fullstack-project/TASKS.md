@@ -37,7 +37,7 @@
 - [x] **Task 2: Backend Championship Countback Tie-Breakers & Dashboard Parity**
   - Upgrade `championship_service.py`, `dashboard_service.py`, and `scraper.py` to sort drivers and constructors with FIA countback (`points`, `wins`, `P2..P22` finishes in `"R"` sessions, `podiums`), include `wins` & `podiums` in `driver_standings`, refresh stale cache if needed, and add unit tests in `Backend/tests/test_services_unit.py`.
 
-- [ ] **Task 3: Backend Circuit Resolver, Madrid R14 SVG, Dutch GP Tab Order & Name Normalization**
+- [x] **Task 3: Backend Circuit Resolver, Madrid R14 SVG, Dutch GP Tab Order & Name Normalization**
   - Fix `circuit_map_service.py`, `races_service.py`, and `race_details_service.py` so physical `Location` / `ShortName` takes precedence over sponsor-heavy `OfficialEventName` (fixing R01 Melbourne -> Lusail); add `madrid` circuit outline in `circuit_paths.json`; sort `available_tabs` canonically for Sprint & GP weekends (Dutch GP R12); normalize OpenF1 uppercase surnames (`Charles LECLERC` -> `Charles Leclerc`); invalidate stale R01/races cache; add backend unit tests.
 
 - [ ] **Task 4: Frontend Championship Math Engine & Half-Point Formatting Parity**

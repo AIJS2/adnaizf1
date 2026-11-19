@@ -9,7 +9,10 @@ from fastapi import APIRouter, BackgroundTasks, Header, Path, Request, Response
 from config.cache import _get_cache_lock, get_advanced_cache_with_meta
 from config.limiter import limiter
 from services.fastf1_safe import MAX_ROUND, MAX_SEASON, MIN_SEASON
-from services.race_details_service import compute_fastf1_race_details
+from services.race_details_service import (
+    compute_fastf1_race_details,
+    sanitize_race_details_payload,
+)
 from utils.auth import require_api_key
 
 router = APIRouter()
@@ -130,11 +133,11 @@ async def get_race_details(
                     f"[SWR] Serving stale cache ({round(age_seconds)}s) & triggering background refresh: {year}-{round_number}"
                 )
 
-            response_copy = dict(cached_data)
+            response_copy = sanitize_race_details_payload(cached_data)
             response_copy["_cache_state"] = "revalidating"
             return response_copy
 
-        response_copy = dict(cached_data)
+        response_copy = sanitize_race_details_payload(cached_data)
         response_copy["_cache_state"] = "fresh"
         return response_copy
 
@@ -146,7 +149,7 @@ async def get_race_details(
                 f"[SWR Refresh] Serving cache & triggering background refresh: {year}-{round_number}"
             )
 
-        response_copy = dict(cached_data)
+        response_copy = sanitize_race_details_payload(cached_data)
         response_copy["_cache_state"] = "revalidating"
         return response_copy
 
@@ -155,7 +158,7 @@ async def get_race_details(
         rechecked = await asyncio.to_thread(get_advanced_cache_with_meta, cache_file)
         rechecked_data = rechecked.get("data") if rechecked else None
         if isinstance(rechecked_data, dict) and "race_info" in rechecked_data and not refresh:
-            response_copy = dict(rechecked_data)
+            response_copy = sanitize_race_details_payload(rechecked_data)
             response_copy["_cache_state"] = "fresh"
             return response_copy
 

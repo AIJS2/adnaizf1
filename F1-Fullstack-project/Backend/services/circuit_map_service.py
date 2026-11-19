@@ -75,8 +75,33 @@ def _load() -> tuple[dict[str, dict], dict[str, str]]:
         return _circuits, _alias_index
 
 
+_SPONSOR_PHRASES = (
+    "qatar airways",
+    "etihad airways",
+    "gulf air",
+    "singapore airlines",
+    "crypto com",
+    "msc cruises",
+    "tag heuer",
+    "louis vuitton",
+    "aramco",
+    "heineken",
+    "lenovo",
+    "pirelli",
+    "rolex",
+)
+
+
+def _strip_sponsors(normalized: str) -> str:
+    """Remove title-sponsor brand phrases that contain misleading country names."""
+    padded = f" {normalized} "
+    for phrase in _SPONSOR_PHRASES:
+        padded = padded.replace(f" {phrase} ", " ")
+    return " ".join(padded.split())
+
+
 def _candidates(session_info: dict[str, Any]) -> list[str]:
-    """Most-specific-first strings the SignalR snapshot can use for a circuit."""
+    """Most-specific-first physical circuit identifiers from SignalR / schedule metadata."""
     if not isinstance(session_info, dict):
         return []
 
@@ -87,10 +112,13 @@ def _candidates(session_info: dict[str, Any]) -> list[str]:
     if not isinstance(circuit, dict):
         circuit = {}
 
+    # Physical ShortName and Meeting.Location precede Circuit.Name / Meeting.Name
+    # because OfficialEventName strings carry title sponsors (e.g. "Qatar Airways
+    # Australian Grand Prix") that must never override the real host location.
     return [
         circuit.get("ShortName"),
-        circuit.get("Name"),
         meeting.get("Location"),
+        circuit.get("Name"),
         meeting.get("Name"),
         session_info.get("Name"),
     ]
@@ -186,8 +214,10 @@ def resolve_circuit(session_info: dict[str, Any]) -> Optional[dict[str, Any]]:
             return _resolve_by_key(exact, circuits)
 
         # Match whole aliases inside a longer string ("United States Grand
-        # Prix" -> "united states"), preferring the most specific alias.
-        padded = f" {normalized} "
+        # Prix" -> "united states"), preferring the most specific alias after
+        # stripping misleading title-sponsor phrases like "Qatar Airways".
+        cleaned = _strip_sponsors(normalized) or normalized
+        padded = f" {cleaned} "
         matches = [
             alias
             for alias in aliases

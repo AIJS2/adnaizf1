@@ -455,6 +455,134 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
                 finally:
                     ro_conn.close()
 
+    def test_circuit_resolver_sponsor_safety_madrid_svg_tabs_and_openf1_names(self):
+        from services.circuit_map_service import resolve_circuit
+        from services.openf1_service import normalize_driver_name
+        from services.race_details_service import (
+            order_available_tabs,
+            sanitize_race_details_payload,
+        )
+        from services.races_service import sanitize_races_list
+
+        # 1. R01 Melbourne with "Qatar Airways" sponsor in OfficialEventName must resolve to Melbourne
+        melbourne = resolve_circuit(
+            {
+                "Meeting": {"Location": "Melbourne", "Name": "Australian Grand Prix"},
+                "Circuit": {"Name": "FORMULA 1 QATAR AIRWAYS AUSTRALIAN GRAND PRIX 2026"},
+            }
+        )
+        self.assertIsNotNone(melbourne)
+        assert melbourne is not None
+        self.assertEqual(melbourne["key"], "melbourne")
+        self.assertIn("Melbourne", melbourne["name"])
+
+        # Even if Location is missing, sponsor stripping prevents Qatar Airways -> Lusail
+        melbourne_no_loc = resolve_circuit(
+            {"Circuit": {"Name": "FORMULA 1 QATAR AIRWAYS AUSTRALIAN GRAND PRIX 2026"}}
+        )
+        self.assertIsNotNone(melbourne_no_loc)
+        assert melbourne_no_loc is not None
+        self.assertEqual(melbourne_no_loc["key"], "melbourne")
+
+        # 2. R14 Madrid Circuit resolves with real SVG outline
+        madrid = resolve_circuit(
+            {
+                "Meeting": {"Location": "Madrid", "Name": "Spanish Grand Prix"},
+                "Circuit": {"ShortName": "Madrid"},
+            }
+        )
+        self.assertIsNotNone(madrid)
+        assert madrid is not None
+        self.assertEqual(madrid["key"], "madrid")
+        self.assertEqual(madrid["name"], "Madrid Circuit")
+        self.assertTrue(str(madrid.get("path") or "").startswith("M"))
+
+        # 3. Canonical tab ordering (Dutch GP Sprint weekend with late OpenF1 fallback tabs)
+        scrambled = [
+            "Qualifying",
+            "Sprint Grid",
+            "Sprint",
+            "Starting Grid",
+            "Race",
+            "Tyre Strategy",
+            "Speed & Sectors",
+            "Lap Chart",
+            "Race Progression",
+            "Lap Times",
+            "Practice 1",
+            "Sprint Qualifying",
+            "Race",
+        ]
+        self.assertEqual(
+            order_available_tabs(scrambled),
+            [
+                "Practice 1",
+                "Sprint Qualifying",
+                "Sprint Grid",
+                "Sprint",
+                "Qualifying",
+                "Starting Grid",
+                "Race",
+                "Lap Chart",
+                "Race Progression",
+                "Lap Times",
+                "Tyre Strategy",
+                "Speed & Sectors",
+            ],
+        )
+
+        # 4. OpenF1 ALL-CAPS surname normalization
+        self.assertEqual(normalize_driver_name("Charles LECLERC"), "Charles Leclerc")
+        self.assertEqual(normalize_driver_name("Andrea Kimi ANTONELLI"), "Andrea Kimi Antonelli")
+        self.assertEqual(normalize_driver_name("Nyck DE VRIES"), "Nyck de Vries")
+        self.assertEqual(normalize_driver_name("Pato O'WARD"), "Pato O'Ward")
+        self.assertEqual(normalize_driver_name("Max Verstappen"), "Max Verstappen")
+
+        # 5. Cache sanitizers repair stale R01 Lusail & R14 missing SVG + Dutch GP tabs/names
+        repaired_races = sanitize_races_list(
+            [
+                {
+                    "round": 1,
+                    "name": "Australian Grand Prix",
+                    "location": "Melbourne",
+                    "circuit": "Lusail International Circuit",
+                    "circuit_svg": {"key": "lusail", "name": "Lusail International Circuit"},
+                    "circuit_path": "old",
+                },
+                {
+                    "round": 14,
+                    "name": "Spanish Grand Prix",
+                    "location": "Madrid",
+                    "circuit": "Madrid",
+                    "circuit_svg": None,
+                    "circuit_path": None,
+                },
+            ]
+        )
+        self.assertEqual(repaired_races[0]["circuit_svg"]["key"], "melbourne")
+        self.assertEqual(repaired_races[1]["circuit_svg"]["key"], "madrid")
+        self.assertTrue(bool(repaired_races[1]["circuit_path"]))
+
+        repaired_detail = sanitize_race_details_payload(
+            {
+                "round": 12,
+                "name": "Dutch Grand Prix",
+                "location": "Zandvoort",
+                "circuit": "Circuit Park Zandvoort",
+                "circuit_svg": {"key": "zandvoort"},
+                "race_info": {"location": "Zandvoort", "name": "Dutch Grand Prix"},
+                "available_tabs": ["Race", "Lap Times", "Practice 1", "Sprint Qualifying"],
+                "fastest_lap": {"full_name": "Charles LECLERC", "time": "1:13.201"},
+                "results": [{"full_name": "Lando NORRIS", "position": 1}],
+            }
+        )
+        self.assertEqual(
+            repaired_detail["available_tabs"],
+            ["Practice 1", "Sprint Qualifying", "Race", "Lap Times"],
+        )
+        self.assertEqual(repaired_detail["fastest_lap"]["full_name"], "Charles Leclerc")
+        self.assertEqual(repaired_detail["results"][0]["full_name"], "Lando Norris")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -95,6 +95,56 @@ def _reconcile_cached_dashboard(payload: Any, year: int) -> Any:
     return updated
 
 
+def _parse_dashboard_date_utc(raw: object):
+    from datetime import datetime, timezone
+
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    try:
+        if len(s) == 10 and s[4] == "-" and s[7] == "-":
+            return datetime.fromisoformat(f"{s}T23:59:59+00:00")
+        iso = s.replace(" ", "T")
+        if iso.endswith("Z"):
+            iso = f"{iso[:-1]}+00:00"
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def _is_stale_dashboard_cache(cached_data: object, year: int) -> bool:
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    if year != now.year or not isinstance(cached_data, dict):
+        return False
+    cutoff = now - timedelta(hours=6)
+
+    next_evt = cached_data.get("next_race_event")
+    if isinstance(next_evt, dict):
+        dt = _parse_dashboard_date_utc(next_evt.get("date"))
+        if dt is not None and dt < cutoff:
+            return True
+
+    analytics = cached_data.get("race_analytics")
+    if isinstance(analytics, list):
+        for race in analytics:
+            if not isinstance(race, dict):
+                continue
+            status = str(race.get("status") or "").strip().lower()
+            if status not in ("upcoming", "scheduled"):
+                continue
+            dt = _parse_dashboard_date_utc(race.get("date"))
+            if dt is not None and dt < cutoff:
+                return True
+    return False
+
+
 @router.get("/api/dashboard/{year}")
 @limiter.limit("100/minute")
 async def get_dashboard_data(
@@ -104,9 +154,11 @@ async def get_dashboard_data(
 ):
     cache_file = get_dashboard_cache_filename(year)
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
-    if cached_data:
+    if cached_data and not _is_stale_dashboard_cache(cached_data, year):
         logging.info("[Dashboard] Serving data from cache.")
         return await asyncio.to_thread(_reconcile_cached_dashboard, cached_data, year)
+    if cached_data:
+        logging.info(f"[Dashboard] Stale cache detected for {year}; recomputing.")
 
     async def _compute_dashboard():
         final_data = await asyncio.to_thread(compute_fastf1_dashboard, year)
@@ -138,6 +190,7 @@ async def get_dashboard_data(
         _compute_dashboard,
         should_cache=_should_cache,
         skip_initial_read=True,
+        force_recompute=bool(cached_data),
     )
     if isinstance(result, dict) and "_stale_fallback" in result:
         cleaned = dict(result)

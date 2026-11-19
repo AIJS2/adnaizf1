@@ -24,13 +24,61 @@ from services.standings_db import get_championship_from_db
 router = APIRouter()
 
 
+def _is_stale_championship_cache(cached_data: object, year: int) -> bool:
+    if not isinstance(cached_data, dict):
+        return False
+    session_results = cached_data.get("session_results")
+    if not isinstance(session_results, list) or not session_results:
+        return False
+
+    champ_rounds = []
+    for session in session_results:
+        if isinstance(session, dict) and session.get("round") is not None:
+            try:
+                champ_rounds.append(int(session["round"]))
+            except (TypeError, ValueError):
+                continue
+    if not champ_rounds:
+        return False
+
+    from config.cache import _read_cache, get_races_cache_filename
+
+    races_payload = _read_cache(get_races_cache_filename(year))
+    races_list = (
+        races_payload.get("races")
+        if isinstance(races_payload, dict)
+        else races_payload
+    )
+    if not isinstance(races_list, list):
+        return False
+
+    max_champ_round = max(champ_rounds)
+    for race in races_list:
+        if not isinstance(race, dict):
+            continue
+        status = str(race.get("status") or "").strip().lower()
+        if status not in ("finished", "completed"):
+            continue
+        if race.get("round") is None:
+            continue
+        try:
+            if int(race["round"]) > max_champ_round:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
 async def load_championship_standings(year: int) -> Any:
     """Shared championship loader consumed by /api/championship and /api/driver|/team."""
     cache_file = get_championship_cache_filename(year)
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
     if cached_data:
-        logging.info("[Championship] Serving data from cache.")
-        return ensure_championship_countback(cached_data)
+        is_stale = await asyncio.to_thread(_is_stale_championship_cache, cached_data, year)
+        if not is_stale:
+            logging.info("[Championship] Serving data from cache.")
+            return ensure_championship_countback(cached_data)
+        logging.info(f"[Championship] Stale cache detected for {year}; recomputing.")
 
     use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
 
@@ -74,6 +122,7 @@ async def load_championship_standings(year: int) -> Any:
         _compute_championship,
         should_cache=_should_cache,
         skip_initial_read=True,
+        force_recompute=bool(cached_data),
     )
     if isinstance(result, dict) and "_stale_fallback" in result:
         cleaned = dict(result)

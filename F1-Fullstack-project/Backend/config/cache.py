@@ -434,19 +434,21 @@ async def fetch_with_coalescing(
     hours: int = CACHE_DURATION_HOURS,
     should_cache: Callable[[Any], bool] = is_cacheable_payload,
     skip_initial_read: bool = False,
+    force_recompute: bool = False,
 ) -> Any:
     """Single-flight coalesced fetch that guards against cache stampedes."""
     norm_key = _normalize_cache_key(key)
-    if not skip_initial_read:
+    if not skip_initial_read and not force_recompute:
         cached = await asyncio.to_thread(get_advanced_cache, norm_key, hours)
         if cached is not None:
             return cached
 
     lock = await _get_cache_lock(norm_key)
     async with lock:
-        cached = await asyncio.to_thread(get_advanced_cache, norm_key, hours)
-        if cached is not None:
-            return cached
+        if not force_recompute:
+            cached = await asyncio.to_thread(get_advanced_cache, norm_key, hours)
+            if cached is not None:
+                return cached
 
         if asyncio.iscoroutinefunction(fetch):
             result = await fetch()

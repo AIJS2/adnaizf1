@@ -25,6 +25,19 @@ def _cacheable(payload) -> bool:
     return True
 
 
+def _is_standings_older_than_championship(cache_file: str, year: int) -> bool:
+    """Bypass standings cache when championship cache was updated more recently."""
+    from config.cache import _read_cache_with_timestamp, get_championship_cache_filename
+
+    _, standings_ts = _read_cache_with_timestamp(cache_file)
+    _, champ_ts = _read_cache_with_timestamp(get_championship_cache_filename(year))
+    return (
+        standings_ts is not None
+        and champ_ts is not None
+        and (champ_ts - standings_ts) > 1.0
+    )
+
+
 @router.get("/{year}")
 @limiter.limit("100/minute")
 async def get_all_standings(
@@ -33,7 +46,9 @@ async def get_all_standings(
     """Fetch complete F1 standings (Drivers & Constructors), coalesced and cached."""
     cache_file = f"standings_all_{year}.json"
     cached = await asyncio.to_thread(get_advanced_cache, cache_file)
-    if cached:
+    if cached and not await asyncio.to_thread(
+        _is_standings_older_than_championship, cache_file, year
+    ):
         return cached
 
     use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
@@ -52,7 +67,11 @@ async def get_all_standings(
         return db_fallback or champ
 
     return await fetch_with_coalescing(
-        cache_file, _fetch, should_cache=_cacheable, skip_initial_read=True
+        cache_file,
+        _fetch,
+        should_cache=_cacheable,
+        skip_initial_read=True,
+        force_recompute=bool(cached),
     )
 
 
@@ -64,7 +83,9 @@ async def get_driver_standings(
     """Fetch Driver Championship standings (cached & coalesced)."""
     cache_file = f"standings_drivers_{year}.json"
     cached = await asyncio.to_thread(get_advanced_cache, cache_file)
-    if cached:
+    if cached and not await asyncio.to_thread(
+        _is_standings_older_than_championship, cache_file, year
+    ):
         return cached
 
     use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
@@ -86,7 +107,11 @@ async def get_driver_standings(
         return {"year": year, "drivers": drivers_list, "source": "fallback"}
 
     return await fetch_with_coalescing(
-        cache_file, _fetch, should_cache=_cacheable, skip_initial_read=True
+        cache_file,
+        _fetch,
+        should_cache=_cacheable,
+        skip_initial_read=True,
+        force_recompute=bool(cached),
     )
 
 
@@ -98,7 +123,9 @@ async def get_constructor_standings(
     """Fetch Constructors Championship standings (cached & coalesced)."""
     cache_file = f"standings_constructors_{year}.json"
     cached = await asyncio.to_thread(get_advanced_cache, cache_file)
-    if cached:
+    if cached and not await asyncio.to_thread(
+        _is_standings_older_than_championship, cache_file, year
+    ):
         return cached
 
     use_sqlite_primary = os.getenv("USE_SQLITE_STANDINGS", "").lower() == "true"
@@ -120,5 +147,9 @@ async def get_constructor_standings(
         return {"year": year, "teams": teams_list, "source": "fallback"}
 
     return await fetch_with_coalescing(
-        cache_file, _fetch, should_cache=_cacheable, skip_initial_read=True
+        cache_file,
+        _fetch,
+        should_cache=_cacheable,
+        skip_initial_read=True,
+        force_recompute=bool(cached),
     )

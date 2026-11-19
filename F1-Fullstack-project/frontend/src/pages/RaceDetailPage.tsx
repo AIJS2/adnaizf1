@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Zap,
   MapPin,
+  RefreshCw,
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { TrackMap } from '../components/ui/TrackMap';
@@ -142,7 +143,7 @@ function RaceDetailPage() {
     refetchInterval: (query) => {
       const race = query.state.data?.raceData;
       if (race?._cache_state === 'revalidating') {
-        return 8000;
+        return race?.status === 'Upcoming' ? 3000 : 8000;
       }
       if (race?.status === 'Ongoing') {
         return 30000;
@@ -158,6 +159,28 @@ function RaceDetailPage() {
     if (raw && Array.isArray(raw.races)) return raw.races;
     return [];
   }, [data?.schedule]);
+
+  const numericRound = Number(round);
+  const scheduleRace = useMemo(
+    () => schedule.find((r) => Number(r.round) === numericRound) ?? null,
+    [schedule, numericRound],
+  );
+  const raceDateMs = useMemo(() => {
+    const raw = raceData?.race_info?.date || raceData?.date || scheduleRace?.date;
+    if (!raw || typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const parsed = Date.parse(`${trimmed}T23:59:59Z`);
+      return Number.isNaN(parsed) ? null : parsed;
+    }
+    const isoReady = trimmed.replace(' ', 'T');
+    const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoReady)
+      ? isoReady
+      : `${isoReady}Z`;
+    const parsed = Date.parse(normalized);
+    return Number.isNaN(parsed) ? null : parsed;
+  }, [raceData?.race_info?.date, raceData?.date, scheduleRace?.date]);
 
   useDocumentTitle(raceData?.race_info?.name ? `${raceData.race_info.name} · Race Telemetry` : 'Race Telemetry');
 
@@ -385,14 +408,74 @@ function RaceDetailPage() {
     return null;
   })();
 
-  const isUpcoming = raceData?.status === 'Upcoming';
+  const scheduleStatus = String(scheduleRace?.status ?? '').toLowerCase();
+  const scheduleWinner =
+    scheduleRace?.winner && scheduleRace.winner !== 'Data not available'
+      ? scheduleRace.winner
+      : null;
+  const scheduleMarksCompleted =
+    scheduleStatus === 'finished' ||
+    scheduleStatus === 'completed' ||
+    Boolean(scheduleWinner);
+  const scheduleMarksOngoing = scheduleStatus === 'ongoing';
+  const isRaceDatePast = raceDateMs !== null && raceDateMs < Date.now();
+
+  const isStaleUpcoming =
+    raceData?.status === 'Upcoming' &&
+    (scheduleMarksCompleted || scheduleMarksOngoing || isRaceDatePast);
+  const isGenuinelyUpcoming = raceData?.status === 'Upcoming' && !isStaleUpcoming;
+  const hideSessionChrome = isGenuinelyUpcoming || isStaleUpcoming;
+  const isCompletedStatus =
+    !isStaleUpcoming &&
+    (raceData?.status === 'Finished' || raceData?.status === 'Completed');
+  const displayStatus = isStaleUpcoming
+    ? scheduleMarksCompleted || isRaceDatePast
+      ? 'SYNCING'
+      : 'ONGOING'
+    : (raceData?.status?.toUpperCase() ?? 'SCHEDULED');
+
   const latestWeather =
     Array.isArray(raceData?.weather_info) && raceData.weather_info.length > 0
       ? raceData.weather_info[raceData.weather_info.length - 1]
       : null;
 
   const renderActiveContent = () => {
-    if (availableTabs.length === 0 || isUpcoming) {
+    if (isStaleUpcoming) {
+      return (
+        <div className="p-10 sm:p-12 text-center flex flex-col items-center justify-center">
+          <div className="w-12 h-12 rounded-xl bg-red-600/10 border border-red-500/30 flex items-center justify-center text-red-400 mb-4">
+            <RefreshCw size={22} className="motion-safe:animate-spin" aria-hidden="true" />
+          </div>
+          <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight mb-2">
+            Syncing Session Telemetry
+          </h3>
+          <p className="text-neutral-400 max-w-md text-sm leading-relaxed mb-4">
+            {scheduleMarksCompleted || isRaceDatePast
+              ? 'This Grand Prix has concluded. Official classification, lap charts, and tyre strategy are syncing from FastF1 and OpenF1.'
+              : 'Sessions for this race weekend are underway. Syncing live session results and telemetry.'}
+          </p>
+          {scheduleWinner && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-neutral-900 border border-white/10 text-xs font-mono text-neutral-200 mb-4">
+              <Trophy size={14} className="text-amber-400 shrink-0" aria-hidden="true" />
+              <span>
+                Race Winner: <strong className="text-white">{scheduleWinner}</strong>
+                {scheduleRace?.winner_team ? ` · ${scheduleRace.winner_team}` : ''}
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => fetchPageData()}
+            className="inline-flex min-h-9 items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            <span>Refresh Telemetry</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (isGenuinelyUpcoming) {
       return (
         <div className="p-10 sm:p-12 text-center flex flex-col items-center justify-center">
           <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4">
@@ -405,6 +488,30 @@ function RaceDetailPage() {
             {raceData?.message ||
               'Session results and telemetry data for this Grand Prix will become available once the race weekend begins and sessions conclude.'}
           </p>
+        </div>
+      );
+    }
+
+    if (availableTabs.length === 0) {
+      return (
+        <div className="p-10 sm:p-12 text-center flex flex-col items-center justify-center">
+          <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-white/15 flex items-center justify-center text-neutral-300 mb-4">
+            <Clock size={22} aria-hidden="true" />
+          </div>
+          <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight mb-2">
+            {raceData?.status === 'Ongoing' ? 'Session Telemetry Pending' : 'Session Telemetry Unavailable'}
+          </h3>
+          <p className="text-neutral-400 max-w-md text-sm leading-relaxed mb-4">
+            {raceData?.message || 'Session timing data is not currently available from the upstream archive.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => fetchPageData()}
+            className="inline-flex min-h-9 items-center gap-2 px-4 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-white/15 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            <span>Refresh Telemetry</span>
+          </button>
         </div>
       );
     }
@@ -537,14 +644,14 @@ function RaceDetailPage() {
                 <Calendar size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
                 <span
                   className={`text-xs font-black font-mono uppercase tracking-wider telemetry-readout ${
-                    raceData?.status === 'Finished'
+                    isCompletedStatus
                       ? 'text-emerald-400'
-                      : raceData?.status === 'Upcoming'
+                      : isGenuinelyUpcoming
                         ? 'text-amber-300'
                         : 'text-red-400'
                   }`}
                 >
-                  R{String(round ?? '-').padStart(2, '0')} · {raceData?.status?.toUpperCase() ?? 'SCHEDULED'}
+                  R{String(round ?? '-').padStart(2, '0')} · {displayStatus}
                 </span>
               </div>
             </div>
@@ -563,7 +670,7 @@ function RaceDetailPage() {
         />
 
         {/* DECK 3: RACE DATA & WEEKEND TELEMETRY HUB (BELOW CIRCUIT & ABOVE OFFICIAL SESSIONS) */}
-        {!isUpcoming && (raceWinnerData || poleSitterData || fastestLapData || sprintWinnerData) && (
+        {!hideSessionChrome && (raceWinnerData || poleSitterData || fastestLapData || sprintWinnerData) && (
           <section
             aria-label="Race Weekend Telemetry Summary"
             data-testid="race-summary-hub"
@@ -630,7 +737,7 @@ function RaceDetailPage() {
         )}
 
         {/* DECK 4: NON-SCROLLING TWO-GROUP NAVIGATION CONSOLE (OFFICIAL SESSIONS vs ANALYSIS & TELEMETRY) */}
-        {availableTabs.length > 0 && !isUpcoming && (
+        {availableTabs.length > 0 && !hideSessionChrome && (
           <nav
             aria-label="Race Sessions and Telemetry Views"
             data-race-tabs="true"
@@ -737,7 +844,7 @@ function RaceDetailPage() {
           className="mb-10"
         >
           <div className="relative rounded-2xl pit-panel overflow-hidden">
-            {!isUpcoming && (
+            {!hideSessionChrome && availableTabs.length > 0 && (
               <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 bg-neutral-900/70">
                 <div className="flex items-center gap-2.5">
                   <span className="inline-block w-1.5 h-4 bg-red-600 -skew-x-12 rounded-[1px]" aria-hidden="true" />

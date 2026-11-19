@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 import logging
 import threading
 import time
@@ -20,6 +21,79 @@ router = APIRouter()
 _active_refreshes: set[str] = set()
 _active_refreshes_lock = threading.Lock()
 _compute_locks: dict[str, threading.Lock] = {}
+
+
+def _parse_utc_timestamp(raw: object) -> Optional[datetime]:
+    """Parse an ISO date/datetime string into a timezone-aware UTC datetime."""
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    is_date_only = len(s) == 10 and "T" not in s and " " not in s
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if is_date_only or dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _extract_race_datetime_utc(cached_data: dict) -> Optional[datetime]:
+    """Extract the scheduled Grand Prix UTC timestamp from cached race data."""
+    race_info = cached_data.get("race_info")
+    raw = (
+        race_info.get("date") if isinstance(race_info, dict) else None
+    ) or cached_data.get("date")
+    return _parse_utc_timestamp(raw)
+
+
+def _is_expired_upcoming_cache(
+    cached_data: dict,
+    cache_mtime: float = 0.0,
+    now_utc: Optional[datetime] = None,
+) -> bool:
+    """Return True when a cached 'Upcoming' race payload is already past its race start."""
+    if cached_data.get("status") != "Upcoming":
+        return False
+    race_dt = _extract_race_datetime_utc(cached_data)
+    if race_dt is None:
+        return False
+    current = now_utc or datetime.now(timezone.utc)
+    if current < race_dt:
+        return False
+    if race_dt.date() < current.date():
+        return True
+    if cache_mtime <= 0 or cache_mtime < race_dt.timestamp():
+        return True
+    return (current.timestamp() - cache_mtime) > 60
+
+
+def _is_upcoming_weekend_started(
+    cached_data: dict, now_utc: Optional[datetime] = None
+) -> bool:
+    """Return True when any scheduled session of an 'Upcoming' weekend has started."""
+    if cached_data.get("status") != "Upcoming":
+        return False
+    current = now_utc or datetime.now(timezone.utc)
+    session_keys = ("fp1_date", "fp2_date", "fp3_date", "sprint_date", "quali_date", "date")
+    candidates: list[object] = [cached_data.get(k) for k in session_keys]
+    race_info = cached_data.get("race_info")
+    if isinstance(race_info, dict):
+        candidates.extend(race_info.get(k) for k in session_keys)
+    timetable = cached_data.get("weekend_timetable")
+    if isinstance(timetable, list):
+        candidates.extend(
+            item.get("date_utc") for item in timetable if isinstance(item, dict)
+        )
+    for val in candidates:
+        ts = _parse_utc_timestamp(val)
+        if ts is not None and ts <= current:
+            return True
+    return False
 
 
 def _get_compute_lock(refresh_key: str) -> threading.Lock:
@@ -108,38 +182,49 @@ async def get_race_details(
     cache_mtime = cached_meta.get("mtime", 0.0) if cached_meta else 0.0
 
     if isinstance(cached_data, dict) and "race_info" in cached_data and not refresh:
-        status = cached_data.get("status")
-        now = time.time()
-        age_seconds = now - cache_mtime if cache_mtime > 0 else 0
+        if _is_expired_upcoming_cache(cached_data, cache_mtime):
+            logging.info(
+                f"[SWR Bypass] Cached payload for {year}-{round_number} is still 'Upcoming' past race date; recomputing synchronously."
+            )
+        else:
+            status = cached_data.get("status")
+            now = time.time()
+            age_seconds = now - cache_mtime if cache_mtime > 0 else 0
 
-        has_lap_data = bool(cached_data.get("fastest_lap")) and bool(
-            cached_data.get("tyre_strategy")
-        )
-        is_completed = status == "Completed" and bool(cached_data.get("results"))
-        is_upcoming = status == "Upcoming"
-        ttl_seconds = 86400 if (is_completed and has_lap_data) else 600
-        is_stale = (
-            cache_mtime <= 0
-            or age_seconds > ttl_seconds
-            or (status == "Ongoing" and age_seconds > 60)
-            or (not is_upcoming and not cached_data.get("results") and age_seconds > 300)
-        )
-
-        if is_stale:
-            if _schedule_background_refresh(
-                background_tasks, year, round_number, cache_file, refresh_key
-            ):
-                logging.info(
-                    f"[SWR] Serving stale cache ({round(age_seconds)}s) & triggering background refresh: {year}-{round_number}"
+            has_lap_data = bool(cached_data.get("fastest_lap")) and bool(
+                cached_data.get("tyre_strategy")
+            )
+            is_completed = status == "Completed" and bool(cached_data.get("results"))
+            is_upcoming = status == "Upcoming"
+            weekend_started = is_upcoming and _is_upcoming_weekend_started(cached_data)
+            ttl_seconds = 86400 if (is_completed and has_lap_data) else 600
+            is_stale = (
+                cache_mtime <= 0
+                or age_seconds > ttl_seconds
+                or (status == "Ongoing" and age_seconds > 60)
+                or (weekend_started and age_seconds > 60)
+                or (
+                    not is_upcoming
+                    and not cached_data.get("results")
+                    and age_seconds > 300
                 )
+            )
+
+            if is_stale:
+                if _schedule_background_refresh(
+                    background_tasks, year, round_number, cache_file, refresh_key
+                ):
+                    logging.info(
+                        f"[SWR] Serving stale cache ({round(age_seconds)}s) & triggering background refresh: {year}-{round_number}"
+                    )
+
+                response_copy = sanitize_race_details_payload(cached_data)
+                response_copy["_cache_state"] = "revalidating"
+                return response_copy
 
             response_copy = sanitize_race_details_payload(cached_data)
-            response_copy["_cache_state"] = "revalidating"
+            response_copy["_cache_state"] = "fresh"
             return response_copy
-
-        response_copy = sanitize_race_details_payload(cached_data)
-        response_copy["_cache_state"] = "fresh"
-        return response_copy
 
     if isinstance(cached_data, dict) and "race_info" in cached_data and refresh:
         if _schedule_background_refresh(
@@ -157,7 +242,13 @@ async def get_race_details(
     async with lock:
         rechecked = await asyncio.to_thread(get_advanced_cache_with_meta, cache_file)
         rechecked_data = rechecked.get("data") if rechecked else None
-        if isinstance(rechecked_data, dict) and "race_info" in rechecked_data and not refresh:
+        rechecked_mtime = rechecked.get("mtime", 0.0) if rechecked else 0.0
+        if (
+            isinstance(rechecked_data, dict)
+            and "race_info" in rechecked_data
+            and not refresh
+            and not _is_expired_upcoming_cache(rechecked_data, rechecked_mtime)
+        ):
             response_copy = sanitize_race_details_payload(rechecked_data)
             response_copy["_cache_state"] = "fresh"
             return response_copy

@@ -69,7 +69,7 @@ const COMPLETED_RACE_FIXTURE = {
 
 const SCHEDULE_FIXTURE = [
   { round: 3, name: 'Japanese Grand Prix', location: 'Suzuka', country: 'Japan', date: '2026-04-05' },
-  { round: 21, name: 'Las Vegas Grand Prix', location: 'Las Vegas', country: 'United States', date: '2026-11-21' },
+  { round: 21, name: 'Las Vegas Grand Prix', location: 'Las Vegas', country: 'United States', date: '2099-11-21' },
 ];
 
 function renderRaceDetailPage(initialEntry = '/race/2026/3') {
@@ -137,7 +137,7 @@ describe('RaceDetailPage', () => {
               circuit: 'Las Vegas Strip Circuit',
               location: 'Las Vegas',
               country: 'United States',
-              date: '2026-11-21',
+              date: '2099-11-21',
               round: 21,
             },
             status: 'Upcoming',
@@ -265,5 +265,136 @@ describe('RaceDetailPage', () => {
     const speedBtn = screen.getByRole('button', { name: 'Speed & Sectors' });
     fireEvent.click(speedBtn);
     expect(screen.getByText('Top Speeds')).toBeInTheDocument();
+  });
+
+  it('renders syncing state with schedule winner when stale Upcoming payload contradicts finished schedule', async () => {
+    const scheduleWithSaoPaulo = [
+      ...SCHEDULE_FIXTURE,
+      {
+        round: 20,
+        name: 'São Paulo Grand Prix',
+        location: 'São Paulo',
+        country: 'Brazil',
+        date: '2026-11-08',
+        status: 'Finished',
+        winner: 'Lando Norris',
+        winner_team: 'McLaren',
+      },
+    ];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/races/2026')) {
+          return { ok: true, json: async () => scheduleWithSaoPaulo };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            race_info: {
+              name: 'São Paulo Grand Prix',
+              circuit: 'Autódromo José Carlos Pace',
+              location: 'São Paulo',
+              country: 'Brazil',
+              date: '2026-11-08T17:00:00',
+              round: 20,
+            },
+            status: 'Upcoming',
+            _cache_state: 'revalidating',
+            available_tabs: [],
+            message: 'This race weekend has not started yet.',
+          }),
+        };
+      }),
+    );
+
+    renderRaceDetailPage('/race/2026/20');
+
+    await waitFor(() => {
+      expect(screen.getByText('Syncing Session Telemetry')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/Lando Norris/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Refresh Telemetry/i })).toBeInTheDocument();
+    expect(screen.getByText('R20 · SYNCING')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming Race Weekend')).not.toBeInTheDocument();
+  });
+
+  it('renders syncing state when Upcoming payload has a past race date even without schedule winner', async () => {
+    const scheduleWithoutWinner = [
+      ...SCHEDULE_FIXTURE,
+      {
+        round: 20,
+        name: 'São Paulo Grand Prix',
+        location: 'São Paulo',
+        country: 'Brazil',
+        date: '2020-11-08',
+      },
+    ];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/races/2026')) {
+          return { ok: true, json: async () => scheduleWithoutWinner };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            race_info: {
+              name: 'São Paulo Grand Prix',
+              circuit: 'Autódromo José Carlos Pace',
+              location: 'São Paulo',
+              country: 'Brazil',
+              date: '2020-11-08T17:00:00',
+              round: 20,
+            },
+            status: 'Upcoming',
+            available_tabs: [],
+            message: 'This race weekend has not started yet.',
+          }),
+        };
+      }),
+    );
+
+    renderRaceDetailPage('/race/2026/20');
+
+    await waitFor(() => {
+      expect(screen.getByText('Syncing Session Telemetry')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Upcoming Race Weekend')).not.toBeInTheDocument();
+  });
+
+  it('renders emerald status pill for Completed status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/races/2026')) {
+          return { ok: true, json: async () => SCHEDULE_FIXTURE };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            ...COMPLETED_RACE_FIXTURE,
+            status: 'Completed',
+            race_info: {
+              ...COMPLETED_RACE_FIXTURE.race_info,
+              round: 20,
+              name: 'São Paulo Grand Prix',
+            },
+          }),
+        };
+      }),
+    );
+
+    renderRaceDetailPage('/race/2026/20');
+
+    await waitFor(() => {
+      expect(screen.getByText('São Paulo Grand Prix')).toBeInTheDocument();
+    });
+
+    const badge = screen.getByText('R20 · COMPLETED');
+    expect(badge.className).toContain('text-emerald-400');
   });
 });

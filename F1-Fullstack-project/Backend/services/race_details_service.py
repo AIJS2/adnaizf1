@@ -209,12 +209,12 @@ def _race_status(meta: dict, results: Any, available_tabs: list[str]) -> str:
             today = pd.Timestamp.now(tz="UTC").normalize()
             if race_day < today:
                 return "Completed"
-            if race_day > today:
-                return "Upcoming"
             if results:
                 return "Completed"
             if available_tabs:
                 return "Ongoing"
+            if race_day > today:
+                return "Upcoming"
             return "Upcoming"
         except (TypeError, ValueError, OSError):
             logging.warning("Could not parse race date %r for status", raw_date)

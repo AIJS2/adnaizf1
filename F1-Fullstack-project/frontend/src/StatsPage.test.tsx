@@ -85,4 +85,26 @@ describe('StatsPage WORM tab', () => {
     expect(within(wormCard as HTMLElement).getByRole('button', { name: /drivers \(top 10\)/i })).toBeInTheDocument();
     expect(within(wormCard as HTMLElement).getByRole('button', { name: /constructors/i })).toBeInTheDocument();
   });
+
+  it('updates summary metrics per active tab and avoids +0 GAP podium clutter', async () => {
+    renderStatsPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('summary-leader')).toHaveTextContent('Kimi Antonelli');
+    });
+
+    // Drivers summary totals: 8 + 3 + 1 = 12 wins, 14 + 8 + 6 = 28 podiums
+    expect(screen.getByTestId('summary-total-wins')).toHaveTextContent('12');
+    expect(screen.getByTestId('summary-total-podiums')).toHaveTextContent('28');
+    expect(screen.queryByText(/\+0 GAP/i)).not.toBeInTheDocument();
+
+    // Switch to Constructors tab: 11 + 2 + 2 = 15 wins, 22 + 15 + 9 = 46 podiums
+    fireEvent.click(screen.getByRole('button', { name: /constructors/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('summary-leader')).toHaveTextContent('Mercedes');
+    });
+    expect(screen.getByTestId('summary-top-points')).toHaveTextContent('578 PTS');
+    expect(screen.getByTestId('summary-total-wins')).toHaveTextContent('15');
+    expect(screen.getByTestId('summary-total-podiums')).toHaveTextContent('46');
+  });
 });

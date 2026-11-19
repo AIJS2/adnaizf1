@@ -76,4 +76,24 @@ describe('ChampionshipClinchBanner', () => {
     fireEvent.click(toggleBtn);
     expect(screen.queryByText(/Official Clinching Formula/i)).not.toBeInTheDocument();
   });
+
+  it('supports compact focused mode without rendering full dual coronation cards', () => {
+    render(
+      <ChampionshipClinchBanner
+        drivers={driversMock}
+        teams={teamsMock}
+        races={racesMock}
+        currentYear={2026}
+        activeFocus="wdc"
+        compact
+      />
+    );
+
+    expect(screen.getByText(/WDC Champion Clinched/i)).toBeInTheDocument();
+    expect(screen.getByText(/Andrea Kimi Antonelli/i)).toBeInTheDocument();
+    expect(screen.queryByText(/WCC Champion Clinched/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Mathematical Proof/i }));
+    expect(screen.getByText(/Official Clinching Formula/i)).toBeInTheDocument();
+  });
 });

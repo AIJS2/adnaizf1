@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { getDriverColor, getTeamColor } from '../data/teamData';
 import { DriverProfile, SessionResultEntry, TeamProfile } from '../types/f1';
 import { TrendingUp, Users, Factory } from 'lucide-react';
-import { safeMax, toNumber } from '../utils/data';
+import { roundPoints, safeMax, toNumber } from '../utils/data';
 import type { ChampionshipLine, ChampionshipPoint } from './ChampionshipWormCanvas';
 
 const ChampionshipWormCanvas = lazy(() => import('./ChampionshipWormCanvas'));
@@ -37,9 +37,11 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
       const data: ChampionshipPoint[] = rounds.map((round) => {
         const point: ChampionshipPoint = { name: `Round ${round}`, round };
         top10.forEach((driver) => {
-          const pointsUpToRound = sessionResults
-            .filter((r) => r.FullName === driver && r.RoundNumber <= round)
-            .reduce((sum, r) => sum + toNumber(r.Points), 0);
+          const pointsUpToRound = roundPoints(
+            sessionResults
+              .filter((r) => r.FullName === driver && r.RoundNumber <= round)
+              .reduce((sum, r) => sum + toNumber(r.Points), 0),
+          );
           point[driver] = pointsUpToRound;
         });
         return point;
@@ -63,9 +65,11 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
     const data: ChampionshipPoint[] = rounds.map((round) => {
       const point: ChampionshipPoint = { name: `Round ${round}`, round };
       allTeams.forEach((team) => {
-        const pointsUpToRound = sessionResults
-          .filter((r) => r.TeamName === team && r.RoundNumber <= round)
-          .reduce((sum, r) => sum + toNumber(r.Points), 0);
+        const pointsUpToRound = roundPoints(
+          sessionResults
+            .filter((r) => r.TeamName === team && r.RoundNumber <= round)
+            .reduce((sum, r) => sum + toNumber(r.Points), 0),
+        );
         point[team] = pointsUpToRound;
       });
       return point;
@@ -83,9 +87,9 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
 
   if (!sessionResults.length) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 bg-neutral-900/40 rounded-lg border border-neutral-800">
-        <TrendingUp className="text-neutral-600 mb-4" size={48} />
-        <h3 className="text-neutral-400 font-bold text-lg">No progression data available.</h3>
+      <div className="flex flex-col items-center justify-center p-12 pit-panel rounded-2xl">
+        <TrendingUp className="text-neutral-600 mb-4" size={44} aria-hidden="true" />
+        <h3 className="text-neutral-300 font-bold text-lg">No progression data available.</h3>
       </div>
     );
   }
@@ -93,49 +97,51 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
   const yDomainMax = Math.ceil((maxPoints || 10) / 50) * 50;
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl">
+    <div className="space-y-5 animate-fade-in">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+        <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
         <div>
-          <h2 className="text-xl md:text-2xl font-black flex items-center gap-3 tracking-tight">
-            <TrendingUp className="text-red-500" /> Championship Progression
+          <h2 className="text-xl md:text-2xl font-black flex items-center gap-3 tracking-tight uppercase font-display">
+            <TrendingUp className="text-red-500" aria-hidden="true" /> Championship Progression
           </h2>
-          <p className="text-neutral-400 text-sm mt-1">Track the points evolution race by race.</p>
+          <p className="text-neutral-400 text-xs sm:text-sm mt-1">
+            Cumulative World Championship points evolution round by round.
+          </p>
         </div>
 
-        {/* Toggle Mode */}
         <div
           role="group"
           aria-label="Championship progression view"
-          className="flex bg-neutral-950 p-1.5 rounded-md border border-neutral-800/80"
+          className="flex bg-neutral-950 p-1 rounded-lg border border-white/10"
         >
           <button
             type="button"
             aria-pressed={viewMode === 'drivers'}
             onClick={() => setViewMode('drivers')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition-ui ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
               viewMode === 'drivers'
-                ? 'bg-neutral-800 text-white shadow-md'
-                : 'text-neutral-500 hover:text-neutral-300'
+                ? 'bg-red-600 text-white'
+                : 'text-neutral-400 hover:text-white'
             }`}
           >
-            <Users size={14} /> Drivers (Top 10)
+            <Users size={14} aria-hidden="true" /> Drivers (Top 10)
           </button>
           <button
             type="button"
             aria-pressed={viewMode === 'constructors'}
             onClick={() => setViewMode('constructors')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition-ui ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
               viewMode === 'constructors'
-                ? 'bg-neutral-800 text-white shadow-md'
-                : 'text-neutral-500 hover:text-neutral-300'
+                ? 'bg-red-600 text-white'
+                : 'text-neutral-400 hover:text-white'
             }`}
           >
-            <Factory size={14} /> Constructors
+            <Factory size={14} aria-hidden="true" /> Constructors
           </button>
         </div>
       </div>
 
-      <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 md:p-8 shadow-2xl">
+      <div className="pit-panel rounded-2xl p-5 sm:p-6 md:p-8">
         <div className="h-[500px] w-full">
           <Suspense
             fallback={

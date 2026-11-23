@@ -90,8 +90,8 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
 
         <TeamCarImage
           teamName={team.name}
-          className="my-1.5 pl-1.5"
-          imgClassName="max-h-9 mx-auto"
+          className="my-1 pl-1.5"
+          imgClassName="max-h-8 mx-auto"
         />
 
         <div className="flex items-baseline justify-between gap-2 pl-1.5">

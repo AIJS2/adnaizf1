@@ -30,23 +30,24 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
 }) => {
   const shouldReduceMotion = useReducedMotion();
   const leaderPoints = drivers.length > 0 ? roundPoints(drivers[0].points) : 0;
+  const fillTowerHeight = drivers.length >= 8;
 
   return (
-    <div className="pit-panel rounded-xs p-5 sm:p-6 flex flex-col">
+    <div className={`pit-panel rounded-xs p-5 sm:p-6 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
       <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
           <span className="inline-block w-1 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
           <div>
-            <span className="pit-kicker text-neutral-400">WDC Top 7</span>
+            <span className="pit-kicker text-neutral-400 block">WDC Classification</span>
             <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">Driver Standings</h3>
           </div>
         </div>
-        <Link to="/stats" className="text-xs font-mono font-bold uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors flex items-center group">
+        <Link to="/stats" className="text-xs font-mono font-bold uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors inline-flex items-center group">
           Full Table <ChevronRight size={14} className="ml-0.5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="divide-y divide-white/[0.07]">
+      <div className={`divide-y divide-white/[0.07] ${fillTowerHeight ? 'flex-1 flex flex-col justify-between' : ''}`}>
         {drivers.map((driver, index) => {
           const logo = teamLogos[driver.team];
           const teamColor = getDriverColor(driver.name, driver.team);
@@ -75,13 +76,14 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                 delay: shouldReduceMotion ? 0 : index * 0.03,
                 ease: [0.2, 0.8, 0.2, 1],
               }}
+              className={fillTowerHeight ? 'flex-1 flex flex-col justify-center' : ''}
             >
               <Link
                 to={`/driver/${driverId}`}
-                className={`flex items-center justify-between gap-2.5 text-sm py-2.5 px-2 transition-colors group cursor-pointer ${rowBg}`}
+                className={`flex items-center justify-between gap-2.5 text-sm py-2 px-2 transition-colors group cursor-pointer ${rowBg}`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className={`font-mono font-black text-xs w-4 text-center telemetry-readout shrink-0 ${
+                  <span className={`font-mono font-black text-xs w-5 text-center telemetry-readout shrink-0 ${
                     index === 0 ? 'text-yellow-400' : index === 1 ? 'text-slate-300' : index === 2 ? 'text-amber-500' : 'text-neutral-400'
                   }`}>
                     {index + 1}
@@ -143,12 +145,12 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                     <span className="block text-[10px] font-bold text-neutral-400 leading-tight mt-0.5 tabular-nums">
                       -{formatPoints(gapToLeader)}
                     </span>
-                  ) : isChampion ? (
-                    <span className="block text-[9px] font-bold text-amber-300 uppercase tracking-wider leading-tight mt-0.5">
-                      WDC
-                    </span>
                   ) : isLeader ? (
-                    <span className="block text-[9px] font-bold text-red-400 uppercase tracking-wider leading-tight mt-0.5">
+                    <span
+                      className={`block text-[9px] font-bold uppercase tracking-wider leading-tight mt-0.5 ${
+                        isChampion ? 'text-amber-300' : 'text-red-400'
+                      }`}
+                    >
                       LEADER
                     </span>
                   ) : null}

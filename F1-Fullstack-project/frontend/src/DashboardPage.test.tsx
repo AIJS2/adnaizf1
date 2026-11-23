@@ -4,7 +4,7 @@
 // with a pre-season payload (no standings, no calendar) or with the backend
 // `{ error: ... }` envelope. Every one of those must render as an empty or
 // error state instead of throwing on a property read of a missing object.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
@@ -282,7 +282,7 @@ describe('DashboardPage next-race name/countdown sync', () => {
     expect(daysTile).toBeUndefined();
   });
 
-  it('renders unclipped champion names, unified WCC summary, and collapsible Mathematical Proof', async () => {
+  it('renders unclipped champion names and full-width Next GP hero with symmetrical WDC/WCC towers', async () => {
     const clinchedDashboard = {
       year: 2026,
       total_races: 23,
@@ -326,22 +326,21 @@ describe('DashboardPage next-race name/countdown sync', () => {
     renderDashboard();
 
     await waitFor(() => {
-      expect(screen.getAllByText('Andrea Kimi Antonelli').length).toBeGreaterThan(0);
+      const heroH1 = Array.from(document.querySelectorAll('h1'))
+        .some((h) => h.textContent === 'Las Vegas Grand Prix');
+      expect(heroH1).toBe(true);
     });
 
-    // Full unclipped champion & challenger names + WDC/WCC clinched markers
-    expect(screen.getByText('WORLD CHAMPION')).toBeInTheDocument();
-    expect(screen.getByText("Constructors' Champion")).toBeInTheDocument();
+    expect(screen.queryByLabelText('World Championship Command Tower')).toBeNull();
+    expect(screen.getByText('WDC Classification')).toBeInTheDocument();
+    expect(screen.getByText('WCC Classification')).toBeInTheDocument();
+    expect(screen.getAllByText('Andrea Kimi Antonelli').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Max Verstappen').length).toBeGreaterThan(0);
+    expect(screen.getByText('WDC')).toBeInTheDocument();
+    expect(screen.getByText('WCC')).toBeInTheDocument();
     expect(screen.getAllByText('390').length).toBeGreaterThan(0);
     expect(screen.getAllByText('652').length).toBeGreaterThan(0);
-    expect(screen.getByText(/\+111 PTS/)).toBeInTheDocument();
-
-    // Proof drawer starts collapsed and expands on click with exact 75 PTS WDC ceiling
-    const proofToggle = screen.getByRole('button', { name: /mathematical proof/i });
-    expect(proofToggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(proofToggle);
-    expect(proofToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText(/Clinched \(\+111 > 75\)/)).toBeInTheDocument();
-    expect(screen.getByText(/3 GPs/i)).toBeInTheDocument();
+    expect(screen.getByText('-111')).toBeInTheDocument();
+    expect(screen.getByText('Circuit Map')).toBeInTheDocument();
   });
 });

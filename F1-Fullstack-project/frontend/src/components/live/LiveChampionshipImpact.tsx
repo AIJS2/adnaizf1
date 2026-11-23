@@ -440,15 +440,8 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
     <section
       aria-label="Live World Championship Impact"
       data-testid="live-championship-impact"
-      className="pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden"
+      className="bg-[#0b0d10] border border-white/10 rounded-xs p-4 sm:p-5 relative overflow-hidden"
     >
-      <div
-        className={`h-0.5 w-full absolute top-0 left-0 right-0 ${
-          isClinched ? 'bg-amber-400' : 'bg-red-600'
-        }`}
-        aria-hidden="true"
-      />
-
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
           <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-1.5">
@@ -461,7 +454,7 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
         <div
           role="group"
           aria-label="Championship live impact view"
-          className="inline-flex bg-neutral-950 border border-white/10 p-0.5 rounded-md shrink-0"
+          className="inline-flex bg-[#08090b] border border-white/10 p-0.5 rounded-xs shrink-0"
         >
           <button
             type="button"
@@ -489,10 +482,10 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
       {/* Live Title Status Pill */}
       {hasBaselineStandings && rows.length >= 2 && (
         <div
-          className={`mb-3 rounded-lg border px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono telemetry-readout ${
+          className={`mb-3 rounded-xs border px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono telemetry-readout ${
             isClinched
               ? 'bg-amber-500/10 border-amber-400/35 text-amber-200'
-              : 'bg-neutral-950 border-white/10 text-neutral-300'
+              : 'bg-[#08090b] border-white/10 text-neutral-300'
           }`}
         >
           <span className="inline-flex items-center gap-1.5 font-bold truncate">
@@ -514,7 +507,7 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
       )}
 
       {/* Top 5 Provisional Table */}
-      <div className="space-y-1.5">
+      <div className="divide-y divide-white/[0.07] border-y border-white/10">
         {rows.map((row) => {
           const barColor =
             view === 'wdc'
@@ -527,12 +520,12 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
           const rowContent = (
             <>
               <span
-                className="absolute left-0 top-0 bottom-0 w-1"
+                className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-xs"
                 style={{ backgroundColor: barColor }}
                 aria-hidden="true"
               />
 
-              <div className="flex items-center gap-2 pl-1.5 min-w-0">
+              <div className="flex items-center gap-2 pl-2 min-w-0">
                 <span className="w-5 font-mono text-[11px] font-black text-neutral-300 telemetry-readout shrink-0">
                   P{row.provisionalRank}
                 </span>
@@ -589,10 +582,8 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectDriver?.(upperCode)}
-                className={`w-full text-left rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
-                  isSelected
-                    ? 'border-red-500/75 bg-red-600/15'
-                    : 'border-white/10 bg-neutral-950/85 hover:border-white/25 hover:bg-neutral-900'
+                className={`w-full text-left px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                  isSelected ? 'bg-red-600/15' : 'hover:bg-white/[0.03]'
                 }`}
               >
                 {rowContent}
@@ -603,7 +594,7 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
           return (
             <div
               key={row.id}
-              className="rounded-lg border border-white/10 bg-neutral-950/85 px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden"
+              className="px-2.5 py-2 flex items-center justify-between gap-2 relative overflow-hidden"
             >
               {rowContent}
             </div>

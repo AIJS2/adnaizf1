@@ -128,14 +128,14 @@ const formatAudioTime = (seconds: number) => {
 
 // Inline Error State
 const InlineErrorState = ({ error, onRetry }: { error: string; onRetry: () => void }) => (
-  <div className="flex flex-col items-center justify-center p-8 bg-neutral-900/50 border border-red-900/30 rounded-md">
+  <div className="flex flex-col items-center justify-center p-6 bg-[#08090b] border border-red-900/40 rounded-xs">
     <AlertCircle className="text-red-500 mb-3" size={32} />
     <h3 className="text-lg font-bold text-white mb-2">Failed to Load Team Radio</h3>
     <p className="text-neutral-400 text-sm mb-4 text-center">{error}</p>
     <button
       type="button"
       onClick={onRetry}
-      className="flex items-center gap-2 px-4 py-2 bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 rounded-lg transition-ui"
+      className="flex items-center gap-2 px-4 py-2 bg-red-600/20 text-red-400 hover:bg-red-600 hover:text-white border border-red-500/30 rounded-xs transition-ui"
     >
       <RefreshCw size={16} /> Try Again
     </button>
@@ -144,7 +144,7 @@ const InlineErrorState = ({ error, onRetry }: { error: string; onRetry: () => vo
 
 // Empty State
 const EmptyState = ({ title, description }: { title: string; description: string }) => (
-  <div className="flex flex-col items-center justify-center p-12 bg-neutral-900/30 border border-neutral-800 rounded-md text-center">
+  <div className="flex flex-col items-center justify-center p-8 bg-[#08090b] border border-white/10 rounded-xs text-center">
     <Search className="text-neutral-600 mb-4" size={40} />
     <h3 className="text-xl font-bold text-neutral-300 mb-2">{title}</h3>
     <p className="text-neutral-500 text-sm">{description}</p>
@@ -154,7 +154,7 @@ const EmptyState = ({ title, description }: { title: string; description: string
 // Paywall / unavailable state. Same copy as the live-timing table so both
 // panels explain the missing paid feed instead of looking silently broken.
 const UnavailableState = () => (
-  <div className="flex flex-col items-center justify-center p-12 bg-amber-950/20 border border-amber-900/30 rounded-md text-center">
+  <div className="flex flex-col items-center justify-center p-8 bg-amber-950/15 border border-amber-500/30 rounded-xs text-center">
     <Radio className="text-amber-400 mb-4" size={40} />
     <h3 className="text-xl font-black uppercase tracking-widest text-amber-300 mb-2">
       {LIVE_TIMING_UNAVAILABLE_TITLE}
@@ -168,7 +168,7 @@ const UnavailableState = () => (
 const RadioSkeleton = () => (
   <div className="space-y-3">
     {[1, 2, 3].map(i => (
-      <div key={i} className="h-20 bg-neutral-900/60 border border-neutral-800 rounded-md motion-safe:animate-pulse"></div>
+      <div key={i} className="h-20 bg-neutral-900/60 border border-neutral-800 rounded-xs motion-safe:animate-pulse"></div>
     ))}
   </div>
 );
@@ -326,7 +326,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
   const teamColor = meta ? getDriverColor(meta.code, meta.team) : '#EF4444';
 
   return (
-    <div className="flex items-center gap-4 p-4 bg-neutral-900/90 border border-neutral-800 rounded-md hover:border-neutral-700 transition-ui shadow-md group">
+    <div className="flex items-center gap-3.5 py-3 px-2 hover:bg-white/[0.02] transition-colors group">
       <audio
         ref={audioRef}
         preload="none"
@@ -345,26 +345,26 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
         }}
       />
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         <button
           type="button"
           onClick={togglePlay}
           disabled={hasError}
           aria-label={isPlaying ? 'Pause team radio' : 'Play team radio'}
-          className={`w-12 h-12 shrink-0 flex items-center justify-center rounded-xl transition-ui shadow-lg ${
+          className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-xs border transition-colors ${
             hasError
-              ? 'bg-neutral-800 text-neutral-600 cursor-not-allowed'
+              ? 'border-white/10 bg-neutral-900 text-neutral-600 cursor-not-allowed'
               : isPlaying
-              ? 'bg-red-600 text-white ring-2 ring-red-500/50 scale-105'
-              : 'bg-neutral-800 hover:bg-red-600 text-white'
+              ? 'border-red-500 bg-red-600 text-white'
+              : 'border-white/15 bg-neutral-900 hover:bg-red-600 hover:border-red-500 text-white cursor-pointer'
           }`}
         >
           {hasError ? (
-            <AlertCircle size={20} />
+            <AlertCircle size={18} />
           ) : isPlaying ? (
-            <Pause size={20} className="fill-current" />
+            <Pause size={18} className="fill-current" />
           ) : (
-            <Play size={20} className="fill-current ml-0.5" />
+            <Play size={18} className="fill-current ml-0.5" />
           )}
         </button>
 
@@ -374,7 +374,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           onClick={cyclePlaybackRate}
           disabled={hasError}
           aria-label={`Playback speed ${playbackRate}x`}
-          className="w-12 h-8 shrink-0 flex items-center justify-center rounded-md bg-neutral-800 hover:bg-neutral-700 text-white text-[11px] font-bold font-mono transition-ui disabled:opacity-30 cursor-pointer"
+          className="w-10 h-7 shrink-0 flex items-center justify-center rounded-xs border border-white/10 bg-neutral-900 hover:border-white/25 text-white text-[10px] font-bold font-mono transition-colors disabled:opacity-30 cursor-pointer"
           title="Cycle playback speed"
         >
           {playbackRate}x
@@ -390,11 +390,11 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
               teamColor={teamColor}
               variant="avatar"
               decorative
-              className="w-9 h-9 shrink-0 ring-1 ring-white/15"
+              className="w-8 h-8 shrink-0 ring-1 ring-white/15"
             />
             {/* Driver Number Badge with Team Color */}
             <span
-              className="font-mono text-xs font-black px-2 py-0.5 rounded-sm border shrink-0"
+              className="font-mono text-xs font-black px-2 py-0.5 rounded-xs border shrink-0"
               style={{
                 borderColor: `${teamColor}60`,
                 backgroundColor: `${teamColor}18`,
@@ -414,13 +414,13 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           <div className="flex items-center gap-2 shrink-0">
             {/* Waveform Equalizer Animation */}
             {isPlaying && (
-              <div className="flex items-center gap-1.5 bg-red-950/40 border border-red-500/30 rounded-sm px-1.5 py-0.5" title="Transmission Active">
+              <div className="flex items-center gap-1.5 bg-red-950/40 border border-red-500/30 rounded-xs px-1.5 py-0.5" title="Transmission Active">
                 <Radio size={11} className="text-red-400" />
                 <div className="flex items-end gap-0.5 h-3">
-                  <span className="w-1 rounded-full bg-red-500 motion-safe:animate-pulse h-2" style={{ animationDuration: '450ms' }} />
-                  <span className="w-1 rounded-full bg-red-400 motion-safe:animate-pulse h-3" style={{ animationDuration: '300ms' }} />
-                  <span className="w-1 rounded-full bg-red-500 motion-safe:animate-pulse h-1.5" style={{ animationDuration: '550ms' }} />
-                  <span className="w-1 rounded-full bg-red-400 motion-safe:animate-pulse h-2.5" style={{ animationDuration: '350ms' }} />
+                  <span className="w-0.5 rounded-none bg-red-500 motion-safe:animate-pulse h-2" style={{ animationDuration: '450ms' }} />
+                  <span className="w-0.5 rounded-none bg-red-400 motion-safe:animate-pulse h-3" style={{ animationDuration: '300ms' }} />
+                  <span className="w-0.5 rounded-none bg-red-500 motion-safe:animate-pulse h-1.5" style={{ animationDuration: '550ms' }} />
+                  <span className="w-0.5 rounded-none bg-red-400 motion-safe:animate-pulse h-2.5" style={{ animationDuration: '350ms' }} />
                 </div>
               </div>
             )}
@@ -441,11 +441,11 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           aria-valuenow={Math.round(currentTime)}
           onClick={handleProgressSeek}
           onKeyDown={handleSliderKeyDown}
-          className="h-2.5 w-full bg-neutral-800 rounded-full overflow-hidden cursor-pointer relative group/bar focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+          className="h-1.5 w-full bg-white/10 rounded-none overflow-hidden cursor-pointer relative group/bar focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
           title="Click or use arrow keys to seek"
         >
           <div
-            className="h-full bg-linear-to-r from-red-600 to-red-500 rounded-full transition-ui duration-100 ease-linear"
+            className="h-full bg-red-600 rounded-none transition-[width] duration-100 ease-linear"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -460,7 +460,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
 };
 
 const RadioList = ({ items }: { items: TeamRadioItem[] }) => (
-  <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
+  <div className="divide-y divide-white/[0.07] border-t border-white/10 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
     <AnimatePresence mode="popLayout">
       {items.map((item) => (
         <motion.div
@@ -622,37 +622,40 @@ export default function TeamRadioSection({
   }
 
   return (
-    <section className="w-full bg-neutral-950 p-6 rounded-lg border border-neutral-800 shadow-xl">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
-          <h2 className="text-2xl font-black italic uppercase flex items-center gap-2 text-white">
-            <Volume2 className="text-red-500" /> Team <span className="text-red-500">Radio</span>
-            {isLiveFeed && (
-              <span className="ml-1 px-2 py-0.5 text-[10px] font-black tracking-widest bg-red-600/20 border border-red-500/40 text-red-400 rounded-xs uppercase motion-safe:animate-pulse">
-                Live
-              </span>
-            )}
-          </h2>
-          <p className="text-sm text-neutral-400">
-            {isLiveFeed
-              ? 'Live radio from the official timing feed'
-              : isCachedFallback
-                ? 'Latest SignalR captures (OpenF1 fallback)'
-                : 'Live communication from the pit wall'}
-          </p>
+    <section className="w-full bg-[#0b0d10] p-4 sm:p-5 rounded-xs border border-white/10">
+      <div className="flex flex-col gap-3 mb-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2">
+              <Volume2 className="text-red-500" size={14} aria-hidden="true" />
+              <span>Team Radio</span>
+              {isLiveFeed && (
+                <span className="ml-1 px-1.5 py-0.5 text-[9px] font-black tracking-widest bg-red-600/20 border border-red-500/40 text-red-400 rounded-xs uppercase motion-safe:animate-pulse">
+                  Live
+                </span>
+              )}
+            </h2>
+            <p className="text-[10px] font-mono text-neutral-400 mt-0.5">
+              {isLiveFeed
+                ? 'Live radio from the official timing feed'
+                : isCachedFallback
+                  ? 'Latest SignalR captures (OpenF1 fallback)'
+                  : 'Live communication from the pit wall'}
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Session Toggle */}
-          <div role="group" aria-label="Radio session source" className="flex bg-neutral-900 border border-neutral-800 rounded-lg p-1">
+          <div role="group" aria-label="Radio session source" className="flex bg-[#08090b] border border-white/10 rounded-xs p-0.5">
             <button
               type="button"
               aria-pressed={sessionFilter === 'latest'}
               onClick={() => handleSessionChange('latest')}
-              className={`min-h-8 px-3 py-1.5 text-xs font-bold rounded-md transition-ui cursor-pointer ${
+              className={`min-h-8 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${
                 sessionFilter === 'latest'
-                  ? 'bg-red-600 text-white shadow-md'
-                  : 'text-neutral-300 hover:text-white'
+                  ? 'bg-red-600 text-white'
+                  : 'text-neutral-400 hover:text-white'
               }`}
             >
               Live Race
@@ -661,10 +664,10 @@ export default function TeamRadioSection({
               type="button"
               aria-pressed={sessionFilter === 'previous'}
               onClick={() => handleSessionChange('previous')}
-              className={`min-h-8 px-3 py-1.5 text-xs font-bold rounded-md transition-ui cursor-pointer ${
+              className={`min-h-8 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${
                 sessionFilter === 'previous'
-                  ? 'bg-neutral-700 text-white shadow-md'
-                  : 'text-neutral-300 hover:text-white'
+                  ? 'bg-neutral-800 text-white'
+                  : 'text-neutral-400 hover:text-white'
               }`}
             >
               Previous
@@ -675,7 +678,7 @@ export default function TeamRadioSection({
             aria-label="Filter radio by driver"
             value={driverFilter}
             onChange={(e) => setDriverFilter(e.target.value)}
-            className="bg-neutral-900 border border-neutral-800 text-sm rounded-lg px-3 py-2 text-white focus:outline-hidden focus:border-red-500 font-medium"
+            className="bg-[#08090b] border border-white/10 text-xs font-mono rounded-xs px-2.5 py-1.5 text-white focus:outline-hidden focus:border-red-500"
           >
             <option value="all">All Drivers ({availableDriverNumbers.length})</option>
             {availableDriverNumbers.map((num) => {
@@ -692,7 +695,7 @@ export default function TeamRadioSection({
 
       <div>
         {(isCachedFallback || (error && hasLiveRadio)) && (
-          <div className="mb-3 rounded-md border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-200/80">
+          <div className="mb-3 rounded-xs border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-200/80">
             {isCachedFallback
               ? 'SignalR cache: OpenF1 is currently unavailable.'
               : 'Radio relay unreachable: showing latest SignalR captures.'}

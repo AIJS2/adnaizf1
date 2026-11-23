@@ -301,3 +301,144 @@ def clean_nans(obj: Any) -> Any:
     except (TypeError, ValueError):
         pass
     return obj
+
+
+def _event_field(event: Any, key: str, default: Any = None) -> Any:
+    if event is None:
+        return default
+    if hasattr(event, "get"):
+        try:
+            val = event.get(key, default)
+            return val
+        except Exception:
+            pass
+    try:
+        return event[key]
+    except Exception:
+        return default
+
+
+def format_utc_iso(value: Any) -> Optional[str]:
+    """Normalize a date/timestamp value to an ISO-8601 UTC string ending in 'Z'."""
+    if value is None:
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if isinstance(value, str) and not value.strip():
+        return None
+    ts = pd.to_datetime(value, utc=True, errors="coerce")
+    if pd.isna(ts):
+        return None
+    return ts.isoformat().replace("+00:00", "Z")
+
+
+def classify_event_status(
+    event: Any, now_utc: Optional[pd.Timestamp] = None
+) -> str:
+    """Classify an F1 event as Upcoming, Ongoing, or Finished in UTC.
+
+    Uses Session1..Session5 UTC timestamps (with a 3h race window) so night
+    races whose UTC race date is tomorrow (e.g. Las Vegas) or finished earlier
+    today transition accurately instead of following calendar day boundaries.
+    """
+    now = (
+        pd.to_datetime(now_utc, utc=True)
+        if now_utc is not None
+        else pd.Timestamp.now(tz="UTC")
+    )
+    session_times: list[pd.Timestamp] = []
+    race_start: Optional[pd.Timestamp] = None
+
+    for i in range(1, 6):
+        s_name = str(_event_field(event, f"Session{i}", "") or "").strip().lower()
+        raw_ts = _event_field(event, f"Session{i}DateUtc", None)
+        if raw_ts is None or (isinstance(raw_ts, str) and not raw_ts.strip()):
+            continue
+        parsed = pd.to_datetime(raw_ts, utc=True, errors="coerce")
+        if pd.isna(parsed):
+            continue
+        session_times.append(parsed)
+        if s_name == "race" or (i == 5 and race_start is None):
+            race_start = parsed
+
+    # Also support dict payloads that already unpacked fp1_date / quali_date / sprint_date
+    for key in ("fp1_date", "fp2_date", "fp3_date", "quali_date", "sprint_date"):
+        raw_ts = _event_field(event, key, None)
+        if raw_ts is not None and not (isinstance(raw_ts, str) and not raw_ts.strip()):
+            parsed = pd.to_datetime(raw_ts, utc=True, errors="coerce")
+            if pd.notna(parsed):
+                session_times.append(parsed)
+
+    weekend_start = min(session_times) if session_times else None
+
+    if race_start is not None:
+        race_end = race_start + pd.Timedelta(hours=3)
+        if now >= race_end:
+            return "Finished"
+        if weekend_start is not None and now >= weekend_start:
+            return "Ongoing"
+        if now >= race_start:
+            return "Ongoing"
+        return "Upcoming"
+
+    # Fallback when no Session*DateUtc exists (e.g. legacy or minimal schedule rows)
+    raw_event_date = _event_field(event, "EventDate", None) or _event_field(event, "date", None)
+    event_ts = (
+        pd.to_datetime(raw_event_date, utc=True, errors="coerce")
+        if raw_event_date is not None
+        else pd.NaT
+    )
+    if pd.isna(event_ts):
+        return "Upcoming"
+
+    today = now.normalize()
+    event_day = event_ts.normalize()
+    if weekend_start is not None and now >= weekend_start and event_day >= today:
+        return "Ongoing"
+    if event_day < today:
+        return "Finished"
+    if event_day == today:
+        return "Ongoing"
+    return "Upcoming"
+
+
+_SESSION_CODE_TO_NAMES: dict[str, tuple[str, ...]] = {
+    "R": ("race",),
+    "Q": ("qualifying",),
+    "S": ("sprint",),
+    "Sprint": ("sprint",),
+    "SQ": ("sprint qualifying", "sprint shootout"),
+    "FP1": ("practice 1", "fp1"),
+    "FP2": ("practice 2", "fp2"),
+    "FP3": ("practice 3", "fp3"),
+}
+
+
+def session_has_started(
+    event: Any, session_code: str, now_utc: Optional[pd.Timestamp] = None
+) -> bool:
+    """True unless the schedule explicitly places this session in the future."""
+    wanted = _SESSION_CODE_TO_NAMES.get(session_code, ())
+    if not wanted:
+        return True
+    now = (
+        pd.to_datetime(now_utc, utc=True)
+        if now_utc is not None
+        else pd.Timestamp.now(tz="UTC")
+    )
+    for i in range(1, 6):
+        s_name = str(_event_field(event, f"Session{i}", "") or "").strip().lower()
+        if s_name in wanted:
+            raw_ts = _event_field(event, f"Session{i}DateUtc", None) or _event_field(
+                event, f"Session{i}Date", None
+            )
+            if raw_ts is None or (isinstance(raw_ts, str) and not raw_ts.strip()):
+                return True
+            parsed = pd.to_datetime(raw_ts, utc=True, errors="coerce")
+            if pd.isna(parsed):
+                return True
+            return bool(parsed <= now)
+    return True

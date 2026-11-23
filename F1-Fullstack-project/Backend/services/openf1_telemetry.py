@@ -153,6 +153,8 @@ def _frame_from_rows(
     location_rows: list[dict[str, Any]],
     round_number: Optional[int] = None,
     circuit: Optional[str] = None,
+    lap_start: Optional[datetime] = None,
+    lap_duration: Optional[float] = None,
 ) -> Optional[pd.DataFrame]:
     """Turn OpenF1 samples into the FastF1-shaped car-channel frame."""
     car = pd.DataFrame(car_rows or [])
@@ -166,6 +168,12 @@ def _frame_from_rows(
     if car.empty:
         return None
 
+    rpm_series = (
+        pd.to_numeric(car["rpm"], errors="coerce")
+        if "rpm" in car.columns
+        else pd.Series(np.nan, index=car.index, dtype=float)
+    )
+
     frame = pd.DataFrame(
         {
             "ts": car["ts"],
@@ -174,9 +182,10 @@ def _frame_from_rows(
             "Brake": pd.to_numeric(car["brake"], errors="coerce"),
             "nGear": pd.to_numeric(car["n_gear"], errors="coerce"),
             "DRS": pd.to_numeric(car.get("drs"), errors="coerce"),
+            "RPM": rpm_series,
         }
     )
-    frame = frame.dropna(subset=["Speed"])
+    frame = frame.dropna(subset=["Speed"]).reset_index(drop=True)
     if frame.empty:
         return None
 
@@ -198,33 +207,54 @@ def _frame_from_rows(
                     tolerance=pd.Timedelta("2s"),
                 )
 
-    frame["Time"] = frame["ts"] - frame["ts"].iloc[0]
+    if lap_start is not None:
+        start_ts = pd.Timestamp(lap_start)
+        if start_ts.tzinfo is None:
+            start_ts = start_ts.tz_localize("UTC")
+        else:
+            start_ts = start_ts.tz_convert("UTC")
+        frame["Time"] = frame["ts"] - start_ts
+        lead_dt = float(np.clip(frame["Time"].iloc[0].total_seconds(), 0.0, 2.0))
+    else:
+        frame["Time"] = frame["ts"] - frame["ts"].iloc[0]
+        lead_dt = 0.0
 
-    # OpenF1 has no Distance channel: integrate speed over time. The trapezoid
-    # rule is accurate at these sample rates; the 2s cap stops a dropped
-    # connection from inventing a straight line worth of distance.
+    # OpenF1 has no Distance channel: integrate speed over time INCLUDING the
+    # leading gap (lap_start -> first sample) and trailing gap (last sample ->
+    # lap_end) so drivers whose telemetry ticks land at different sub-second
+    # phases stay aligned to true track meters.
     elapsed = frame["Time"].dt.total_seconds()
     step = elapsed.diff().fillna(0.0).clip(lower=0.0, upper=2.0)
     previous_speed = frame["Speed"].shift(1).fillna(frame["Speed"])
-    frame["Distance"] = ((frame["Speed"] + previous_speed) / 2.0 / 3.6 * step).cumsum()
+    speed_vals = frame["Speed"].clip(lower=0.0)
+    prev_vals = previous_speed.clip(lower=0.0)
+    seg_dist = ((speed_vals + prev_vals) / 2.0 / 3.6 * step).cumsum()
+    d0 = (float(speed_vals.iloc[0]) / 3.6) * lead_dt
+    frame["Distance"] = d0 + seg_dist
+
+    tail_dt = 0.0
+    if lap_duration is not None and float(lap_duration) > 0:
+        last_elapsed = float(elapsed.iloc[-1])
+        tail_dt = float(np.clip(float(lap_duration) - last_elapsed, 0.0, 2.0))
+        frame.attrs["lap_duration"] = float(lap_duration)
+
+    total_lap_dist = float(frame["Distance"].iloc[-1]) + (float(speed_vals.iloc[-1]) / 3.6) * tail_dt
+    frame.attrs["lap_total_distance"] = float(total_lap_dist)
 
     # The merge_asof nearest-step leaves X/Y as repeated values (not NaN),
     # so a plain .interpolate() call has nothing to fill. Use canonical circuit
     # geometry (or a closed parametric B-spline) to produce a smooth circuit outline.
     if {"X", "Y"}.issubset(frame.columns) and "Distance" in frame.columns:
-        if round_number:
+        if round_number and total_lap_dist > 0:
             dist = frame["Distance"].values.astype(float, copy=False)
-            d_min = np.nanmin(dist)
-            d_max = np.nanmax(dist)
-            if d_max > d_min:
-                norm_d = (dist - d_min) / (d_max - d_min)
-                coords = interpolate_canonical_coords(
-                    round_number, norm_d, location=circuit
-                )
-                if coords is not None:
-                    frame["X"] = coords[0]
-                    frame["Y"] = coords[1]
-                    return frame
+            norm_d = np.clip(dist / total_lap_dist, 0.0, 1.0)
+            coords = interpolate_canonical_coords(
+                round_number, norm_d, location=circuit
+            )
+            if coords is not None:
+                frame["X"] = coords[0]
+                frame["Y"] = coords[1]
+                return frame
         frame = apply_smoothed_position(frame)
 
     return frame
@@ -333,11 +363,14 @@ def collect(
                 or []
             )
 
+        lap_dur = float(target["lap_duration"])
         frame = _frame_from_rows(
             car_rows,
             location_rows,
             round_number=round_number,
             circuit=circuit,
+            lap_start=start,
+            lap_duration=lap_dur,
         )
         if frame is None or frame.empty or len(frame) < 5:
             missing[drv] = "OpenF1 has no car telemetry for this driver's lap."
@@ -349,17 +382,23 @@ def collect(
             if not moving.empty
             else round(float(frame["Speed"].min()), 1)
         )
+        raw_lap_no = target.get("lap_number")
+        try:
+            lap_no = int(raw_lap_no) if raw_lap_no is not None else None
+        except (TypeError, ValueError):
+            lap_no = None
         frames.append(
             (
                 drv,
                 {
                     "name": str(entry.get("full_name") or drv).title(),
                     "team": entry.get("team_name") or "",
-                    "lap_time": _format_lap_time(float(target["lap_duration"])),
+                    "lap_number": lap_no,
+                    "lap_time": _format_lap_time(lap_dur),
                     "compound": _compound_for(
                         stints,
                         number,
-                        target.get("lap_number"),
+                        raw_lap_no,
                     ),
                     "max_speed": round(float(frame["Speed"].max()), 1),
                     "min_speed": min_speed,

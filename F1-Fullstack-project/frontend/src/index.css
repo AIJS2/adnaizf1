@@ -366,6 +366,14 @@ textarea:focus-visible {
   background-color: var(--color-neutral-500);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ===== Motion ===== */
 @keyframes fadeInUp {
   from {

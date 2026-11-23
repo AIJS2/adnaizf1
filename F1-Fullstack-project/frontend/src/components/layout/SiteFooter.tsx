@@ -6,11 +6,13 @@ import {
   BookOpen,
   Calculator,
   Database,
+  Factory,
   Flag,
   Github,
   Grid3X3,
   Radio,
   Trophy,
+  User,
   Zap,
 } from 'lucide-react';
 import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
@@ -25,6 +27,8 @@ const navigationLinks: FooterLink[] = [
   { to: '/dashboard', label: 'Race Dashboard', icon: Activity },
   { to: '/races', label: 'Race Calendar', icon: Flag },
   { to: '/stats', label: 'Championship', icon: Trophy },
+  { to: '/drivers', label: 'Drivers Grid', icon: User },
+  { to: '/teams', label: 'Teams & Cars', icon: Factory },
   { to: '/compare', label: 'Driver Compare', icon: Database },
 ];
 

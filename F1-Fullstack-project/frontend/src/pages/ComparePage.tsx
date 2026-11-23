@@ -9,6 +9,9 @@ import {
   BarChart3, Minus, Crosshair, Ban, RefreshCw
 } from 'lucide-react';
 import EmptyState from '../components/ui/EmptyState';
+import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
+import { CountryFlag } from '../components/ui/CountryFlag';
+import { getDriverBio } from '../data/driverBio';
 import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
 import { fetchChampionship, fetchDriverProfile } from '../services/api';
 import type { ChampionshipPayload, DriverProfilePayload } from '../services/api';
@@ -172,6 +175,14 @@ const DriverSelector = ({
       >
         {selectedDriver ? (
           <div className="flex items-center gap-3 min-w-0">
+            <DriverPortrait
+              codeOrName={selectedDriver.abbreviation || selectedDriver.name}
+              name={selectedDriver.name}
+              teamColor={accentColor}
+              variant="avatar"
+              decorative
+              className="w-7 h-7 shrink-0 ring-1 ring-white/15"
+            />
             {selectedDriver.driverNumber && (
               <span className="font-mono text-xs font-black px-1.5 py-0.5 rounded-sm bg-neutral-800 text-neutral-300 border border-neutral-700">
                 #{selectedDriver.driverNumber}
@@ -265,8 +276,16 @@ const DriverSelector = ({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="w-2 h-6 rounded-full shrink-0"
+                      className="w-1.5 h-6 rounded-full shrink-0"
                       style={{ backgroundColor: teamCol }}
+                    />
+                    <DriverPortrait
+                      codeOrName={driver.abbreviation || driver.name}
+                      name={driver.name}
+                      teamColor={teamCol}
+                      variant="avatar"
+                      decorative
+                      className="w-7 h-7 shrink-0 ring-1 ring-white/15"
                     />
                     {driver.driverNumber && (
                       <span className="font-mono text-[11px] text-neutral-400 w-6">
@@ -500,6 +519,13 @@ const ComparePage = () => {
       d2Color = '#FACC15'; // Yellow/gold for teammate distinction fallback
     }
   }
+
+  const d1Bio = driver1
+    ? (getDriverBio(driver1.abbreviation || driver1.name) ?? getDriverBio(driver1.name))
+    : null;
+  const d2Bio = driver2
+    ? (getDriverBio(driver2.abbreviation || driver2.name) ?? getDriverBio(driver2.name))
+    : null;
 
   const metrics: StatMetric[] = useMemo(() => {
     if (!driver1 || !driver2) return [];
@@ -867,34 +893,76 @@ const ComparePage = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-4 relative z-10">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2.5 mb-1.5">
-                      {teamLogos[driver1.team] && <img src={teamLogos[driver1.team]} alt={driver1.team} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 ${getTeamLogoToneClass(driver1.team)}`} />}
-                      <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 truncate">{driver1.team}</span>
-                      <span className="font-mono text-xs font-bold bg-neutral-900 border border-white/10 px-2 py-0.5 rounded-sm text-neutral-300 flex items-center gap-0.5">
-                        <Hash size={10} />{driver1.driverNumber}
-                      </span>
+                <div className="flex items-end justify-between gap-3 relative z-10">
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        {d1Bio?.countryCode && (
+                          <CountryFlag
+                            code={d1Bio.countryCode}
+                            className="w-4 h-3 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                          />
+                        )}
+                        {teamLogos[driver1.team] && (
+                          <img
+                            src={teamLogos[driver1.team]}
+                            alt={driver1.team}
+                            width={18}
+                            height={18}
+                            className={`h-4 w-auto object-contain opacity-90 ${getTeamLogoToneClass(driver1.team)}`}
+                          />
+                        )}
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 truncate">{driver1.team}</span>
+                        <span className="font-mono text-xs font-bold bg-neutral-900 border border-white/10 px-2 py-0.5 rounded-sm text-neutral-300 flex items-center gap-0.5">
+                          <Hash size={10} />{driver1.driverNumber}
+                        </span>
+                      </div>
+                      <Link to={`/driver/${driver1.id}`} className="block group-hover:text-red-400 transition-colors">
+                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase italic truncate">{driver1.name}</h2>
+                      </Link>
                     </div>
-                    <Link to={`/driver/${driver1.id}`} className="block group-hover:text-red-400 transition-colors">
-                      <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase italic truncate">{driver1.name}</h2>
-                    </Link>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="bg-neutral-950/90 border border-white/10 px-3 py-1.5 rounded-lg text-center">
+                        <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold block">RANK</span>
+                        <span className="text-lg font-black font-mono text-white telemetry-readout">P{driver1.position}</span>
+                      </div>
+                      <div className="bg-neutral-950/90 border border-white/10 px-3 py-1.5 rounded-lg text-center">
+                        <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold block">PTS</span>
+                        <span className="text-lg font-black font-mono telemetry-readout" style={{ color: d1Color }}>{driver1.points}</span>
+                      </div>
+                      <div className="bg-neutral-950/90 border border-white/10 px-3 py-1.5 rounded-lg text-center">
+                        <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold block">WINS</span>
+                        <span className="text-lg font-black font-mono text-white telemetry-readout">{driver1.wins}</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="bg-neutral-950/90 border border-white/10 px-3 py-2 rounded-lg text-center">
-                      <span className="text-[9px] text-neutral-500 uppercase font-mono font-bold block">RANK</span>
-                      <span className="text-xl font-black font-mono text-white telemetry-readout">P{driver1.position}</span>
-                    </div>
-                    <div className="bg-neutral-950/90 border border-white/10 px-3 py-2 rounded-lg text-center">
-                      <span className="text-[9px] text-neutral-500 uppercase font-mono font-bold block">PTS</span>
-                      <span className="text-xl font-black font-mono telemetry-readout" style={{ color: d1Color }}>{driver1.points}</span>
-                    </div>
-                    <div className="bg-neutral-950/90 border border-white/10 px-3 py-2 rounded-lg text-center">
-                      <span className="text-[9px] text-neutral-500 uppercase font-mono font-bold block">WINS</span>
-                      <span className="text-xl font-black font-mono text-white telemetry-readout">{driver1.wins}</span>
-                    </div>
+                  <div
+                    className="w-24 h-28 sm:w-28 sm:h-32 shrink-0 relative overflow-hidden flex items-end justify-center rounded-xl border border-white/5 bg-[#08090b]/60"
+                    style={{
+                      backgroundImage: `radial-gradient(circle at 50% 45%, ${d1Color}33, transparent 72%)`,
+                    }}
+                  >
+                    <DriverPortrait
+                      codeOrName={driver1.abbreviation || driver1.name}
+                      name={driver1.name}
+                      teamColor={d1Color}
+                      variant="cutout"
+                      pose="right"
+                      className="relative z-10 w-full h-full"
+                      imgClassName="w-full h-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-8 z-20 bg-linear-to-t from-neutral-950/95 via-neutral-950/50 to-transparent"
+                    />
                   </div>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 relative z-10">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 truncate">{driver1.team}</span>
+                  <TeamCarImage teamName={driver1.team} className="w-32 sm:w-40" imgClassName="max-h-10 object-contain" />
                 </div>
               </div>
 
@@ -938,34 +1006,76 @@ const ComparePage = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-4 relative z-10">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2.5 mb-1.5">
-                      {teamLogos[driver2.team] && <img src={teamLogos[driver2.team]} alt={driver2.team} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 ${getTeamLogoToneClass(driver2.team)}`} />}
-                      <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 truncate">{driver2.team}</span>
-                      <span className="font-mono text-xs font-bold bg-neutral-900 border border-white/10 px-2 py-0.5 rounded-sm text-neutral-300 flex items-center gap-0.5">
-                        <Hash size={10} />{driver2.driverNumber}
-                      </span>
-                    </div>
-                    <Link to={`/driver/${driver2.id}`} className="block group-hover:text-red-400 transition-colors">
-                      <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase italic truncate">{driver2.name}</h2>
-                    </Link>
+                <div className="flex items-end justify-between gap-3 relative z-10">
+                  <div
+                    className="w-24 h-28 sm:w-28 sm:h-32 shrink-0 relative overflow-hidden flex items-end justify-center rounded-xl border border-white/5 bg-[#08090b]/60"
+                    style={{
+                      backgroundImage: `radial-gradient(circle at 50% 45%, ${d2Color}33, transparent 72%)`,
+                    }}
+                  >
+                    <DriverPortrait
+                      codeOrName={driver2.abbreviation || driver2.name}
+                      name={driver2.name}
+                      teamColor={d2Color}
+                      variant="cutout"
+                      pose="left"
+                      className="relative z-10 w-full h-full"
+                      imgClassName="w-full h-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-8 z-20 bg-linear-to-t from-neutral-950/95 via-neutral-950/50 to-transparent"
+                    />
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="bg-neutral-950/90 border border-white/10 px-3 py-2 rounded-lg text-center">
-                      <span className="text-[9px] text-neutral-500 uppercase font-mono font-bold block">RANK</span>
-                      <span className="text-xl font-black font-mono text-white telemetry-readout">P{driver2.position}</span>
+                  <div className="min-w-0 flex-1 space-y-3 text-right">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-end gap-2 mb-1.5">
+                        {d2Bio?.countryCode && (
+                          <CountryFlag
+                            code={d2Bio.countryCode}
+                            className="w-4 h-3 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                          />
+                        )}
+                        {teamLogos[driver2.team] && (
+                          <img
+                            src={teamLogos[driver2.team]}
+                            alt={driver2.team}
+                            width={18}
+                            height={18}
+                            className={`h-4 w-auto object-contain opacity-90 ${getTeamLogoToneClass(driver2.team)}`}
+                          />
+                        )}
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 truncate">{driver2.team}</span>
+                        <span className="font-mono text-xs font-bold bg-neutral-900 border border-white/10 px-2 py-0.5 rounded-sm text-neutral-300 flex items-center gap-0.5">
+                          <Hash size={10} />{driver2.driverNumber}
+                        </span>
+                      </div>
+                      <Link to={`/driver/${driver2.id}`} className="block group-hover:text-red-400 transition-colors">
+                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase italic truncate">{driver2.name}</h2>
+                      </Link>
                     </div>
-                    <div className="bg-neutral-950/90 border border-white/10 px-3 py-2 rounded-lg text-center">
-                      <span className="text-[9px] text-neutral-500 uppercase font-mono font-bold block">PTS</span>
-                      <span className="text-xl font-black font-mono telemetry-readout" style={{ color: d2Color }}>{driver2.points}</span>
-                    </div>
-                    <div className="bg-neutral-950/90 border border-white/10 px-3 py-2 rounded-lg text-center">
-                      <span className="text-[9px] text-neutral-500 uppercase font-mono font-bold block">WINS</span>
-                      <span className="text-xl font-black font-mono text-white telemetry-readout">{driver2.wins}</span>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <div className="bg-neutral-950/90 border border-white/10 px-3 py-1.5 rounded-lg text-center">
+                        <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold block">RANK</span>
+                        <span className="text-lg font-black font-mono text-white telemetry-readout">P{driver2.position}</span>
+                      </div>
+                      <div className="bg-neutral-950/90 border border-white/10 px-3 py-1.5 rounded-lg text-center">
+                        <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold block">PTS</span>
+                        <span className="text-lg font-black font-mono telemetry-readout" style={{ color: d2Color }}>{driver2.points}</span>
+                      </div>
+                      <div className="bg-neutral-950/90 border border-white/10 px-3 py-1.5 rounded-lg text-center">
+                        <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold block">WINS</span>
+                        <span className="text-lg font-black font-mono text-white telemetry-readout">{driver2.wins}</span>
+                      </div>
                     </div>
                   </div>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 relative z-10">
+                  <TeamCarImage teamName={driver2.team} className="w-32 sm:w-40" imgClassName="max-h-10 object-contain" />
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 truncate">{driver2.team}</span>
                 </div>
               </div>
             </div>
@@ -1030,7 +1140,7 @@ const ComparePage = () => {
                             <button
                               type="button"
                               onClick={() => setActiveTab('chart')}
-                              className="text-[10px] font-mono font-bold text-cyan-400 hover:text-white uppercase"
+                              className="min-h-8 px-2.5 py-1 rounded-md bg-neutral-900 hover:bg-neutral-800 border border-white/10 hover:border-cyan-400/40 text-[11px] font-mono font-bold text-cyan-300 hover:text-white uppercase cursor-pointer transition-colors"
                             >
                               Expand Chart →
                             </button>

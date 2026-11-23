@@ -4,6 +4,7 @@ import type { KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { getTeamColor, getDriverColor, getTeamLogoToneClass, teamLogos } from '../data/teamData';
+import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
 import { formatPoints, formatRaceDay, roundPoints } from '../utils/data';
 import {
   compareChampionshipEntries,
@@ -704,6 +705,40 @@ const SimulatorPage = () => {
                   )}
                 </div>
 
+                {hasPicks && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {[
+                      { slot: 'P1', key: p1 },
+                      { slot: 'P2', key: p2 },
+                      { slot: 'P3', key: p3 },
+                      ...(isSprintWeekend ? [{ slot: 'SPR', key: sprintWinner }] : []),
+                    ]
+                      .filter((s) => Boolean(s.key))
+                      .map((s) => {
+                        const drv = originalDrivers.find((d) => driverKey(d) === s.key);
+                        if (!drv) return null;
+                        const drvColor = getDriverColor(drv.abbreviation || drv.name, drv.team);
+                        return (
+                          <div
+                            key={`pick-${s.slot}`}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-neutral-950/90 border border-white/10 text-[11px] font-mono text-chalk"
+                          >
+                            <DriverPortrait
+                              codeOrName={drv.abbreviation || drv.name}
+                              name={drv.name}
+                              teamColor={drvColor}
+                              variant="avatar"
+                              decorative
+                              className="w-6 h-6 shrink-0 ring-1 ring-white/15"
+                            />
+                            <span className="font-black text-neutral-400">{s.slot}</span>
+                            <span className="font-bold text-white">{drv.name?.split(' ').pop() || drv.name}</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+
                 <div className="pt-3 border-t border-white/10">
                   <div className="flex items-center justify-between mb-2.5 text-[10px] font-mono font-black uppercase tracking-widest">
                     <span className="text-neutral-400">Scenario Impact</span>
@@ -830,6 +865,14 @@ const SimulatorPage = () => {
                               )}
                             </div>
 
+                            <DriverPortrait
+                              codeOrName={d.abbreviation || d.name}
+                              name={d.name}
+                              teamColor={teamColor}
+                              variant="avatar"
+                              className="w-9 h-9 shrink-0 ring-1 ring-white/15"
+                            />
+
                             <div className="flex-1 min-w-0">
                               <h3 className="text-sm sm:text-base font-black uppercase italic truncate text-white flex items-center gap-2">
                                 {d.name}
@@ -909,6 +952,12 @@ const SimulatorPage = () => {
                                 {team.podiums > 0 ? <span className="text-neutral-400 shrink-0">· {team.podiums}P</span> : null}
                               </div>
                             </div>
+
+                            <TeamCarImage
+                              teamName={team.name}
+                              className="hidden sm:block w-20 shrink-0"
+                              imgClassName="h-6 w-full object-contain"
+                            />
 
                             <div className="text-right flex items-center gap-2.5 shrink-0">
                               {ptsGained > 0 && (

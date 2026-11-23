@@ -1,5 +1,59 @@
 import React from 'react';
 
+const STALE_MODULE_RELOAD_KEY = 'analyziz_stale_module_reload_at';
+const STALE_MODULE_RELOAD_COOLDOWN_MS = 15_000;
+const STALE_MODULE_PATTERNS = [
+  'failed to fetch dynamically imported module',
+  'importing a module script failed',
+  'does not provide an export named',
+  'loading chunk',
+  'error loading dynamically imported module',
+] as const;
+
+/** Identify Vite / browser ESM module cache mismatches and chunk load failures. */
+export function isStaleModuleError(error: Error | null): boolean {
+  if (!error) return false;
+  const text = `${error.name ?? ''} ${error.message ?? ''}`.toLowerCase();
+  return STALE_MODULE_PATTERNS.some((pattern) => text.includes(pattern));
+}
+
+export interface StaleModuleRecoveryOptions {
+  now?: number;
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  reload?: () => void;
+  forceInTest?: boolean;
+}
+
+/**
+ * Trigger at most one hard reload within a 15-second cooldown window when a stale
+ * module cache or missing dynamic chunk error occurs, preventing infinite loops.
+ */
+export function tryAutoRecoverStaleModule(
+  error: Error | null,
+  opts?: StaleModuleRecoveryOptions,
+): boolean {
+  if (!isStaleModuleError(error)) return false;
+  if (typeof window === 'undefined') return false;
+  if (import.meta.env.MODE === 'test' && !opts?.forceInTest) return false;
+
+  const now = opts?.now ?? Date.now();
+  const storage = opts?.storage ?? window.sessionStorage;
+
+  try {
+    const prevRaw = storage.getItem(STALE_MODULE_RELOAD_KEY);
+    const prev = prevRaw !== null ? Number(prevRaw) : NaN;
+    if (prevRaw && Number.isFinite(prev) && now - prev < STALE_MODULE_RELOAD_COOLDOWN_MS) {
+      return false;
+    }
+    storage.setItem(STALE_MODULE_RELOAD_KEY, String(now));
+  } catch {
+    // Proceed even if sessionStorage is unavailable in private browsing mode
+  }
+
+  (opts?.reload ?? (() => window.location.reload()))();
+  return true;
+}
+
 interface ErrorBoundaryProps {
   children?: React.ReactNode;
 }
@@ -23,6 +77,7 @@ export class GlobalErrorBoundary extends React.Component<ErrorBoundaryProps, Err
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('ErrorBoundary caught an error', error, errorInfo);
     this.setState({ errorInfo });
+    tryAutoRecoverStaleModule(error);
   }
 
   render() {
@@ -88,6 +143,7 @@ export class RouteErrorBoundary extends React.Component<RouteErrorBoundaryProps,
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('RouteErrorBoundary caught an error', error, errorInfo);
     this.setState({ errorInfo });
+    tryAutoRecoverStaleModule(error);
   }
 
   componentDidUpdate(prevProps: RouteErrorBoundaryProps) {

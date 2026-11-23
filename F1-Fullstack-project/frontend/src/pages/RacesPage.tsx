@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import { CircuitVectorView } from '../components/ui/CircuitVectorView';
+import { DriverPortrait } from '../components/ui/F1Media';
 import { Link } from 'react-router-dom';
 import { API_URL } from '../config';
 import { getTrackMap, getCountryCode } from '../data/trackData';
@@ -380,8 +381,21 @@ const SingleRaceFeatureCard = ({
               {isRaceFinishedStatus(race.status) ? (
                 race.winner ? (
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0">
-                      <Trophy size={18} className="text-amber-400" aria-hidden="true" />
+                    <div className="relative shrink-0">
+                      <DriverPortrait
+                        codeOrName={race.winner}
+                        name={race.winner}
+                        teamColor={winnerTeamColor}
+                        variant="avatar"
+                        decorative
+                        className="w-10 h-10 ring-1 ring-amber-400/50"
+                      />
+                      <span
+                        className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-neutral-950 border border-amber-400/60 flex items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <Trophy size={9} className="text-amber-400" />
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400 block">
@@ -658,8 +672,21 @@ const RaceCard = ({
                       Race Winner
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-md bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                        <Trophy size={14} className="text-amber-400" aria-hidden="true" />
+                      <div className="relative shrink-0">
+                        <DriverPortrait
+                          codeOrName={race.winner}
+                          name={race.winner}
+                          teamColor={winnerTeamColor}
+                          variant="avatar"
+                          decorative
+                          className="w-9 h-9 ring-1 ring-amber-400/45"
+                        />
+                        <span
+                          className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-neutral-950 border border-amber-400/60 flex items-center justify-center"
+                          aria-hidden="true"
+                        >
+                          <Trophy size={9} className="text-amber-400" />
+                        </span>
                       </div>
                       <div className="min-w-0">
                         <span className="font-black text-white text-sm sm:text-base uppercase italic leading-tight block truncate">
@@ -1019,7 +1046,7 @@ const RacesPage = () => {
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2 text-neutral-400 hover:text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            className="min-h-9 px-4 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-white/10 hover:border-white/20 inline-flex items-center gap-2 text-neutral-300 hover:text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
           >
             <ChevronDown size={14} className="rotate-180" aria-hidden="true" /> Back to Top
           </button>

@@ -1,38 +1,45 @@
-# ─────────────────────────────────────────
-#  .gitignore — F1 Fullstack Project
-# ─────────────────────────────────────────
+# =========================================
+#  .gitignore - F1 Fullstack Project
+# =========================================
 
 # ===== FRONTEND =====
 **/node_modules/
 **/dist/
-frontend/.env.local
-frontend/.env.production
-frontend/.env.*.local
+**/frontend/.env
+**/frontend/.env.*
+!**/frontend/.env.example
 
 # ===== BACKEND =====
-# Virtual environment Python
 **/venv/
 **/.venv/
+**/Backend/.env
+**/Backend/.env.*
+!**/Backend/.env.example
 
-# Cache FastF1 (bisa sangat besar, regenerasi otomatis)
+# FastF1 & runtime caches (regenerated automatically)
 **/Backend/cache/fastf1/
-**/Backend/cache/*.sqlite
+**/Backend/cache/*.sqlite*
 **/Backend/cache/telemetry_v2_*
-# Runtime JSON snapshots & negative markers (never commit a point-in-time cache)
 **/Backend/cache/*.json
+**/Backend/cache/*.bak
+**/Backend/cache/f1_official_standings_*
 *.sqlite
+*.sqlite3
 *.db
 
-# Python cache
+# Python & Linter caches
 **/__pycache__/
+**/.ruff_cache/
+**/.pytest_cache/
 *.pyc
 *.pyo
 
-# ===== UMUM =====
-# OS files
+# ===== GENERAL =====
 .DS_Store
 Thumbs.db
 desktop.ini
+*.bak
+*.zip
 
 # IDE/Editor
 .vscode/
@@ -42,25 +49,24 @@ desktop.ini
 
 # Logs
 *.log
-logs/
+**/logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Environment & Secrets
+# Environment & Local Tool Config
 .env
-Backend/.env
 agentic-awesome-skills*
-
-# Local dev-tool config (contains a localhost API key)
-opencode.json
+**/opencode.json
 
 # Graphify local state and generated artifacts.
 # Keep GRAPH_REPORT.md reviewable; the rest is reproducible per machine/run.
 F1-Fullstack-project/graphify-out/cache/
 F1-Fullstack-project/graphify-out/memory/
-F1-Fullstack-project/graphify-out/.graphify_python
-F1-Fullstack-project/graphify-out/.graphify_root
+F1-Fullstack-project/graphify-out/reflections/
+F1-Fullstack-project/graphify-out/.graphify_*
+F1-Fullstack-project/graphify-out/.vocab.txt
+F1-Fullstack-project/graphify-out/.needs_update
 F1-Fullstack-project/graphify-out/cost.json
 F1-Fullstack-project/graphify-out/graph.html
 F1-Fullstack-project/graphify-out/graph.json

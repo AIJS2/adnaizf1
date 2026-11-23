@@ -232,8 +232,15 @@ def _check_f1_static_session_live() -> bool | None:
             if isinstance(archive, dict)
             else ""
         )
+        session_kind = f"{info.get('Type') or ''} {info.get('Name') or ''}".lower()
+        is_qualifying_kind = "qualifying" in session_kind or "shootout" in session_kind
+        hard_finished = {"finalised", "finalized", "ends", "aborted"}
 
-        if session_status in FINISHED_SESSION_STATUSES or archive_status == "complete":
+        if (
+            archive_status == "complete"
+            or session_status in hard_finished
+            or (session_status == "finished" and not is_qualifying_kind)
+        ):
             is_live = False
         elif session_status in {"started", "active", "green", "suspended"}:
             is_live = True
@@ -717,6 +724,7 @@ def _empty_snapshot(status: str, reason: str | None = None) -> dict:
         "is_live_session": False,
         "session_state": STATUS_NO_SESSION if status == STATUS_NO_SESSION else "live",
         "session_title": "",
+        "qualifying_part": None,
         "circuit": None,
         "lap": None,
         "total_laps": None,

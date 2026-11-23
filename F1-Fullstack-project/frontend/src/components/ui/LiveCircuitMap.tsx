@@ -3,6 +3,14 @@ import { getDriverColor } from '../../data/teamData';
 import { getCircuitCorners } from '../../data/circuitCorners';
 import { getCircuitGeometry, type CircuitGeometry } from '../../data/circuitPaths';
 import type { LiveTimingCircuit, LiveTimingLine } from '../../types/f1';
+import {
+  blendPhaseForward,
+  computeProjectedCarProgress,
+  estimateLiveLapSeconds,
+  isGapFallbackMode,
+  parseGapToSeconds,
+  wrapProgress,
+} from '../../utils/liveTrackProjection';
 import { CircuitCornerMarkers } from './CircuitCornerMarkers';
 
 export interface LiveCircuitMapProps {
@@ -16,6 +24,12 @@ export interface LiveCircuitMapProps {
   cornerTone?: 'live' | 'preview' | 'overlay';
   /** Optional aerial satellite tile layer (Esri World Imagery) behind the top-down circuit. */
   satellite?: boolean;
+  /** Enables continuous smooth track-progress projection when GPS telemetry (`Position.z`) is absent. */
+  liveMotion?: boolean;
+  /** Live track status (`GREEN`, `SC`, `VSC`, `RED`, etc.) used to calibrate projected car speed. */
+  trackStatus?: string;
+  /** Current live lap number for Start/Finish phase synchronization. */
+  lap?: number | null;
 }
 
 interface TrackMapPoint {
@@ -71,6 +85,8 @@ const CIRCUIT_GEO_COORDS: Record<string, { lat: number; lon: number; zoom?: numb
   lusail: { lat: 25.49, lon: 51.4542, zoom: 15 },
   'yas marina': { lat: 24.4672, lon: 54.6031, zoom: 15 },
   'abu dhabi': { lat: 24.4672, lon: 54.6031, zoom: 15 },
+  madrid: { lat: 40.4658, lon: -3.6169, zoom: 15 },
+  madring: { lat: 40.4658, lon: -3.6169, zoom: 15 },
 };
 
 function resolveSatelliteTiles(
@@ -189,11 +205,120 @@ function isDriverRetired(line: LiveTimingLine): boolean {
  * by live telemetry projection or gap/interval progression.
  */
 export const LiveCircuitMap = memo<LiveCircuitMapProps>(
-  ({ circuit, lines, preview = false, showCorners = false, cornerTone, satellite = false }) => {
+  ({
+    circuit,
+    lines,
+    preview = false,
+    showCorners = false,
+    cornerTone,
+    satellite = false,
+    liveMotion = false,
+    trackStatus,
+    lap,
+  }) => {
     const pathRef = useRef<SVGPathElement | null>(null);
     const totalLengthRef = useRef<number>(0);
     const [points, setPoints] = useState<TrackMapPoint[]>([]);
     const [startFinish, setStartFinish] = useState<StartFinishMarker | null>(null);
+
+    const hasRealGpsRef = useRef<boolean>(false);
+    const leaderPhaseRef = useRef<number>(0.12);
+    const lastTickMsRef = useRef<number>(0);
+    const prevLapRef = useRef<number | null>(null);
+    const prevLeaderS1Ref = useRef<string>('');
+    const prevLeaderS2Ref = useRef<string>('');
+    const smoothedGapsRef = useRef<Map<string, number>>(new Map());
+    const linesRef = useRef<LiveTimingLine[]>(lines);
+    const trackStatusRef = useRef<string | undefined>(trackStatus);
+    const [motionTick, setMotionTick] = useState(0);
+
+    useEffect(() => {
+      hasRealGpsRef.current = false;
+      prevLapRef.current = null;
+      prevLeaderS1Ref.current = '';
+      prevLeaderS2Ref.current = '';
+      smoothedGapsRef.current.clear();
+    }, [circuit.key, circuit.name]);
+
+    useEffect(() => {
+      linesRef.current = lines;
+      trackStatusRef.current = trackStatus;
+
+      const active = lines.filter((line) => !isDriverRetired(line));
+      const leader = active[0];
+      if (
+        leader &&
+        typeof leader.progress === 'number' &&
+        Number.isFinite(leader.progress) &&
+        leader.progress > 0.01 &&
+        leader.progress < 0.99
+      ) {
+        hasRealGpsRef.current = true;
+        return;
+      }
+
+      if (!liveMotion || preview || hasRealGpsRef.current || !leader) return;
+
+      if (typeof lap === 'number') {
+        if (prevLapRef.current !== null && lap > prevLapRef.current) {
+          leaderPhaseRef.current = blendPhaseForward(leaderPhaseRef.current, 0.01, 0.35);
+        }
+        prevLapRef.current = lap;
+      }
+
+      const s1 = (leader.sector1 || leader.s1 || '').trim();
+      const s2 = (leader.sector2 || leader.s2 || '').trim();
+      const s1Changed = Boolean(s1 && s1 !== '-' && s1 !== prevLeaderS1Ref.current);
+      const s2Changed = Boolean(s2 && s2 !== '-' && s2 !== prevLeaderS2Ref.current);
+      if (s1 && s1 !== '-') prevLeaderS1Ref.current = s1;
+      if (s2 && s2 !== '-') prevLeaderS2Ref.current = s2;
+
+      if (s2Changed) {
+        leaderPhaseRef.current = blendPhaseForward(leaderPhaseRef.current, 0.67, 0.2);
+      } else if (s1Changed) {
+        leaderPhaseRef.current = blendPhaseForward(leaderPhaseRef.current, 0.33, 0.2);
+      }
+    }, [lines, trackStatus, lap, liveMotion, preview]);
+
+    useEffect(() => {
+      if (!liveMotion || preview) return;
+      lastTickMsRef.current = Date.now();
+      const id = window.setInterval(() => {
+        if (hasRealGpsRef.current) return;
+        const active = linesRef.current.filter((line) => !isDriverRetired(line));
+        if (active.length === 0 || !isGapFallbackMode(active)) return;
+
+        const now = Date.now();
+        const dtSec = Math.min(Math.max((now - lastTickMsRef.current) / 1000, 0), 0.5);
+        lastTickMsRef.current = now;
+
+        const estLap = estimateLiveLapSeconds(active, trackStatusRef.current);
+        if (estLap > 0) {
+          leaderPhaseRef.current = wrapProgress(leaderPhaseRef.current + dtSec / estLap);
+        }
+
+        const gapsMap = smoothedGapsRef.current;
+        for (let i = 1; i < active.length; i += 1) {
+          const line = active[i];
+          const targetGap = parseGapToSeconds(line.gap, line.gap_seconds);
+          if (targetGap !== null) {
+            const prevGap = gapsMap.get(line.driver);
+            gapsMap.set(
+              line.driver,
+              prevGap !== undefined && Number.isFinite(prevGap)
+                ? prevGap + (targetGap - prevGap) * 0.25
+                : targetGap,
+            );
+          } else {
+            gapsMap.delete(line.driver);
+          }
+        }
+
+        setMotionTick((t) => (t + 1) & 0xffff);
+      }, 80);
+
+      return () => window.clearInterval(id);
+    }, [liveMotion, preview]);
 
     const effectivePath = useMemo(() => {
       const rawPath = (circuit.path || '').trim();
@@ -302,15 +427,33 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
       const activeLines = lines.filter((line) => !isDriverRetired(line));
       const sourceLines = activeLines.length > 0 ? activeLines : lines;
 
+      const useProjectedMotion =
+        liveMotion &&
+        !preview &&
+        !hasRealGpsRef.current &&
+        isGapFallbackMode(sourceLines);
+
+      const projectedMap = useProjectedMotion
+        ? computeProjectedCarProgress(
+            sourceLines,
+            leaderPhaseRef.current,
+            estimateLiveLapSeconds(sourceLines, trackStatus),
+            smoothedGapsRef.current,
+          )
+        : null;
+
       const next: TrackMapPoint[] = [];
       sourceLines.forEach((line, index) => {
+        const projected = projectedMap?.get(line.driver);
         const rawProgress =
-          typeof line.progress === 'number' && Number.isFinite(line.progress)
-            ? line.progress
-            : index === 0
-              ? 0
-              : index * 0.02;
-        const progress = Math.max(0, Math.min(rawProgress, 0.985));
+          projected !== undefined
+            ? projected
+            : typeof line.progress === 'number' && Number.isFinite(line.progress)
+              ? line.progress
+              : index === 0
+                ? 0
+                : index * 0.02;
+        const progress = Math.max(0, Math.min(rawProgress, useProjectedMotion ? 0.999 : 0.985));
         const inPit = (line.status || '').toUpperCase() === 'PIT';
         try {
           const point = path.getPointAtLength(progress * total);
@@ -337,7 +480,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
       });
 
       setPoints(next);
-    }, [effectivePath, lines, scaleFactor]);
+    }, [effectivePath, lines, scaleFactor, liveMotion, preview, trackStatus, motionTick]);
 
     // Render leader last so P1 is always on top of the SVG z-order
     const orderedPoints = useMemo(() => [...points].reverse(), [points]);
@@ -503,7 +646,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
             key={point.driver}
             style={{
               transform: `translate(${point.x}px, ${point.y}px)`,
-              transition: 'transform 1.4s linear',
+              transition: liveMotion ? 'transform 110ms linear' : 'transform 220ms linear',
               opacity: point.inPit ? 0.75 : 1,
             }}
             data-testid={`driver-marker-${point.driver}`}

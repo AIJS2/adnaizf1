@@ -30,7 +30,7 @@ const isDidNotStart = (status?: string): boolean =>
 const DEFAULT_DRIVERS = [
   'VER', 'HAD', 'NOR', 'PIA', 'LEC', 'HAM', 'RUS', 'ANT', 'ALO', 'STR',
   'ALB', 'SAI', 'GAS', 'COL', 'LAW', 'LIN', 'HUL', 'BOR', 'OCO', 'BEA',
-  'PER', 'BOT'
+  'PER', 'BOT', 'CAM'
 ];
 
 const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void }) => {

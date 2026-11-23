@@ -11,14 +11,88 @@ import {
   Sliders,
 } from 'lucide-react';
 import { API_URL } from '../config';
-import { Race, TelemetryDataPoint, TeamDriverInfo } from '../types/f1';
+import { DriverStatsInfo, Race, TelemetryDataPoint } from '../types/f1';
 import { getCircuitGeometry, sampleCircuitPosition, CircuitGeometry } from '../data/circuitPaths';
+import { getCircuitCorners } from '../data/circuitCorners';
 import { getDriverColor, DRIVER_TEAM_COLORS_2026 } from '../data/teamData';
-import { generateDemoTelemetry, GhostDriverSample } from '../utils/ghostRaceData';
+import { DriverPortrait } from '../components/ui/F1Media';
+import { CircuitCornerMarkers } from '../components/ui/CircuitCornerMarkers';
+import {
+  buildDriverTimeAxis,
+  generateDemoTelemetry,
+  GhostDriverSample,
+  hasActiveDrsChannel,
+  isBinaryBrakeChannel,
+  sampleGhostAtTime,
+  sampleTelemetryAtProgress,
+} from '../utils/ghostRaceData';
 import { resolveNextRace } from '../utils/nextRace';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const CURRENT_YEAR = new Date().getFullYear();
+
+function formatDriverLapMeta(info?: DriverStatsInfo): string | null {
+  if (!info) return null;
+  const parts: string[] = [];
+  if (typeof info.lap_number === 'number' && info.lap_number > 0) {
+    parts.push(`Lap ${info.lap_number}`);
+  }
+  if (info.lap_time) {
+    parts.push(info.lap_time);
+  }
+  if (info.compound && info.compound !== 'UNKNOWN') {
+    parts.push(info.compound);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+const SecondaryTelemetryTile: React.FC<{
+  hasDrsSignal: boolean;
+  isActiveAeroEra: boolean;
+  drsActive: boolean;
+  rpm: number | null;
+}> = ({ hasDrsSignal, isActiveAeroEra, drsActive, rpm }) => {
+  if (hasDrsSignal) {
+    return (
+      <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+        <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">
+          {isActiveAeroEra ? 'Active Aero' : 'DRS'}
+        </span>
+        <span
+          className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 ${
+            drsActive ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-400'
+          }`}
+        >
+          {drsActive ? (isActiveAeroEra ? 'STRAIGHT' : 'ACTIVE') : (isActiveAeroEra ? 'CORNER' : 'OFF')}
+        </span>
+      </div>
+    );
+  }
+
+  if (rpm !== null) {
+    return (
+      <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+        <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">
+          Engine RPM
+        </span>
+        <span className="text-lg font-black font-mono text-white telemetry-readout mt-0.5 inline-block">
+          {rpm.toLocaleString()}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
+      <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">
+        {isActiveAeroEra ? 'Active Aero' : 'DRS'}
+      </span>
+      <span className="text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 text-neutral-500">
+        N/A
+      </span>
+    </div>
+  );
+};
 
 const PRESETS = [
   { a: 'VER', b: 'NOR', label: 'Verstappen vs Norris' },
@@ -36,19 +110,31 @@ const GhostRacePage: React.FC = () => {
       const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`, { signal });
       if (!res.ok) throw new Error('Failed to load races');
       const data = await res.json();
-      return Array.isArray(data) ? data : [];
+      return Array.isArray(data) ? data : (Array.isArray(data?.races) ? data.races : []);
     },
   });
 
   const nextRace = useMemo(() => resolveNextRace(races), [races]);
-  // Default to round with existing telemetry or next race or 1
+  // Default to latest completed round (has real telemetry), else nextRace or 1
   const [selectedRound, setSelectedRound] = useState<number>(1);
+  const initializedRoundRef = useRef(false);
 
-  // Sync to nextRace round when loaded if round is 1
   useEffect(() => {
+    if (initializedRoundRef.current || races.length === 0) return;
+    const completed = races.filter((r) => {
+      const status = String(r.status || '').trim().toLowerCase();
+      return status === 'finished' || status === 'completed';
+    });
+    if (completed.length > 0 && completed[completed.length - 1]?.round) {
+      initializedRoundRef.current = true;
+      setSelectedRound(Number(completed[completed.length - 1].round));
+      return;
+    }
     if (nextRace && nextRace.round) {
+      initializedRoundRef.current = true;
       setSelectedRound(Number(nextRace.round));
-    } else if (races.length > 0 && races[0].round) {
+    } else if (races[0]?.round) {
+      initializedRoundRef.current = true;
       setSelectedRound(Number(races[0].round));
     }
   }, [nextRace, races]);
@@ -93,8 +179,9 @@ const GhostRacePage: React.FC = () => {
     data: realTelemetryData,
   } = useQuery<{
     drivers: string[];
-    driver_info: Record<string, TeamDriverInfo>;
+    driver_info: Record<string, DriverStatsInfo>;
     telemetry: TelemetryDataPoint[];
+    source?: string;
   } | null>({
     queryKey: ['ghost-telemetry', CURRENT_YEAR, selectedRound, driverA, driverB],
     queryFn: async ({ signal }) => {
@@ -141,12 +228,39 @@ const GhostRacePage: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0); // 0.0 to 1.0
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1); // 0.5x, 1x, 2x, 4x
+  const [syncMode, setSyncMode] = useState<'time' | 'distance'>('time');
+  const [showCorners, setShowCorners] = useState<boolean>(true);
+
+  const isBinaryBrake = useMemo(
+    () => isBinaryBrakeChannel(telemetryPoints, [driverA, driverB]),
+    [telemetryPoints, driverA, driverB],
+  );
+
+  const hasDrsSignal = useMemo(
+    () => hasActiveDrsChannel(telemetryPoints, [driverA, driverB]),
+    [telemetryPoints, driverA, driverB],
+  );
+
+  const axisA = useMemo(
+    () => buildDriverTimeAxis(telemetryPoints, driverA, driverA),
+    [telemetryPoints, driverA],
+  );
+
+  const axisB = useMemo(
+    () => buildDriverTimeAxis(telemetryPoints, driverB, driverA),
+    [telemetryPoints, driverB, driverA],
+  );
+
+  const totalLapTimeSec = useMemo(
+    () => Math.max(axisA.totalTime, axisB.totalTime, 1),
+    [axisA.totalTime, axisB.totalTime],
+  );
 
   // Animation frame loop
   const lastTimeRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
 
-  const LAP_DURATION_MS = 25000; // Base 25 seconds for a complete lap replay at 1x
+  const LAP_DURATION_MS = 25000; // Fallback 25s sweep for distance-locked mode
 
   useEffect(() => {
     if (!isPlaying) {
@@ -158,7 +272,10 @@ const GhostRacePage: React.FC = () => {
     const animate = (timestamp: number) => {
       if (lastTimeRef.current !== null) {
         const delta = timestamp - lastTimeRef.current;
-        const progressIncrement = (delta / (LAP_DURATION_MS / playbackSpeed));
+        const progressIncrement =
+          syncMode === 'time'
+            ? ((delta / 1000) * playbackSpeed) / totalLapTimeSec
+            : delta / (LAP_DURATION_MS / playbackSpeed);
         setProgress((prev) => {
           const next = prev + progressIncrement;
           if (next >= 1) {
@@ -176,23 +293,45 @@ const GhostRacePage: React.FC = () => {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, playbackSpeed]);
+  }, [isPlaying, playbackSpeed, syncMode, totalLapTimeSec]);
 
-  // Current telemetry point interpolation
-  const currentTelemetry = useMemo(() => {
-    if (telemetryPoints.length === 0) return null;
-    const maxIdx = telemetryPoints.length - 1;
-    const targetIdx = Math.max(0, Math.min(maxIdx, Math.floor(progress * maxIdx)));
-    return telemetryPoints[targetIdx] || null;
-  }, [telemetryPoints, progress]);
+  // Physics-accurate real-time race or distance-locked telemetry sampling
+  const { currentSample, progressA, progressB, elapsedSec } = useMemo(() => {
+    if (syncMode === 'time') {
+      const s = sampleGhostAtTime(
+        telemetryPoints,
+        axisA,
+        axisB,
+        driverA,
+        driverB,
+        progress,
+        isBinaryBrake,
+      );
+      return {
+        currentSample: s,
+        progressA: s ? s.progressA : progress,
+        progressB: s ? s.progressB : progress,
+        elapsedSec: s ? s.elapsedSec : null,
+      };
+    }
+    const s = sampleTelemetryAtProgress(telemetryPoints, progress, driverA, driverB, isBinaryBrake);
+    return {
+      currentSample: s,
+      progressA: progress,
+      progressB: progress,
+      elapsedSec: null as number | null,
+    };
+  }, [syncMode, telemetryPoints, axisA, axisB, driverA, driverB, progress, isBinaryBrake]);
 
-  // Static map coordinates & track viewbox (recomputed only when circuit changes)
-  const { viewBox, trackPathStr, trackDimensions } = useMemo(() => {
+  // Static map coordinates & track viewbox (Y-flipped to match official Pit Wall orientation)
+  const { viewBox, trackPathStr, trackPoints, trackDimensions, sfLine } = useMemo(() => {
     if (!circuitGeom || circuitGeom.points.length === 0) {
       return {
         viewBox: '0 0 1000 600',
         trackPathStr: '',
-        trackDimensions: { width: 1000, height: 600 },
+        trackPoints: [] as Array<{ x: number; y: number }>,
+        trackDimensions: { width: 1000, height: 600, maxDim: 1000, yCenter: 600 },
+        sfLine: null as { x1: number; y1: number; x2: number; y2: number } | null,
       };
     }
 
@@ -211,23 +350,68 @@ const GhostRacePage: React.FC = () => {
 
     const width = maxX - minX || 1;
     const height = maxY - minY || 1;
-    const padding = Math.max(width, height) * 0.12;
+    const maxDim = Math.max(width, height, 1);
+    const padding = maxDim * 0.12;
+    const yCenter = minY + maxY;
 
     const vb = `${minX - padding} ${minY - padding} ${width + padding * 2} ${height + padding * 2}`;
     const segments = new Array<string>(pts.length + 1);
+    const flippedPts = new Array<{ x: number; y: number }>(pts.length);
     for (let i = 0; i < pts.length; i++) {
-      segments[i] = `${i === 0 ? 'M' : 'L'} ${pts[i].x} ${pts[i].y}`;
+      const fy = yCenter - pts[i].y;
+      segments[i] = `${i === 0 ? 'M' : 'L'} ${pts[i].x} ${fy}`;
+      flippedPts[i] = { x: pts[i].x, y: fy };
     }
     segments[pts.length] = 'Z';
+
+    const sfPt = sampleCircuitPosition(circuitGeom, 0);
+    const beforePt = sampleCircuitPosition(circuitGeom, 0.996);
+    const afterPt = sampleCircuitPosition(circuitGeom, 0.004);
+    let tx = afterPt.x - beforePt.x;
+    let ty = (yCenter - afterPt.y) - (yCenter - beforePt.y);
+    const tLen = Math.hypot(tx, ty) || 1;
+    tx /= tLen;
+    ty /= tLen;
+    const nx = -ty;
+    const ny = tx;
+    const barR = Math.max(12, maxDim * 0.018) * 1.15;
+    const sfY = yCenter - sfPt.y;
 
     return {
       viewBox: vb,
       trackPathStr: segments.join(' '),
-      trackDimensions: { width, height },
+      trackPoints: flippedPts,
+      trackDimensions: { width, height, maxDim, yCenter },
+      sfLine: {
+        x1: sfPt.x - nx * barR,
+        y1: sfY - ny * barR,
+        x2: sfPt.x + nx * barR,
+        y2: sfY + ny * barR,
+      },
     };
   }, [circuitGeom]);
 
-  // Dynamic 60fps car positions along track geometry
+  const corners = useMemo(
+    () =>
+      getCircuitCorners({
+        round: selectedRound,
+        name: activeRace?.circuit ?? activeRace?.name,
+        location: activeRace?.location,
+        country: activeRace?.country,
+      }),
+    [selectedRound, activeRace],
+  );
+
+  const sampleFlipped = useCallback(
+    (d: number) => {
+      if (!circuitGeom) return { x: 500, y: 300 };
+      const pt = sampleCircuitPosition(circuitGeom, d);
+      return { x: pt.x, y: trackDimensions.yCenter - pt.y };
+    },
+    [circuitGeom, trackDimensions.yCenter],
+  );
+
+  // Dynamic 60fps car positions with smooth lateral separation when close on track
   const { carAPos, carBPos } = useMemo(() => {
     if (!circuitGeom || circuitGeom.points.length === 0) {
       return {
@@ -236,43 +420,79 @@ const GhostRacePage: React.FC = () => {
       };
     }
 
-    // Introduce micro delta to visual position based on speed difference
-    const speedA = Number(currentTelemetry?.[`speed_${driverA}`] ?? 250);
-    const speedB = Number(currentTelemetry?.[`speed_${driverB}`] ?? 250);
-    const deltaOffset = ((speedA - speedB) / 350) * 0.008;
+    const normalAt = (prog: number) => {
+      const p = Math.max(0, Math.min(1, prog));
+      const pBack = sampleFlipped((p - 0.004 + 1) % 1);
+      const pFwd = sampleFlipped((p + 0.004) % 1);
+      let tx = pFwd.x - pBack.x;
+      let ty = pFwd.y - pBack.y;
+      const len = Math.hypot(tx, ty) || 1;
+      tx /= len;
+      ty /= len;
+      return { nx: -ty, ny: tx };
+    };
 
-    // Keep a visible gap between the two cars so both markers stay legible
-    // (without it, both cars stack on the same point and one hides the other).
-    const CAR_GAP = 0.012; // ~60m of track separation
-    const normA = Math.max(0, Math.min(1, progress + CAR_GAP / 2));
-    const normB = Math.max(0, Math.min(1, progress - CAR_GAP / 2 - deltaOffset));
+    const pA = Math.max(0, Math.min(1, progressA));
+    const pB = Math.max(0, Math.min(1, progressB));
+    const centerA = sampleFlipped(pA);
+    const centerB = sampleFlipped(pB);
+    const nA = normalAt(pA);
+    const nB = normalAt(pB);
+    const lateral = Math.max(6, trackDimensions.maxDim * 0.0085);
+    const rawDiff = Math.abs(pA - pB);
+    const distAlong = Math.min(rawDiff, 1 - rawDiff);
+    const overlapFactor =
+      syncMode === 'distance' ? 1 : Math.max(0, Math.min(1, 1 - distAlong / 0.015));
 
     return {
-      carAPos: sampleCircuitPosition(circuitGeom, normA),
-      carBPos: sampleCircuitPosition(circuitGeom, normB),
+      carAPos: {
+        x: centerA.x + nA.nx * lateral * overlapFactor,
+        y: centerA.y + nA.ny * lateral * overlapFactor,
+      },
+      carBPos: {
+        x: centerB.x - nB.nx * lateral * overlapFactor,
+        y: centerB.y - nB.ny * lateral * overlapFactor,
+      },
     };
-  }, [circuitGeom, progress, currentTelemetry, driverA, driverB]);
+  }, [circuitGeom, progressA, progressB, syncMode, sampleFlipped, trackDimensions.maxDim]);
 
   // Telemetry metrics
-  const speedA = Number(currentTelemetry?.[`speed_${driverA}`] ?? 0);
-  const speedB = Number(currentTelemetry?.[`speed_${driverB}`] ?? 0);
+  const currentDistance = currentSample?.distance ?? 0;
+  const speedA = currentSample?.speedA ?? 0;
+  const speedB = currentSample?.speedB ?? 0;
   const speedDelta = speedA - speedB;
+  const timeDeltaSec = currentSample?.timeDeltaSec ?? null;
 
-  const throttleA = Number(currentTelemetry?.[`throttle_${driverA}`] ?? 0);
-  const throttleB = Number(currentTelemetry?.[`throttle_${driverB}`] ?? 0);
+  const throttleA = currentSample?.throttleA ?? 0;
+  const throttleB = currentSample?.throttleB ?? 0;
 
-  const brakeA = Number(currentTelemetry?.[`brake_${driverA}`] ?? 0);
-  const brakeB = Number(currentTelemetry?.[`brake_${driverB}`] ?? 0);
+  const brakeA = currentSample?.brakeA ?? 0;
+  const brakeB = currentSample?.brakeB ?? 0;
 
-  const gearA = Number(currentTelemetry?.[`gear_${driverA}`] ?? 1);
-  const gearB = Number(currentTelemetry?.[`gear_${driverB}`] ?? 1);
+  const gearA = currentSample?.gearA ?? 1;
+  const gearB = currentSample?.gearB ?? 1;
+
+  const rpmA = currentSample?.rpmA ?? null;
+  const rpmB = currentSample?.rpmB ?? null;
 
   const isActiveAeroEra = CURRENT_YEAR >= 2026;
-  const drsA = Boolean(currentTelemetry?.[`drs_${driverA}`]);
-  const drsB = Boolean(currentTelemetry?.[`drs_${driverB}`]);
+  const drsA = currentSample?.drsA ?? false;
+  const drsB = currentSample?.drsB ?? false;
+
+  const lapMetaA = !isSimulated ? formatDriverLapMeta(realTelemetryData?.driver_info?.[driverA]) : null;
+  const lapMetaB = !isSimulated ? formatDriverLapMeta(realTelemetryData?.driver_info?.[driverB]) : null;
+  const sourceLabel = isSimulated
+    ? 'Synthesized Physics Demo (official telemetry pending)'
+    : realTelemetryData?.source === 'openf1'
+    ? 'OpenF1 Official Car Telemetry (~3.7 Hz)'
+    : realTelemetryData?.source === 'mixed'
+    ? 'FastF1 + OpenF1 Official Telemetry'
+    : 'FastF1 Official Session Telemetry';
 
   const colorA = getDriverColor(driverA);
-  const colorB = getDriverColor(driverB);
+  const baseColorB = getDriverColor(driverB);
+  const altColorB = baseColorB === colorA ? getDriverColor(driverB, undefined, true) : baseColorB;
+  const colorB = altColorB === colorA ? '#FACC15' : altColorB;
 
   // Scrubber scrub handler
   const handleScrubberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -452,17 +672,45 @@ const GhostRacePage: React.FC = () => {
                   className={`${isSimulated ? 'text-amber-400' : 'text-emerald-400'} ${isPlaying ? 'motion-safe:animate-pulse' : ''}`}
                 />
                 <span className="font-bold text-white">
-                  {isSimulated ? 'Synthesized Physics Demo (official telemetry pending)' : 'FastF1 Official Session Telemetry'}
+                  {sourceLabel}
                 </span>
                 <span className="text-neutral-400 hidden sm:inline font-mono text-[11px]">
                   · {circuitGeom?.name || activeRace?.circuit || 'Circuit'} ({telemetryPoints.length} points)
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 font-mono text-[11px] text-neutral-300 bg-neutral-950/90 border border-white/10 px-3 py-1 rounded-lg">
-                <span>Lap {Math.round(progress * 100)}%</span>
-                <span className="text-neutral-600">·</span>
-                <span>{currentTelemetry?.distance ?? 0}m</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={showCorners}
+                  data-testid="toggle-ghost-turns"
+                  onClick={() => setShowCorners((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                    showCorners
+                      ? 'border-red-500/40 bg-red-600/15 text-red-300'
+                      : 'border-white/10 bg-neutral-950/90 text-neutral-400 hover:border-white/25 hover:text-white'
+                  }`}
+                  title={showCorners ? 'Hide corner numbers' : 'Show corner numbers'}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      showCorners ? 'bg-red-400' : 'bg-neutral-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {showCorners ? 'Turns: ON' : 'Turns: OFF'}
+                </button>
+                <div className="flex items-center gap-2 font-mono text-[11px] text-neutral-300 bg-neutral-950/90 border border-white/10 px-3 py-1 rounded-lg">
+                  <span>Lap {Math.round(progress * 100)}%</span>
+                  <span className="text-neutral-600">·</span>
+                  <span>{currentDistance}m</span>
+                  {elapsedSec !== null && (
+                    <>
+                      <span className="text-neutral-600">·</span>
+                      <span>{elapsedSec.toFixed(2)}s</span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -497,6 +745,31 @@ const GhostRacePage: React.FC = () => {
                   opacity={0.3}
                 />
 
+                {sfLine && (
+                  <line
+                    x1={sfLine.x1}
+                    y1={sfLine.y1}
+                    x2={sfLine.x2}
+                    y2={sfLine.y2}
+                    stroke="#ef4444"
+                    strokeWidth={Math.max(3, trackDimensions.maxDim * 0.005)}
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {showCorners && corners.length > 0 && (
+                  <CircuitCornerMarkers
+                    corners={corners}
+                    trackPoints={trackPoints}
+                    sample={sampleFlipped}
+                    viewBox={viewBox}
+                    tone="clean"
+                    trackWidth={Math.max(12, trackDimensions.maxDim * 0.018)}
+                    radius={Math.max(12, trackDimensions.maxDim * 0.019)}
+                    showLeaderLines={false}
+                  />
+                )}
+
                 {/* Ghost Car B */}
                 <g transform={`translate(${carBPos.x}, ${carBPos.y})`}>
                   <circle
@@ -508,9 +781,18 @@ const GhostRacePage: React.FC = () => {
                   <circle
                     r={Math.max(7, trackDimensions.width * 0.012)}
                     fill={colorB}
-                    stroke="#ffffff"
-                    strokeWidth={Math.max(1.5, trackDimensions.width * 0.002)}
+                    stroke={brakeB > 0 ? '#ef4444' : '#ffffff'}
+                    strokeWidth={Math.max(1.5, trackDimensions.width * (brakeB > 0 ? 0.004 : 0.002))}
                   />
+                  {brakeB > 0 && (
+                    <circle
+                      r={Math.max(19, trackDimensions.width * 0.031)}
+                      fill="none"
+                      stroke="#ef4444"
+                      strokeWidth={Math.max(2.5, trackDimensions.width * 0.004)}
+                      opacity={0.9}
+                    />
+                  )}
                   <text
                     y={-Math.max(12, trackDimensions.width * 0.02)}
                     textAnchor="middle"
@@ -535,9 +817,18 @@ const GhostRacePage: React.FC = () => {
                   <circle
                     r={Math.max(8, trackDimensions.width * 0.013)}
                     fill={colorA}
-                    stroke="#ffffff"
-                    strokeWidth={Math.max(1.5, trackDimensions.width * 0.002)}
+                    stroke={brakeA > 0 ? '#ef4444' : '#ffffff'}
+                    strokeWidth={Math.max(1.5, trackDimensions.width * (brakeA > 0 ? 0.004 : 0.002))}
                   />
+                  {brakeA > 0 && (
+                    <circle
+                      r={Math.max(21, trackDimensions.width * 0.033)}
+                      fill="none"
+                      stroke="#ef4444"
+                      strokeWidth={Math.max(2.5, trackDimensions.width * 0.004)}
+                      opacity={0.95}
+                    />
+                  )}
                   <text
                     y={-Math.max(14, trackDimensions.width * 0.022)}
                     textAnchor="middle"
@@ -593,22 +884,49 @@ const GhostRacePage: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400">Speed:</span>
-                  {[0.5, 1, 2, 4].map((spd) => (
-                    <button
-                      key={spd}
-                      type="button"
-                      onClick={() => setPlaybackSpeed(spd)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold cursor-pointer transition-colors ${
-                        playbackSpeed === spd
-                          ? 'bg-red-600 text-white'
-                          : 'bg-neutral-950 border border-white/10 text-neutral-400 hover:text-white'
-                      }`}
-                    >
-                      {spd}x
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5" role="group" aria-label="Telemetry sync mode">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400">Sync:</span>
+                    {(
+                      [
+                        { id: 'time', label: 'Race Time' },
+                        { id: 'distance', label: 'Same Meter' },
+                      ] as const
+                    ).map((mode) => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        aria-pressed={syncMode === mode.id}
+                        onClick={() => setSyncMode(mode.id)}
+                        className={`min-h-8 px-2.5 py-1.5 rounded-md text-xs font-mono font-bold cursor-pointer transition-colors ${
+                          syncMode === mode.id
+                            ? 'bg-red-600 text-white'
+                            : 'bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2" role="group" aria-label="Playback speed">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400">Speed:</span>
+                    {[0.5, 1, 2, 4].map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        aria-pressed={playbackSpeed === spd}
+                        onClick={() => setPlaybackSpeed(spd)}
+                        className={`min-h-8 min-w-9 px-2.5 py-1.5 rounded-md text-xs font-mono font-bold cursor-pointer transition-colors ${
+                          playbackSpeed === spd
+                            ? 'bg-red-600 text-white'
+                            : 'bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white'
+                        }`}
+                      >
+                        {spd}x
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -623,32 +941,54 @@ const GhostRacePage: React.FC = () => {
                 style={{ background: `linear-gradient(90deg, ${colorA} 0%, ${colorB} 100%)` }}
                 aria-hidden="true"
               />
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Gauge size={16} className="text-red-500" />
                   <span className="text-xs font-mono font-black uppercase tracking-widest text-neutral-300">
                     Instantaneous Speed Delta
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 bg-neutral-950 border border-white/10 px-3 py-1 rounded-lg">
-                  <span className="text-[11px] font-bold text-neutral-400">Delta:</span>
-                  <span
-                    className={`text-sm font-black font-mono telemetry-readout ${
-                      speedDelta > 0
-                        ? 'text-emerald-400'
-                        : speedDelta < 0
-                        ? 'text-rose-400'
-                        : 'text-neutral-300'
-                    }`}
-                  >
-                    {speedDelta > 0 ? `+${speedDelta}` : speedDelta} km/h
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-neutral-950 border border-white/10 px-3 py-1 rounded-lg">
+                    <span className="text-[11px] font-bold text-neutral-400">Delta:</span>
+                    <span
+                      className={`text-sm font-black font-mono telemetry-readout ${
+                        speedDelta > 0
+                          ? 'text-emerald-400'
+                          : speedDelta < 0
+                          ? 'text-rose-400'
+                          : 'text-neutral-300'
+                      }`}
+                    >
+                      {speedDelta > 0 ? `+${speedDelta}` : speedDelta} km/h
+                    </span>
+                  </div>
+                  {timeDeltaSec !== null && (
+                    <div className="flex items-center gap-1.5 bg-neutral-950 border border-white/10 px-2.5 py-1 rounded-lg">
+                      <span className="text-[11px] font-bold text-neutral-400">Gap:</span>
+                      <span
+                        className={`text-xs font-black font-mono telemetry-readout ${
+                          timeDeltaSec > 0
+                            ? 'text-emerald-400'
+                            : timeDeltaSec < 0
+                            ? 'text-rose-400'
+                            : 'text-neutral-300'
+                        }`}
+                      >
+                        {timeDeltaSec > 0 ? `+${timeDeltaSec.toFixed(3)}` : timeDeltaSec.toFixed(3)}s
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="mt-3 text-xs text-neutral-400 flex items-center gap-2">
                 <Sliders size={13} className="text-cyan-400 shrink-0" />
-                <span>Drag the scrubber slider anytime to inspect corner apexes</span>
+                <span>
+                  {isSimulated
+                    ? 'Drag the scrubber slider anytime to inspect braking zones & corner apexes'
+                    : 'Official car feed (~3.7 Hz, binary ON/OFF brake); lift-and-coast or brief brake stabs between ticks can read 0%.'}
+                </span>
               </div>
             </div>
 
@@ -662,14 +1002,30 @@ const GhostRacePage: React.FC = () => {
                 />
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-3.5 h-3.5 rounded-full ring-2 ring-white/20"
-                        style={{ backgroundColor: colorA }}
+                    <div className="flex items-center gap-2.5">
+                      <DriverPortrait
+                        codeOrName={driverA}
+                        name={driverA}
+                        teamColor={colorA}
+                        variant="avatar"
+                        decorative
+                        className="w-9 h-9 shrink-0 ring-1 ring-white/20"
                       />
-                      <span className="text-xl font-black tracking-tight text-white font-mono">
-                        {driverA}
-                      </span>
+                      <span
+                        className="w-3 h-3 rounded-full ring-2 ring-white/20 shrink-0"
+                        style={{ backgroundColor: colorA }}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <span className="text-xl font-black tracking-tight text-white font-mono block leading-tight">
+                          {driverA}
+                        </span>
+                        {lapMetaA && (
+                          <span className="text-[10px] font-mono text-neutral-400 block">
+                            {lapMetaA}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
                       Ghost Car 1
@@ -677,11 +1033,11 @@ const GhostRacePage: React.FC = () => {
                   </div>
 
                   <div className="bg-neutral-950/90 rounded-xl p-4 border border-white/10 mb-4 text-center">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-500 block mb-1">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 block mb-1">
                       Speed
                     </span>
                     <div className="text-4xl font-black font-mono text-white tracking-tight telemetry-readout">
-                      {speedA} <span className="text-xs font-bold text-neutral-500 uppercase">km/h</span>
+                      {speedA} <span className="text-xs font-bold text-neutral-400 uppercase">km/h</span>
                     </div>
                   </div>
 
@@ -700,8 +1056,15 @@ const GhostRacePage: React.FC = () => {
                     </div>
 
                     <div>
-                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
-                        <span className="text-red-400">Brake</span>
+                      <div className="flex justify-between items-center text-[10px] font-mono font-black uppercase tracking-wider mb-1">
+                        <span className="inline-flex items-center gap-1.5 text-red-400">
+                          Brake
+                          {brakeA > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-xs bg-red-600/25 border border-red-500/50 text-red-300 text-[9px] leading-none">
+                              BRAKING
+                            </span>
+                          )}
+                        </span>
                         <span className="text-white telemetry-readout">{brakeA}%</span>
                       </div>
                       <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
@@ -716,21 +1079,15 @@ const GhostRacePage: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
                   <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">Gear</span>
+                    <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">Gear</span>
                     <span className="text-xl font-black font-mono text-white telemetry-readout">{gearA}</span>
                   </div>
-                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">
-                      {isActiveAeroEra ? 'Active Aero' : 'DRS'}
-                    </span>
-                    <span
-                      className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 ${
-                        drsA ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-600'
-                      }`}
-                    >
-                      {drsA ? (isActiveAeroEra ? 'STRAIGHT' : 'ACTIVE') : (isActiveAeroEra ? 'CORNER' : 'OFF')}
-                    </span>
-                  </div>
+                  <SecondaryTelemetryTile
+                    hasDrsSignal={hasDrsSignal}
+                    isActiveAeroEra={isActiveAeroEra}
+                    drsActive={drsA}
+                    rpm={rpmA}
+                  />
                 </div>
               </div>
 
@@ -742,14 +1099,30 @@ const GhostRacePage: React.FC = () => {
                 />
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-3.5 h-3.5 rounded-full ring-2 ring-white/20"
-                        style={{ backgroundColor: colorB }}
+                    <div className="flex items-center gap-2.5">
+                      <DriverPortrait
+                        codeOrName={driverB}
+                        name={driverB}
+                        teamColor={colorB}
+                        variant="avatar"
+                        decorative
+                        className="w-9 h-9 shrink-0 ring-1 ring-white/20"
                       />
-                      <span className="text-xl font-black tracking-tight text-white font-mono">
-                        {driverB}
-                      </span>
+                      <span
+                        className="w-3 h-3 rounded-full ring-2 ring-white/20 shrink-0"
+                        style={{ backgroundColor: colorB }}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <span className="text-xl font-black tracking-tight text-white font-mono block leading-tight">
+                          {driverB}
+                        </span>
+                        {lapMetaB && (
+                          <span className="text-[10px] font-mono text-neutral-400 block">
+                            {lapMetaB}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
                       Ghost Car 2
@@ -757,11 +1130,11 @@ const GhostRacePage: React.FC = () => {
                   </div>
 
                   <div className="bg-neutral-950/90 rounded-xl p-4 border border-white/10 mb-4 text-center">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-500 block mb-1">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 block mb-1">
                       Speed
                     </span>
                     <div className="text-4xl font-black font-mono text-white tracking-tight telemetry-readout">
-                      {speedB} <span className="text-xs font-bold text-neutral-500 uppercase">km/h</span>
+                      {speedB} <span className="text-xs font-bold text-neutral-400 uppercase">km/h</span>
                     </div>
                   </div>
 
@@ -780,8 +1153,15 @@ const GhostRacePage: React.FC = () => {
                     </div>
 
                     <div>
-                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
-                        <span className="text-red-400">Brake</span>
+                      <div className="flex justify-between items-center text-[10px] font-mono font-black uppercase tracking-wider mb-1">
+                        <span className="inline-flex items-center gap-1.5 text-red-400">
+                          Brake
+                          {brakeB > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-xs bg-red-600/25 border border-red-500/50 text-red-300 text-[9px] leading-none">
+                              BRAKING
+                            </span>
+                          )}
+                        </span>
                         <span className="text-white telemetry-readout">{brakeB}%</span>
                       </div>
                       <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
@@ -796,21 +1176,15 @@ const GhostRacePage: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
                   <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">Gear</span>
+                    <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">Gear</span>
                     <span className="text-xl font-black font-mono text-white telemetry-readout">{gearB}</span>
                   </div>
-                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-                    <span className="text-[9px] font-mono font-black uppercase text-neutral-500 block">
-                      {isActiveAeroEra ? 'Active Aero' : 'DRS'}
-                    </span>
-                    <span
-                      className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 ${
-                        drsB ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-600'
-                      }`}
-                    >
-                      {drsB ? (isActiveAeroEra ? 'STRAIGHT' : 'ACTIVE') : (isActiveAeroEra ? 'CORNER' : 'OFF')}
-                    </span>
-                  </div>
+                  <SecondaryTelemetryTile
+                    hasDrsSignal={hasDrsSignal}
+                    isActiveAeroEra={isActiveAeroEra}
+                    drsActive={drsB}
+                    rpm={rpmB}
+                  />
                 </div>
               </div>
             </div>

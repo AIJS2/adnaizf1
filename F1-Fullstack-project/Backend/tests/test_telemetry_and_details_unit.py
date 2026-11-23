@@ -77,9 +77,13 @@ from services.standings_db import (
     get_constructor_standings_from_db,
     get_driver_standings_from_db,
 )
+from datetime import datetime, timezone
 from services.telemetry_service import (
+    _assemble_payload,
     _build_empty_payload,
     _no_lap_reason,
+    _prepare_driver_trace,
+    _sanitize_car_channels,
     get_telemetry_drivers_list,
     process_telemetry_compare,
 )
@@ -587,6 +591,99 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
         )
         self.assertEqual(repaired_detail["fastest_lap"]["full_name"], "Charles Leclerc")
         self.assertEqual(repaired_detail["results"][0]["full_name"], "Lando Norris")
+
+    def test_openf1_lead_tail_and_telemetry_resampling_eliminates_ffill_spikes(self):
+        # 1. _frame_from_rows with lap_start & lap_duration includes lead & tail distance and RPM
+        car_rows = [
+            {"date": "2026-10-25T20:00:00.500Z", "speed": 288, "throttle": 100, "brake": 0, "n_gear": 8, "rpm": 11500},
+            {"date": "2026-10-25T20:00:01.000Z", "speed": 288, "throttle": 100, "brake": 0, "n_gear": 8, "rpm": 11600},
+            {"date": "2026-10-25T20:00:01.500Z", "speed": 180, "throttle": 0, "brake": 100, "n_gear": 5, "rpm": 9800},
+        ]
+        lap_start = datetime(2026, 10, 25, 20, 0, 0, tzinfo=timezone.utc)
+        frame = _frame_from_rows(
+            car_rows,
+            [],
+            round_number=None,
+            lap_start=lap_start,
+            lap_duration=2.0,
+        )
+        self.assertIsNotNone(frame)
+        # Lead 0.5s @ 288 km/h (80 m/s) = 40 m at sample 0
+        self.assertAlmostEqual(float(frame["Distance"].iloc[0]), 40.0, places=2)
+        # Tail 0.5s @ 180 km/h (50 m/s) = 25 m beyond sample -1 (80+32.5+40 = 137.5 total)
+        expected_total = 40.0 + 40.0 + 32.5 + 25.0
+        self.assertAlmostEqual(float(frame.attrs["lap_total_distance"]), expected_total, places=2)
+        self.assertEqual(float(frame["RPM"].iloc[0]), 11500.0)
+
+        # 2. _sanitize_car_channels strips FIA 104 fault sentinels from Throttle & Brake
+        dirty = pd.DataFrame({
+            "Speed": [300.0, 305.0, 310.0],
+            "Throttle": [100.0, 104.0, 100.0],
+            "Brake": [0.0, 104.0, 0.0],
+            "nGear": [8, 8, 8],
+        })
+        cleaned = _sanitize_car_channels(dirty)
+        self.assertLessEqual(float(cleaned["Throttle"].max()), 100.0)
+        self.assertEqual(float(cleaned["Brake"].max()), 0.0)
+
+        # 3. _assemble_payload resamples offset drivers onto a uniform 10m grid without ffill freeze or brake bleed
+        # Driver A sampled at t=0.05..2.05 (10 ticks), Driver B sampled at t=0.75..2.75 with 10m/s faster straight then slower finish
+        n_ticks = 21
+        t_a = np.linspace(0.05, 1.95, n_ticks)
+        t_b = np.linspace(0.15, 2.10, n_ticks)
+        spd_a = np.full(n_ticks, 72.0)  # 20 m/s -> 40m over 2.0s
+        spd_b = np.full(n_ticks, 72.0)
+        # Sharp braking in the middle of the 40m segment
+        brk_a = np.zeros(n_ticks)
+        thr_a = np.full(n_ticks, 100.0)
+        brk_a[8:12] = 100.0
+        thr_a[8:12] = 0.0
+
+        df_a = pd.DataFrame({
+            "Time": pd.to_timedelta(t_a, unit="s"),
+            "Distance": t_a * 20.0,
+            "Speed": spd_a,
+            "Throttle": thr_a,
+            "Brake": brk_a,
+            "nGear": np.full(n_ticks, 4),
+            "DRSActive": np.zeros(n_ticks),
+            "RPM": np.full(n_ticks, 11000.0),
+        })
+        df_a.attrs["lap_total_distance"] = 40.0
+        df_a.attrs["lap_duration"] = 2.0
+
+        df_b = pd.DataFrame({
+            "Time": pd.to_timedelta(t_b, unit="s"),
+            "Distance": t_b * (40.0 / 2.2),
+            "Speed": spd_b,
+            "Throttle": np.full(n_ticks, 100.0),
+            "Brake": np.zeros(n_ticks),
+            "nGear": np.full(n_ticks, 4),
+            "DRSActive": np.zeros(n_ticks),
+            "RPM": np.full(n_ticks, 10900.0),
+        })
+        df_b.attrs["lap_total_distance"] = 40.0
+        df_b.attrs["lap_duration"] = 2.2
+
+        traces = {
+            "VER": _prepare_driver_trace(df_a, lap_duration=2.0),
+            "NOR": _prepare_driver_trace(df_b, lap_duration=2.2),
+        }
+        info = {
+            "VER": {"team": "Red Bull", "lap_time": "0:02.000", "lap_number": 5},
+            "NOR": {"team": "McLaren", "lap_time": "0:02.200", "lap_number": 7},
+        }
+        payload = _assemble_payload(info, traces, {}, ["VER", "NOR"], round_number=None, source="openf1")
+        self.assertEqual(payload["source"], "openf1")
+        pts = payload["telemetry"]
+        self.assertGreaterEqual(len(pts), 4)
+        self.assertEqual(pts[0]["delta_NOR"], 0.0)
+        self.assertAlmostEqual(pts[-1]["delta_NOR"], 0.2, places=2)
+        for pt in pts:
+            self.assertIn("time_VER", pt)
+            self.assertIn("rpm_VER", pt)
+            if pt["brake_VER"] == 1:
+                self.assertEqual(pt["throttle_VER"], 0.0)
 
 
 if __name__ == "__main__":

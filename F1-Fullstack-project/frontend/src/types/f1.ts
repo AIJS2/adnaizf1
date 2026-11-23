@@ -110,6 +110,8 @@ export interface LiveTimingLine {
   stints?: LiveTimingStint[];
   telemetry?: LiveTimingCarTelemetry | null;
   retired?: boolean;
+  knocked_out?: boolean;
+  cutoff?: boolean;
   racing_number?: string;
   /** Gap to the leader in seconds, when the feed provides a numeric gap. */
   gap_seconds?: number | null;
@@ -161,6 +163,7 @@ export interface LiveTimingLastSession {
   session_state?: LiveTimingSessionState | string;
   session_status?: string;
   archive_status?: string;
+  qualifying_part?: number | null;
   circuit?: LiveTimingCircuit | null;
   track_status?: string;
   trackStatus?: string;
@@ -194,6 +197,7 @@ export interface LiveTimingData {
   session_title?: string;
   session_status?: string;
   archive_status?: string;
+  qualifying_part?: number | null;
   circuit?: LiveTimingCircuit | null;
   lap?: number | null;
   total_laps?: number | null;
@@ -218,6 +222,9 @@ export interface TeamDriverInfo {
   team: string;
   color?: string;
   name?: string;
+  lap_number?: number | null;
+  lap_time?: string | null;
+  compound?: string;
 }
 
 export interface TelemetryFlatPoint {
@@ -228,6 +235,7 @@ export interface TelemetryFlatPoint {
 export interface DriverStatsInfo {
   team: string;
   name?: string;
+  lap_number?: number | null;
   lap_time?: string;
   compound?: string;
   max_speed?: number;
@@ -238,6 +246,7 @@ export interface TelemetryResponse {
   telemetry: TelemetryFlatPoint[];
   drivers: string[];
   driver_info: Record<string, DriverStatsInfo>;
+  source?: string;
   unavailable_drivers?: string[];
   unavailable_reasons?: Record<string, string>;
   /** Present on the FastF1 error envelope instead of the fields above. */

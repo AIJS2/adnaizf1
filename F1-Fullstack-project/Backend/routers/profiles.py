@@ -8,7 +8,7 @@ from services.profiles_service import process_driver_profile, process_team_profi
 
 router = APIRouter()
 
-SLUG_PATTERN = r"^[A-Za-z0-9_\-\u00C0-\u024F]+$"
+SLUG_PATTERN = r"^[A-Za-z0-9_\-\s\u00C0-\u024F]+$"
 _NO_STORE = "no-cache, no-store, must-revalidate"
 
 

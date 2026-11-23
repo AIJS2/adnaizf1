@@ -15,6 +15,8 @@ import {
   Grid3X3,
   Zap,
   BookOpen,
+  User,
+  Factory,
 } from 'lucide-react';
 import CommandPalette from '../ui/CommandPalette';
 import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
@@ -45,6 +47,8 @@ const navSections: NavSection[] = [
     title: 'Championship',
     items: [
       { to: '/stats', label: 'Stats', icon: Trophy },
+      { to: '/drivers', label: 'Drivers', icon: User },
+      { to: '/teams', label: 'Teams', icon: Factory },
       { to: '/compare', label: 'Compare', icon: Users },
     ],
   },
@@ -286,7 +290,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        <nav aria-label="Main" className="flex-1 overflow-y-auto py-4 px-3">
+        <nav aria-label="Main" className="flex-1 overflow-y-auto no-scrollbar py-4 px-3">
           <NavList isCollapsed={isCollapsed} />
         </nav>
 
@@ -370,7 +374,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        <nav aria-label="Mobile main" className="flex-1 overflow-y-auto overscroll-contain py-4 px-3">
+        <nav aria-label="Mobile main" className="flex-1 overflow-y-auto no-scrollbar overscroll-contain py-4 px-3">
           <NavList onNavigate={onCloseMobileDrawer} />
         </nav>
 

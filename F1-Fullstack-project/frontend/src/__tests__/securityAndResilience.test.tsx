@@ -311,6 +311,9 @@ describe('bingo.ts localStorage hardening & BingoPage WAI-ARIA grid', () => {
 
     const raceMatches = await screen.findAllByText(/Australian Grand Prix/i);
     expect(raceMatches.length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: /Race-Day Bingo/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Bingo Card For/i)).toHaveAttribute('id', 'bingo-race');
+
     const grid = screen.getByRole('grid', { name: /Race-day bingo card/i });
     const rows = within(grid).getAllByRole('row');
     expect(rows).toHaveLength(5);
@@ -322,6 +325,11 @@ describe('bingo.ts localStorage hardening & BingoPage WAI-ARIA grid', () => {
     fireEvent.click(firstSquareBtn);
     await waitFor(() => {
       expect(screen.getByTestId('bingo-cell-0')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear marked squares/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('bingo-cell-0')).toHaveAttribute('aria-pressed', 'false');
     });
 
     vi.unstubAllGlobals();

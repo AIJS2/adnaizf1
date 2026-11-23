@@ -31,6 +31,7 @@ const EMPTY_DATA: LiveTimingData = {
   isLiveSession: false,
   session_state: 'no_session',
   session_title: '',
+  qualifying_part: null,
   circuit: null,
   lap: null,
   total_laps: null,
@@ -108,6 +109,10 @@ export function useLiveTimingFeed(): LiveTimingFeed {
             'archive_status' in msg
               ? (msg.archive_status as typeof prev.archive_status)
               : prev.archive_status,
+          qualifying_part:
+            'qualifying_part' in msg
+              ? (msg.qualifying_part as typeof prev.qualifying_part)
+              : prev.qualifying_part,
           circuit: 'circuit' in msg ? (msg.circuit as typeof prev.circuit) : prev.circuit,
           lap: 'lap' in msg ? (msg.lap as typeof prev.lap) : prev.lap,
           total_laps:

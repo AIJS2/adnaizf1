@@ -93,12 +93,15 @@ describe('StatsPage WORM tab', () => {
       expect(screen.getByTestId('summary-leader')).toHaveTextContent('Kimi Antonelli');
     });
 
-    // Drivers summary totals: 8 + 3 + 1 = 12 wins, 14 + 8 + 6 = 28 podiums
+    // Drivers summary totals: 8 + 3 + 1 = 12 wins, 14 + 8 + 6 = 28 podiums, plus 2026 portraits & quick links
     expect(screen.getByTestId('summary-total-wins')).toHaveTextContent('12');
     expect(screen.getByTestId('summary-total-podiums')).toHaveTextContent('28');
     expect(screen.queryByText(/\+0 GAP/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /drivers grid/i })).toHaveAttribute('href', '/drivers');
+    expect(screen.getByRole('link', { name: /teams & cars/i })).toHaveAttribute('href', '/teams');
+    expect(screen.getAllByAltText('Kimi Antonelli portrait').length).toBeGreaterThan(0);
 
-    // Switch to Constructors tab: 11 + 2 + 2 = 15 wins, 22 + 15 + 9 = 46 podiums
+    // Switch to Constructors tab: 11 + 2 + 2 = 15 wins, 22 + 15 + 9 = 46 podiums, plus 2026 F1 car renders
     fireEvent.click(screen.getByRole('button', { name: /constructors/i }));
     await waitFor(() => {
       expect(screen.getByTestId('summary-leader')).toHaveTextContent('Mercedes');
@@ -106,5 +109,6 @@ describe('StatsPage WORM tab', () => {
     expect(screen.getByTestId('summary-top-points')).toHaveTextContent('578 PTS');
     expect(screen.getByTestId('summary-total-wins')).toHaveTextContent('15');
     expect(screen.getByTestId('summary-total-podiums')).toHaveTextContent('46');
+    expect(screen.getAllByAltText('Mercedes 2026 F1 car').length).toBeGreaterThan(0);
   });
 });

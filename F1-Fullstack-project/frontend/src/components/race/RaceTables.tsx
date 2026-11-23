@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Gauge, Timer, Table2 } from 'lucide-react';
 import { getTeamLogo, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
+import { DriverPortrait } from '../ui/F1Media';
 import EmptyState, { EMPTY_TABLE_MESSAGES } from '../ui/EmptyState';
 import { driverSlug, formatPoints, hasItems, safeMax, teamSlug, toNumber } from '../../utils/data';
 import type {
@@ -20,13 +21,31 @@ import type {
  * A driver cell that links only when a name exists. A missing `full_name`
  * used to build "/driver/undefined" and navigate to a broken page.
  */
-const DriverCell: React.FC<{ fullName?: string; className?: string }> = ({ fullName, className = '' }) => {
+const DriverCell: React.FC<{ fullName?: string; teamName?: string; className?: string }> = ({
+  fullName,
+  teamName,
+  className = '',
+}) => {
   const slug = driverSlug(fullName);
   const label = fullName || 'Unknown driver';
-  if (!slug) return <span className={className}>{label}</span>;
+  const color = getDriverColor(fullName, teamName);
+  const content = (
+    <span className="inline-flex items-center gap-2">
+      <DriverPortrait
+        codeOrName={fullName}
+        name={fullName}
+        teamColor={color}
+        variant="avatar"
+        decorative
+        className="w-6 h-6 shrink-0 ring-1 ring-white/15"
+      />
+      <span>{label}</span>
+    </span>
+  );
+  if (!slug) return <span className={className}>{content}</span>;
   return (
     <Link to={`/driver/${slug}`} className={`hover:text-red-400 transition-colors ${className}`}>
-      {label}
+      {content}
     </Link>
   );
 };
@@ -194,7 +213,7 @@ const PracticeResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
-              <DriverCell fullName={d.full_name} />
+              <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
             <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
               <TeamCell teamName={d.team_name} />
@@ -230,7 +249,7 @@ const QualifyingResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
-              <DriverCell fullName={d.full_name} />
+              <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
             <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
               <TeamCell teamName={d.team_name} />
@@ -272,7 +291,7 @@ const SprintResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
-              <DriverCell fullName={d.full_name} />
+              <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
             <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
               <TeamCell teamName={d.team_name} />
@@ -307,7 +326,7 @@ const RaceResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <PositionCell row={d} />
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
-              <DriverCell fullName={d.full_name} />
+              <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
             <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
               <TeamCell teamName={d.team_name} />
@@ -340,7 +359,7 @@ const GridTable: React.FC<GridTableProps> = ({ data, posKey = 'grid_position' })
             <td className="p-3 font-bold text-center text-base">{String(pos ?? '-')}</td>
             <td className="p-3 font-bold text-center text-base" style={{ color: getDriverColor(d.full_name, d.team_name) }}>{d.driver_number}</td>
             <td className="p-3 font-bold text-white whitespace-nowrap">
-              <DriverCell fullName={d.full_name} />
+              <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
             <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
               <TeamCell teamName={d.team_name} />

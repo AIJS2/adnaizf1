@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   Check,
   Clock,
@@ -21,6 +22,12 @@ import { getCircuitGeometry } from '../data/circuitPaths';
 import { buildPreviewCircuit } from '../utils/liveCircuit';
 import { getDriverColor } from '../data/teamData';
 import { getTyreVisualSpec } from '../utils/tyreCompound';
+import {
+  extractDriverStewardStatuses,
+  formatPenaltyLabel,
+  formatStewardTooltip,
+  type DriverStewardStatus,
+} from '../utils/stewardsStatus';
 import { LiveCircuitMap } from '../components/ui/LiveCircuitMap';
 import { Track3D } from '../components/ui/Track3D';
 import type { LiveTimingData, LiveTimingLine } from '../types/f1';
@@ -83,22 +90,38 @@ function WeatherStat({
   );
 }
 
-function DriverRow({ row, leader }: { row: LiveTimingLine; leader: boolean }) {
+function DriverRow({
+  row,
+  leader,
+  stewardStatus,
+}: {
+  row: LiveTimingLine;
+  leader: boolean;
+  stewardStatus?: DriverStewardStatus;
+}) {
   const teamColor = row.team_color || getDriverColor(row.driver, row.team);
   const spec = getTyreVisualSpec(row.tyre || row.tyre_compound);
   const lastLapVal = row.lastLap || row.last_lap || '';
+  const statusUpper = String(row.status || '').trim().toUpperCase();
+  const isPit = statusUpper === 'PIT';
+  const isOutLap = statusUpper === 'PIT OUT';
+  const isKnockedOut = row.knocked_out === true;
   const isOut =
     row.retired === true ||
-    row.status === 'OUT' ||
+    statusUpper === 'OUT' ||
     ['OUT', 'RET', 'STOP', 'DNF'].includes((row.gap || '').toUpperCase()) ||
     ['OUT', 'RET', 'STOP', 'DNF'].includes(lastLapVal.toUpperCase());
   const position = parseInt(String(row.position), 10);
+  const penaltyLabel = formatPenaltyLabel(stewardStatus);
+  const stewardTooltip = formatStewardTooltip(stewardStatus);
 
   return (
     <div
-      className={`grid grid-cols-[2.6vh_minmax(0,1fr)_auto] items-center gap-[0.9vh] border-b border-white/5 px-[1.1vh] ${
+      className={`grid grid-cols-[2.6vh_minmax(0,1fr)_auto] items-center gap-[0.9vh] px-[1.1vh] ${
+        row.cutoff ? 'border-b-2 border-b-red-500/80' : 'border-b border-white/5'
+      } ${
         leader ? 'bg-white/[0.055]' : position <= 3 ? 'bg-white/[0.025]' : ''
-      } ${isOut ? 'opacity-65' : ''}`}
+      } ${isOut || isKnockedOut ? 'opacity-65' : ''}`}
       style={{ minHeight: '3.15vh' }}
     >
       <span
@@ -120,9 +143,60 @@ function DriverRow({ row, leader }: { row: LiveTimingLine; leader: boolean }) {
         <span className="truncate text-[1vh] font-bold uppercase tracking-[0.12em] text-white/70">
           {row.team}
         </span>
-        {row.status === 'PIT' && (
+        {penaltyLabel && (
+          <span
+            data-testid={`steward-penalty-${row.driver}`}
+            title={stewardTooltip}
+            className="inline-flex shrink-0 items-center gap-[0.3vh] rounded-sm border border-red-500/60 bg-red-600/25 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.12em] text-red-200 tabular-nums"
+          >
+            <AlertTriangle size={10} aria-hidden="true" />
+            {penaltyLabel}
+          </span>
+        )}
+        {stewardStatus?.underInvestigation && (
+          <span
+            data-testid={`steward-inv-${row.driver}`}
+            title={stewardTooltip}
+            className="inline-flex shrink-0 items-center gap-[0.3vh] rounded-sm border border-amber-400/55 bg-amber-500/20 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.14em] text-amber-200"
+          >
+            <AlertTriangle size={10} aria-hidden="true" />
+            INV
+          </span>
+        )}
+        {!stewardStatus?.underInvestigation && stewardStatus?.noted && (
+          <span
+            data-testid={`steward-noted-${row.driver}`}
+            title={stewardTooltip}
+            className="shrink-0 rounded-sm border border-amber-400/35 bg-amber-500/10 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.14em] text-amber-200/90"
+          >
+            NOTED
+          </span>
+        )}
+        {!stewardStatus?.underInvestigation &&
+          !stewardStatus?.noted &&
+          stewardStatus?.blackWhiteFlag &&
+          !penaltyLabel && (
+            <span
+              title={stewardTooltip}
+              className="inline-flex shrink-0 items-center gap-[0.25vh] rounded-sm border border-white/35 bg-white/10 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.12em] text-white/90"
+            >
+              <Flag size={9} aria-hidden="true" />
+              B/W
+            </span>
+          )}
+        {isPit && (
           <span className="shrink-0 rounded-sm border border-red-400/40 bg-red-600/20 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.16em] text-red-300">
             Pit
+          </span>
+        )}
+        {isOutLap && (
+          <span className="shrink-0 rounded-sm border border-amber-400/45 bg-amber-500/20 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.16em] text-amber-200">
+            OUT LAP
+          </span>
+        )}
+        {isKnockedOut && (
+          <span className="shrink-0 rounded-sm border border-rose-400/45 bg-rose-600/25 px-[0.45vh] py-[0.1vh] text-[0.85vh] font-black uppercase tracking-[0.16em] text-rose-200">
+            KO
           </span>
         )}
         {isOut && (
@@ -148,15 +222,47 @@ function DriverRow({ row, leader }: { row: LiveTimingLine; leader: boolean }) {
   );
 }
 
+function parseBoolParam(value: string | null, fallback: boolean): boolean {
+  if (value === null) return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === '0' || normalized === 'false' || normalized === 'off') return false;
+  if (normalized === '1' || normalized === 'true' || normalized === 'on') return true;
+  return fallback;
+}
+
 const OverlayLivePage: React.FC = () => {
   useDocumentTitle('Stream Overlay · Live Timing');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const previewBackground = searchParams.get('preview') === '1';
   const { data, connectionStatus, gaveUp } = useLiveTimingFeed();
   const [controlsVisible, setControlsVisible] = useState(previewBackground);
   const [copied, setCopied] = useState(false);
-  const [showCorners, setShowCorners] = useState(true);
-  const [satelliteView, setSatelliteView] = useState(false);
+  const [showCorners, setShowCorners] = useState(() => parseBoolParam(searchParams.get('turns'), true));
+  const [satelliteView, setSatelliteView] = useState(() => parseBoolParam(searchParams.get('sat'), false));
+
+  const toggleCorners = () => {
+    const next = !showCorners;
+    setShowCorners(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next) {
+      nextParams.delete('turns');
+    } else {
+      nextParams.set('turns', '0');
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const toggleSatellite = () => {
+    const next = !satelliteView;
+    setSatelliteView(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next) {
+      nextParams.set('sat', '1');
+    } else {
+      nextParams.delete('sat');
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const currentYear = useMemo(() => new Date().getFullYear(), []);
   const { data: dashboardData } = useQuery({
@@ -186,6 +292,10 @@ const OverlayLivePage: React.FC = () => {
 
   const trackCircuit = data.circuit ?? previewCircuit;
   const sortedLines = useMemo(() => sortLines(data.lines), [data.lines]);
+  const stewardStatuses = useMemo(
+    () => extractDriverStewardStatuses(data.messages),
+    [data.messages],
+  );
   // Backend orders RaceControlMessages newest-first
   const latestMessage = data.messages.length > 0 ? data.messages[0] : null;
 
@@ -193,8 +303,10 @@ const OverlayLivePage: React.FC = () => {
     data.session_title?.replace(/\s+(?:\u2014|-)\s+/g, ' · ') ||
     (nextEvent?.name ? nextEvent.name.split(' - ')[0] : 'Formula 1');
 
-  const lapLabel =
-    data.lap && data.total_laps
+  const qPrefix = /sprint/i.test(data.session_title || '') ? 'SQ' : 'Q';
+  const lapLabel = data.qualifying_part
+    ? `${qPrefix}${data.qualifying_part}`
+    : data.lap && data.total_laps
       ? `LAP ${data.lap} / ${data.total_laps}`
       : data.lap
         ? `LAP ${data.lap}`
@@ -224,7 +336,11 @@ const OverlayLivePage: React.FC = () => {
   };
 
   const copyObsUrl = async () => {
-    const url = `${window.location.origin}/overlay/live`;
+    const params = new URLSearchParams();
+    if (!showCorners) params.set('turns', '0');
+    if (satelliteView) params.set('sat', '1');
+    const qs = params.toString();
+    const url = `${window.location.origin}/overlay/live${qs ? `?${qs}` : ''}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -349,7 +465,12 @@ const OverlayLivePage: React.FC = () => {
             ) : (
               <div className="min-h-0 flex-1 overflow-hidden">
                 {sortedLines.map((row, index) => (
-                  <DriverRow key={`${row.driver}-${row.position}`} row={row} leader={index === 0} />
+                  <DriverRow
+                    key={`${row.driver}-${row.position}`}
+                    row={row}
+                    leader={index === 0}
+                    stewardStatus={stewardStatuses.get((row.driver || '').toUpperCase())}
+                  />
                 ))}
               </div>
             )}
@@ -371,26 +492,42 @@ const OverlayLivePage: React.FC = () => {
                 <button
                   type="button"
                   aria-pressed={satelliteView}
-                  onClick={() => setSatelliteView((prev) => !prev)}
-                  className={`rounded-sm border px-[0.55vh] py-[0.15vh] transition ${
+                  data-testid="toggle-overlay-sat"
+                  onClick={toggleSatellite}
+                  title={satelliteView ? 'Hide satellite backdrop' : 'Show satellite backdrop'}
+                  className={`flex cursor-pointer items-center gap-[0.45vh] rounded-sm border px-[0.8vh] py-[0.25vh] transition ${
                     satelliteView
                       ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-200'
-                      : 'border-white/20 bg-white/5 text-white/75 hover:text-white'
+                      : 'border-white/20 bg-white/5 text-white/75 hover:border-white/40 hover:text-white'
                   }`}
                 >
-                  Sat
+                  <span
+                    className={`h-[0.55vh] w-[0.55vh] rounded-full ${
+                      satelliteView ? 'bg-emerald-400' : 'bg-white/35'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {satelliteView ? 'Sat: ON' : 'Sat: OFF'}
                 </button>
                 <button
                   type="button"
                   aria-pressed={showCorners}
-                  onClick={() => setShowCorners((prev) => !prev)}
-                  className={`rounded-sm border px-[0.55vh] py-[0.15vh] transition ${
+                  data-testid="toggle-overlay-turns"
+                  onClick={toggleCorners}
+                  title={showCorners ? 'Hide corner numbers' : 'Show corner numbers'}
+                  className={`flex cursor-pointer items-center gap-[0.45vh] rounded-sm border px-[0.8vh] py-[0.25vh] transition ${
                     showCorners
                       ? 'border-cyan-400/35 bg-cyan-400/15 text-cyan-200'
-                      : 'border-white/20 bg-white/5 text-white/75 hover:text-white'
+                      : 'border-white/20 bg-white/5 text-white/75 hover:border-white/40 hover:text-white'
                   }`}
                 >
-                  Turns
+                  <span
+                    className={`h-[0.55vh] w-[0.55vh] rounded-full ${
+                      showCorners ? 'bg-cyan-400' : 'bg-white/35'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {showCorners ? 'Turns: ON' : 'Turns: OFF'}
                 </button>
                 <span className="tabular-nums">{lapLabel}</span>
               </div>
@@ -412,6 +549,9 @@ const OverlayLivePage: React.FC = () => {
                     showCorners={showCorners}
                     satellite={satelliteView}
                     cornerTone="overlay"
+                    liveMotion={Boolean(data.isLiveSession && data.session_state === 'live')}
+                    trackStatus={data.trackStatus}
+                    lap={data.lap}
                   />
                 </Track3D>
               ) : (

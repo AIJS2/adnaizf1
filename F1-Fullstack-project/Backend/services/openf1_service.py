@@ -171,6 +171,16 @@ DEFAULT_HEADERS = {
 _client: Optional[httpx.Client] = None
 _client_lock = threading.Lock()
 
+_SESSIONS_CACHE_TTL_SECONDS = 300.0
+_sessions_cache: dict[int, tuple[float, list[dict[str, Any]]]] = {}
+_sessions_cache_lock = threading.Lock()
+
+
+def clear_sessions_cache() -> None:
+    """Clear the short-lived in-process OpenF1 /sessions cache."""
+    with _sessions_cache_lock:
+        _sessions_cache.clear()
+
 
 def _get_client() -> httpx.Client:
     """One pooled client for the process; rebuilt if the first call fails.
@@ -197,6 +207,7 @@ def close_client() -> None:
     with _client_lock:
         client = _client
         _client = None
+    clear_sessions_cache()
     if client is not None:
         client.close()
 
@@ -317,13 +328,22 @@ def get_sessions(year: int) -> Optional[list[dict[str, Any]]]:
     """Every session OpenF1 has for `year`, or None if the request failed.
 
     Returns the list in the order the API sends it (chronological), so
-    `sessions[-1]` is the most recent session of the season.
+    `sessions[-1]` is the most recent session of the season. Cached briefly in
+    memory so multi-session OpenF1 fallbacks share one `/sessions` lookup.
     """
+    now = time.monotonic()
+    with _sessions_cache_lock:
+        cached = _sessions_cache.get(year)
+        if cached is not None and (now - cached[0]) < _SESSIONS_CACHE_TTL_SECONDS:
+            return list(cached[1])
+
     data = _get("/sessions", params={"year": year})
     if not isinstance(data, list):
         logger.warning("OpenF1 /sessions?year=%s did not return a list", year)
         return None
-    return data
+    with _sessions_cache_lock:
+        _sessions_cache[year] = (time.monotonic(), data)
+    return list(data)
 
 
 def get_latest_session(year: int, with_data: bool = True) -> Optional[dict[str, Any]]:
@@ -735,6 +755,8 @@ __all__ = [
     "paywall_active",
     "paywall_detail",
     "clear_paywall",
+    "clear_sessions_cache",
+    "close_client",
     "note_paywall",
     "fetch_classification",
     "session_key_for",

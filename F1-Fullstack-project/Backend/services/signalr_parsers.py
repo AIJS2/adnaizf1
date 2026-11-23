@@ -12,8 +12,8 @@ TEAM_LOOKUP: dict[str, str] = {
     "4": "McLaren",
     "81": "McLaren",
     "3": "Red Bull Racing",
+    "6": "Red Bull Racing",
     "33": "Red Bull Racing",
-    "61": "Red Bull Racing",
     "16": "Ferrari",
     "44": "Ferrari",
     "63": "Mercedes",
@@ -21,6 +21,8 @@ TEAM_LOOKUP: dict[str, str] = {
     "14": "Aston Martin",
     "18": "Aston Martin",
     "31": "Haas F1 Team",
+    "50": "Haas F1 Team",
+    "51": "Haas F1 Team",
     "87": "Haas F1 Team",
     "55": "Williams",
     "23": "Williams",
@@ -30,6 +32,7 @@ TEAM_LOOKUP: dict[str, str] = {
     "5": "Audi",
     "22": "Racing Bulls",
     "30": "Racing Bulls",
+    "41": "Racing Bulls",
     "77": "Cadillac",
     "11": "Cadillac",
 }
@@ -90,7 +93,6 @@ FINISHED_SESSION_STATUSES = {
     "finalized",
     "ends",
     "aborted",
-    "inactive",
     "finished",
 }
 
@@ -323,9 +325,54 @@ def format_sector_value(sector: dict) -> str:
     return prev if prev else "-"
 
 
-def extract_driver_gap_and_interval(td: dict, position_int: int) -> tuple[str, str]:
+def normalize_indexed_dicts(raw: Any) -> list[dict]:
+    """Normalize a SignalR indexed list or numeric-keyed dict into an ordered list of dicts."""
+    if isinstance(raw, list):
+        return [item for item in raw if isinstance(item, dict)]
+    if isinstance(raw, dict):
+        return [
+            raw[k]
+            for k in sorted(
+                raw,
+                key=lambda x: int(x) if str(x).isdigit() else 0,
+            )
+            if isinstance(raw[k], dict)
+        ]
+    return []
+
+
+def parse_lap_time_seconds(lap_str: Any) -> float | None:
+    """Parse '1:35.040' or '58.123' into finite seconds, or None."""
+    if not lap_str:
+        return None
+    text = str(lap_str).strip()
+    if not text or text in {"-", "--", "DNF", "DNS", "OUT"}:
+        return None
+    try:
+        if ":" in text:
+            parts = text.split(":")
+            if len(parts) == 2:
+                val = int(parts[0]) * 60.0 + float(parts[1])
+                return val if math.isfinite(val) and val > 0 else None
+            if len(parts) == 3:
+                val = int(parts[0]) * 3600.0 + int(parts[1]) * 60.0 + float(parts[2])
+                return val if math.isfinite(val) and val > 0 else None
+            return None
+        val = float(text)
+        return val if math.isfinite(val) and val > 0 else None
+    except ValueError:
+        return None
+
+
+def extract_driver_gap_and_interval(
+    td: dict,
+    position_int: int,
+    *,
+    qualifying_part: int | None = None,
+    knocked_out: bool = False,
+) -> tuple[str, str]:
     """Extract gap-to-leader and interval for Race, Practice, and Qualifying."""
-    if position_int == 1:
+    if position_int == 1 and not knocked_out:
         return "LEADER", "-"
 
     gap_val = str(td.get("GapToLeader") or "").strip()
@@ -346,20 +393,16 @@ def extract_driver_gap_and_interval(td: dict, position_int: int) -> tuple[str, s
         ).strip()
 
     if not gap_val or not interval_val:
-        stats_raw = td.get("Stats")
-        stats_list: list[dict] = []
-        if isinstance(stats_raw, list):
-            stats_list = [s for s in stats_raw if isinstance(s, dict)]
-        elif isinstance(stats_raw, dict):
-            stats_list = [
-                stats_raw[k]
-                for k in sorted(
-                    stats_raw,
-                    key=lambda x: int(x) if str(x).isdigit() else 0,
-                )
-                if isinstance(stats_raw[k], dict)
-            ]
-        for stat in reversed(stats_list):
+        stats_list = normalize_indexed_dicts(td.get("Stats"))
+        if qualifying_part in (1, 2, 3) and not knocked_out:
+            part_idx = qualifying_part - 1
+            candidates = (
+                [stats_list[part_idx]] if 0 <= part_idx < len(stats_list) else []
+            )
+        else:
+            candidates = list(reversed(stats_list))
+
+        for stat in candidates:
             if not gap_val:
                 cand_gap = str(stat.get("TimeDiffToFastest") or "").strip()
                 if cand_gap:
@@ -376,7 +419,12 @@ def extract_driver_gap_and_interval(td: dict, position_int: int) -> tuple[str, s
     return (gap_val if gap_val else "-"), (interval_val if interval_val else "-")
 
 
-def extract_driver_lap_time(td: dict) -> tuple[dict, str]:
+def extract_driver_lap_time(
+    td: dict,
+    *,
+    qualifying_part: int | None = None,
+    knocked_out: bool = False,
+) -> tuple[dict, str]:
     """Return the active lap dict (for colour flags) and best available lap string."""
     last_lap = td.get("LastLapTime", {})
     last_lap_dict = last_lap if isinstance(last_lap, dict) else {}
@@ -397,20 +445,18 @@ def extract_driver_lap_time(td: dict) -> tuple[dict, str]:
     if best_lap_val:
         return last_lap_dict, best_lap_val
 
-    best_laps_raw = td.get("BestLapTimes")
-    best_laps_list: list[dict] = []
-    if isinstance(best_laps_raw, list):
-        best_laps_list = [b for b in best_laps_raw if isinstance(b, dict)]
-    elif isinstance(best_laps_raw, dict):
-        best_laps_list = [
-            best_laps_raw[k]
-            for k in sorted(
-                best_laps_raw,
-                key=lambda x: int(x) if str(x).isdigit() else 0,
-            )
-            if isinstance(best_laps_raw[k], dict)
-        ]
-    for entry in reversed(best_laps_list):
+    best_laps_list = normalize_indexed_dicts(td.get("BestLapTimes"))
+    if qualifying_part in (1, 2, 3) and not knocked_out:
+        part_idx = qualifying_part - 1
+        candidates = (
+            [best_laps_list[part_idx]]
+            if 0 <= part_idx < len(best_laps_list)
+            else []
+        )
+    else:
+        candidates = list(reversed(best_laps_list))
+
+    for entry in candidates:
         cand = str(entry.get("Value") or "").strip()
         if cand:
             return last_lap_dict, cand
@@ -489,13 +535,25 @@ def extract_driver_tyre_details(ta: dict, position_int: int) -> dict[str, Any]:
         raw_comp = stint.get("Compound")
         stint_code = parse_compound(raw_comp)
         stint_full = format_compound_name(raw_comp)
-        if stint_code == "?" and current_code != "?" and "Compound" not in stint:
+        tyres_not_changed = parse_bool_flag(stint.get("TyresNotChanged"), False)
+        raw_comp_norm = str(raw_comp or "").strip().upper()
+        if (
+            stint_code == "?"
+            and current_code != "?"
+            and (
+                "Compound" not in stint
+                or raw_comp_norm in ("", "UNKNOWN")
+                or tyres_not_changed
+            )
+        ):
             stint_code = current_code
             stint_full = current_full
         current_code = stint_code
         current_full = stint_full
 
         stint_laps = to_int(stint.get("TotalLaps", stint.get("LapNumber", 0))) or 0
+        if tyres_not_changed and stint_laps == 0 and tyre_age > 0:
+            stint_laps = tyre_age
         stint_start = to_int(stint.get("StartLaps")) or 0
         stint_new = (
             parse_bool_flag(stint.get("New"), True)

@@ -921,6 +921,181 @@ class SignalRHandshakeAndFullParityTests(unittest.TestCase):
             livetiming._state.last_session = saved_last
             livetiming._last_hydration_attempt = saved_attempt
 
+    def test_static_session_info_inactive_generating_within_window_is_live(self):
+        import pandas as pd
+
+        now_utc = pd.Timestamp.now("UTC")
+        start_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%S")
+
+        class FakeStaticResponse:
+            def __init__(self, body: dict):
+                self.status_code = 200
+                self.content = json.dumps(body).encode("utf-8")
+
+        payload_inactive = {
+            "Type": "Qualifying",
+            "Name": "Qualifying",
+            "SessionStatus": "Inactive",
+            "ArchiveStatus": {"Status": "Generating"},
+            "StartDate": start_iso,
+            "GmtOffset": "+00:00:00",
+        }
+        payload_q_break = dict(payload_inactive, SessionStatus="Finished")
+        payload_complete = dict(
+            payload_inactive,
+            SessionStatus="Finalised",
+            ArchiveStatus={"Status": "Complete"},
+        )
+
+        livetiming._static_session_cache = None
+        try:
+            with patch("routers.livetiming._is_test_environment", return_value=False):
+                with patch(
+                    "routers.livetiming.requests.get",
+                    return_value=FakeStaticResponse(payload_inactive),
+                ):
+                    self.assertTrue(livetiming._check_f1_static_session_live())
+
+                livetiming._static_session_cache = None
+                with patch(
+                    "routers.livetiming.requests.get",
+                    return_value=FakeStaticResponse(payload_q_break),
+                ):
+                    self.assertTrue(livetiming._check_f1_static_session_live())
+
+                livetiming._static_session_cache = None
+                with patch(
+                    "routers.livetiming.requests.get",
+                    return_value=FakeStaticResponse(payload_complete),
+                ):
+                    self.assertFalse(livetiming._check_f1_static_session_live())
+        finally:
+            livetiming._static_session_cache = None
+
+    def test_qualifying_q2_handles_knocked_out_pit_out_unknown_tyre_and_active_blank_laps(self):
+        state = LiveTimingState()
+        state.update_batch(
+            {
+                "SessionInfo": {
+                    "Key": 11416,
+                    "Type": "Qualifying",
+                    "Name": "Qualifying",
+                    "SessionStatus": "Started",
+                    "ArchiveStatus": {"Status": "Generating"},
+                    "Meeting": {"Name": "Las Vegas Grand Prix", "Location": "Las Vegas"},
+                },
+                "SessionData": {
+                    "Series": [
+                        {"QualifyingPart": 0},
+                        {"QualifyingPart": 1},
+                        {"QualifyingPart": 2},
+                    ]
+                },
+                "SessionStatus": {"Status": "Finished", "Started": "Finished"},
+                "RaceControlMessages": {
+                    "Messages": [
+                        {
+                            "Utc": "2026-11-21T04:18:00",
+                            "Category": "Flag",
+                            "Message": "CHEQUERED FLAG",
+                        }
+                    ]
+                },
+                "DriverList": {
+                    "16": {"RacingNumber": "16", "Tla": "LEC", "TeamName": "Ferrari"},
+                    "1": {"RacingNumber": "1", "Tla": "NOR", "TeamName": "McLaren"},
+                    "11": {"RacingNumber": "11", "Tla": "PER", "TeamName": "Cadillac"},
+                },
+                "TimingStats": {
+                    "Lines": {
+                        "16": {"PersonalBestLapTime": {"Value": "1:35.040", "Position": 1}},
+                        "1": {"PersonalBestLapTime": {"Value": "1:35.109", "Position": 2}},
+                        "11": {"PersonalBestLapTime": {"Value": "1:37.383", "Position": 18}},
+                    }
+                },
+                "TimingAppData": {
+                    "Lines": {
+                        "16": {
+                            "Stints": [
+                                {"Compound": "SOFT", "New": "true", "TotalLaps": 5, "StartLaps": 0},
+                                {"Compound": "UNKNOWN", "New": "false", "TyresNotChanged": "1", "TotalLaps": 0},
+                            ]
+                        },
+                        "1": {"Stints": [{"Compound": "SOFT", "TotalLaps": 2}]},
+                        "11": {"Stints": [{"Compound": "SOFT", "TotalLaps": 7}]},
+                    }
+                },
+                "TimingData": {
+                    "Lines": {
+                        "16": {
+                            "Position": "1",
+                            "KnockedOut": False,
+                            "Cutoff": False,
+                            "InPit": False,
+                            "PitOut": True,
+                            "BestLapTime": {"Value": ""},
+                            "BestLapTimes": [{"Value": "1:35.040", "Lap": 5}, {"Value": ""}, {}],
+                            "Stats": [
+                                {"TimeDiffToFastest": "+0.376", "TimeDifftoPositionAhead": "+0.356"},
+                                {"TimeDiffToFastest": "", "TimeDifftoPositionAhead": ""},
+                            ],
+                        },
+                        "1": {
+                            "Position": "2",
+                            "KnockedOut": False,
+                            "Cutoff": True,
+                            "InPit": False,
+                            "PitOut": False,
+                            "BestLapTime": {"Value": ""},
+                            "BestLapTimes": [{"Value": "1:35.109", "Lap": 5}, {"Value": "1:34.200", "Lap": 8}, {}],
+                            "Stats": [
+                                {"TimeDiffToFastest": "+0.445", "TimeDifftoPositionAhead": "+0.069"},
+                                {"TimeDiffToFastest": "", "TimeDifftoPositionAhead": ""},
+                            ],
+                        },
+                        "11": {
+                            "Position": "18",
+                            "KnockedOut": True,
+                            "Cutoff": False,
+                            "InPit": True,
+                            "PitOut": False,
+                            "NumberOfLaps": 11,
+                            "BestLapTime": {"Value": "1:37.383", "Lap": 8},
+                            "BestLapTimes": [{"Value": "1:37.383", "Lap": 8}, {}, {}],
+                            "Stats": [
+                                {"TimeDiffToFastest": "+2.719", "TimeDifftoPositionAhead": "+1.163"},
+                                {"TimeDiffToFastest": "", "TimeDifftoPositionAhead": ""},
+                            ],
+                        },
+                    }
+                },
+            }
+        )
+
+        snap = state.snapshot()
+        self.assertEqual(snap["session_state"], "live")
+        self.assertEqual(snap["qualifying_part"], 2)
+
+        by_drv = {row["driver"]: row for row in snap["lines"]}
+        self.assertEqual(by_drv["LEC"]["status"], "PIT OUT")
+        self.assertFalse(by_drv["LEC"]["retired"])
+        self.assertEqual(by_drv["LEC"]["best_lap"], "-")
+        self.assertEqual(by_drv["LEC"]["best_lap_color"], "neutral")
+        self.assertEqual(by_drv["LEC"]["gap"], "-")
+        self.assertEqual(by_drv["LEC"]["tyre"], "S")
+        self.assertEqual(by_drv["LEC"]["tyre_age"], 5)
+
+        self.assertEqual(by_drv["NOR"]["best_lap"], "1:34.200")
+        self.assertEqual(by_drv["NOR"]["best_lap_color"], "purple")
+        self.assertTrue(by_drv["NOR"]["cutoff"])
+
+        self.assertEqual(by_drv["PER"]["status"], "KO")
+        self.assertTrue(by_drv["PER"]["knocked_out"])
+        self.assertFalse(by_drv["PER"]["retired"])
+        self.assertEqual(by_drv["PER"]["gap"], "+2.719")
+        self.assertEqual(by_drv["PER"]["interval"], "+1.163")
+        self.assertEqual(by_drv["PER"]["best_lap"], "1:37.383")
+
 
 if __name__ == "__main__":
     unittest.main()

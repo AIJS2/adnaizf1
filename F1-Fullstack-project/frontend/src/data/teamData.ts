@@ -182,6 +182,8 @@ export const DRIVER_TEAM_COLORS_2026: Record<string, DriverColorConfig> = {
   // Haas F1 Team
   OCO: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team" },
   BEA: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
+  CAM: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
+  HIR: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
   // Cadillac
   PER: { primary: "#D4AF37", secondary: "#FACC15", team: "Cadillac" },
   BOT: { primary: "#D4AF37", secondary: "#FACC15", team: "Cadillac", isTeammate2: true },
@@ -223,14 +225,14 @@ export function getTeamColor(teamName?: string | null): string {
   if (!clean) return '#888888';
   if (clean in TEAM_COLORS_2026) return TEAM_COLORS_2026[clean];
 
-  if (clean.includes('ferrari')) return TEAM_COLORS_2026['ferrari'];
+  if (clean.includes('ferrari') && !clean.includes('haas')) return TEAM_COLORS_2026['ferrari'];
   if (clean.includes('mclaren')) return TEAM_COLORS_2026['mclaren'];
   if (clean.includes('red bull') || clean.includes('redbull')) return TEAM_COLORS_2026['red bull racing'];
   if (clean.includes('mercedes')) return TEAM_COLORS_2026['mercedes'];
   if (clean.includes('aston')) return TEAM_COLORS_2026['aston martin'];
   if (clean.includes('alpine')) return TEAM_COLORS_2026['alpine'];
   if (clean.includes('williams')) return TEAM_COLORS_2026['williams'];
-  if (clean.includes('racing bulls') || clean.includes('rb') || clean.includes('vcarb')) return TEAM_COLORS_2026['racing bulls'];
+  if (clean.includes('racing bulls') || clean.includes('vcarb') || /\brb\b/.test(clean)) return TEAM_COLORS_2026['racing bulls'];
   if (clean.includes('audi') || clean.includes('sauber')) return TEAM_COLORS_2026['audi'];
   if (clean.includes('haas')) return TEAM_COLORS_2026['haas'];
   if (clean.includes('cadillac') || clean.includes('andretti')) return TEAM_COLORS_2026['cadillac'];
@@ -255,14 +257,129 @@ export function getDriverColor(
   teamName?: string | null,
   useSecondary = false
 ): string {
-  if (driverCode && typeof driverCode === 'string') {
-    const code = driverCode.trim().toUpperCase();
-    const config = DRIVER_TEAM_COLORS_2026[code];
+  const resolved = resolveDriverCode(driverCode);
+  if (resolved) {
+    const config = DRIVER_TEAM_COLORS_2026[resolved];
     if (config) {
       return useSecondary ? config.secondary : config.primary;
     }
   }
   return getTeamColor(teamName);
+}
+
+export const KNOWN_DRIVER_PORTRAIT_CODES = new Set<string>([
+  'ANT', 'RUS', 'LEC', 'HAM', 'VER', 'HAD', 'NOR', 'PIA', 'ALO', 'STR',
+  'GAS', 'COL', 'ALB', 'SAI', 'LAW', 'LIN', 'TSU', 'BEA', 'CAM', 'OCO',
+  'HIR', 'HUL', 'BOR', 'PER', 'BOT',
+]);
+
+const DRIVER_NAME_TO_CODE: Record<string, string> = {
+  'andrea kimi antonelli': 'ANT',
+  'kimi antonelli': 'ANT',
+  'george russell': 'RUS',
+  'max verstappen': 'VER',
+  'isack hadjar': 'HAD',
+  'charles leclerc': 'LEC',
+  'lewis hamilton': 'HAM',
+  'lando norris': 'NOR',
+  'oscar piastri': 'PIA',
+  'fernando alonso': 'ALO',
+  'lance stroll': 'STR',
+  'pierre gasly': 'GAS',
+  'franco colapinto': 'COL',
+  'alexander albon': 'ALB',
+  'alex albon': 'ALB',
+  'carlos sainz': 'SAI',
+  'liam lawson': 'LAW',
+  'arvid lindblad': 'LIN',
+  'yuki tsunoda': 'TSU',
+  'oliver bearman': 'BEA',
+  'rafael camara': 'CAM',
+  'esteban ocon': 'OCO',
+  'ryo hirakawa': 'HIR',
+  'nico hulkenberg': 'HUL',
+  'gabriel bortoleto': 'BOR',
+  'sergio perez': 'PER',
+  'valtteri bottas': 'BOT',
+};
+
+function foldAssetLookup(value?: string | null): string {
+  return String(value ?? '')
+    .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/**
+ * Resolve a 3-letter code, full name, or driver slug (with accents) to a canonical driver code.
+ */
+export function resolveDriverCode(codeOrName?: string | null): string | null {
+  if (!codeOrName || typeof codeOrName !== 'string') return null;
+  const upper = codeOrName.trim().toUpperCase();
+  if (upper in DRIVER_TEAM_COLORS_2026 || KNOWN_DRIVER_PORTRAIT_CODES.has(upper)) {
+    return upper;
+  }
+  const normalized = foldAssetLookup(codeOrName);
+  if (!normalized) return null;
+  return DRIVER_NAME_TO_CODE[normalized] ?? null;
+}
+
+export type DriverPortraitPose = 'right' | 'front' | 'left' | 'headshot';
+
+const POSE_DIRECTORY_MAP: Record<DriverPortraitPose, string> = {
+  right: 'drivers',
+  front: 'drivers-front',
+  left: 'drivers-left',
+  headshot: 'drivers-headshot',
+};
+
+/**
+ * Local public URL for a driver's 2026 official WebP portrait in the requested pose,
+ * defaulting to `'right'` (`/assets/drivers/{CODE}.webp`), or null when unknown.
+ */
+export function getDriverPortraitUrl(
+  codeOrName?: string | null,
+  pose: DriverPortraitPose = 'right',
+): string | null {
+  const code = resolveDriverCode(codeOrName);
+  if (!code || !KNOWN_DRIVER_PORTRAIT_CODES.has(code)) return null;
+  const base = import.meta.env?.BASE_URL ?? '/';
+  const folder = POSE_DIRECTORY_MAP[pose] ?? 'drivers';
+  return `${base}assets/${folder}/${code}.webp`;
+}
+
+/**
+ * Resolve a constructor name (including sponsor variants) to its canonical car asset slug.
+ */
+export function resolveTeamAssetKey(teamName?: string | null): string | null {
+  if (!teamName || typeof teamName !== 'string') return null;
+  const clean = foldAssetLookup(teamName);
+  if (!clean) return null;
+  if (clean.includes('ferrari') && !clean.includes('haas')) return 'ferrari';
+  if (clean.includes('mclaren')) return 'mclaren';
+  if (clean.includes('red bull') || clean.includes('redbull')) return 'red-bull';
+  if (clean.includes('mercedes')) return 'mercedes';
+  if (clean.includes('aston')) return 'aston-martin';
+  if (clean.includes('alpine')) return 'alpine';
+  if (clean.includes('williams')) return 'williams';
+  if (clean.includes('racing bulls') || clean.includes('vcarb') || /\brb\b/.test(clean)) return 'racing-bulls';
+  if (clean.includes('audi') || clean.includes('sauber')) return 'audi';
+  if (clean.includes('haas')) return 'haas';
+  if (clean.includes('cadillac') || clean.includes('andretti')) return 'cadillac';
+  return null;
+}
+
+/**
+ * Local public URL for a constructor's 2026 F1 car side-profile WebP render, or null.
+ */
+export function getTeamCarUrl(teamName?: string | null): string | null {
+  const key = resolveTeamAssetKey(teamName);
+  if (!key) return null;
+  const base = import.meta.env?.BASE_URL ?? '/';
+  return `${base}assets/cars/${key}.webp`;
 }
 
 export const teamColors: Record<string, string> = new Proxy(baseTeamColorsRecord, {

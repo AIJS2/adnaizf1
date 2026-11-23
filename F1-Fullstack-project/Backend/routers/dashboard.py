@@ -137,7 +137,7 @@ def _is_stale_dashboard_cache(cached_data: object, year: int) -> bool:
             if not isinstance(race, dict):
                 continue
             status = str(race.get("status") or "").strip().lower()
-            if status not in ("upcoming", "scheduled"):
+            if status not in ("upcoming", "scheduled", "ongoing"):
                 continue
             dt = _parse_dashboard_date_utc(race.get("date"))
             if dt is not None and dt < cutoff:

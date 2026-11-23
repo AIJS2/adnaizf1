@@ -318,21 +318,237 @@ def _extract_lap_telemetry(
     return None, "No lap data for this driver in this session."
 
 
+def _sanitize_car_channels(frame: pd.DataFrame) -> pd.DataFrame:
+    """Clean FIA fault sentinels (e.g. throttle/brake=104) and out-of-range spikes."""
+    df = frame.copy()
+
+    spd = pd.to_numeric(df.get("Speed"), errors="coerce")
+    spd = spd.mask((spd < 0) | (spd > 400))
+    df["Speed"] = spd.interpolate(method="linear", limit_direction="both").fillna(0.0)
+
+    if "Throttle" in df.columns:
+        thr = pd.to_numeric(df["Throttle"], errors="coerce")
+        thr = thr.mask((thr < 0) | (thr > 100))
+        df["Throttle"] = (
+            thr.interpolate(method="linear", limit_direction="both")
+            .fillna(0.0)
+            .clip(0.0, 100.0)
+        )
+    else:
+        df["Throttle"] = 0.0
+
+    if "Brake" in df.columns:
+        brk = pd.to_numeric(df["Brake"], errors="coerce")
+        brk = brk.mask((brk < 0) | (brk > 100))
+        df["Brake"] = brk.ffill().bfill().fillna(0.0)
+    else:
+        df["Brake"] = 0.0
+
+    if "nGear" in df.columns:
+        gear = pd.to_numeric(df["nGear"], errors="coerce")
+        gear = gear.mask((gear < 0) | (gear > 8))
+        df["nGear"] = gear.ffill().bfill().fillna(1.0)
+    else:
+        df["nGear"] = 1.0
+
+    if "RPM" in df.columns:
+        rpm = pd.to_numeric(df["RPM"], errors="coerce")
+        rpm = rpm.mask((rpm < 0) | (rpm > 20000))
+        df["RPM"] = rpm.interpolate(method="linear", limit_direction="both")
+    else:
+        df["RPM"] = np.nan
+
+    return df
+
+
+def _prepare_driver_trace(
+    frame: pd.DataFrame, lap_duration: Optional[float] = None
+) -> dict:
+    """Normalize a single driver's cleaned telemetry trace onto monotonic lap distance."""
+    df = _sanitize_car_channels(frame)
+
+    if "Time" in df.columns:
+        if pd.api.types.is_timedelta64_dtype(df["Time"]):
+            elapsed_series = df["Time"].dt.total_seconds()
+        else:
+            elapsed_series = pd.to_numeric(df["Time"], errors="coerce")
+        df["_elapsed"] = elapsed_series.ffill().bfill().fillna(0.0)
+    elif "Elapsed" in df.columns:
+        df["_elapsed"] = pd.to_numeric(df["Elapsed"], errors="coerce").ffill().bfill().fillna(0.0)
+    else:
+        df["_elapsed"] = np.zeros(len(df), dtype=np.float64)
+
+    if "DRSActive" in df.columns:
+        df["_drs"] = pd.to_numeric(df["DRSActive"], errors="coerce").fillna(0.0)
+    elif "DRS" in df.columns:
+        df["_drs"] = (
+            pd.to_numeric(df["DRS"], errors="coerce").isin([10, 12, 14, 1]).astype(np.float64)
+        )
+    else:
+        df["_drs"] = 0.0
+
+    df["Distance"] = pd.to_numeric(df["Distance"], errors="coerce")
+    df = df.dropna(subset=["Distance"]).sort_values("Distance", kind="mergesort")
+    if df.empty:
+        raise ValueError("Telemetry frame has no valid Distance samples.")
+
+    # Average duplicate distance rows so norm_d is strictly increasing for np.interp.
+    agg_cols: dict[str, str] = {
+        "Speed": "mean",
+        "Throttle": "mean",
+        "Brake": "max",
+        "nGear": "mean",
+        "_elapsed": "mean",
+        "_drs": "max",
+        "RPM": "mean",
+    }
+    if "X" in df.columns:
+        agg_cols["X"] = "mean"
+    if "Y" in df.columns:
+        agg_cols["Y"] = "mean"
+
+    grouped = df.groupby("Distance", as_index=False, sort=True).agg(agg_cols)
+
+    dist = grouped["Distance"].to_numpy(dtype=np.float64)
+    attr_total = frame.attrs.get("lap_total_distance")
+    attr_dur = frame.attrs.get("lap_duration")
+
+    total_dist = float(dist[-1])
+    if attr_total is not None and float(attr_total) > total_dist:
+        total_dist = float(attr_total)
+    if total_dist <= 0.0:
+        total_dist = float(max(1, len(dist)) * 10.0)
+
+    elapsed = grouped["_elapsed"].to_numpy(dtype=np.float64)
+    if len(elapsed) > 0 and elapsed[0] < 0.0:
+        elapsed = elapsed - elapsed[0]
+    elapsed = np.maximum.accumulate(elapsed)
+
+    dur = float(elapsed[-1]) if len(elapsed) > 0 else 0.0
+    if attr_dur is not None and float(attr_dur) > dur:
+        dur = float(attr_dur)
+    elif lap_duration is not None and float(lap_duration) > dur:
+        dur = float(lap_duration)
+
+    norm_d = np.clip(dist / total_dist, 0.0, 1.0)
+    speed = grouped["Speed"].to_numpy(dtype=np.float64)
+    throttle = grouped["Throttle"].to_numpy(dtype=np.float64)
+    brake = grouped["Brake"].to_numpy(dtype=np.float64)
+    gear = grouped["nGear"].to_numpy(dtype=np.float64)
+    drs = grouped["_drs"].to_numpy(dtype=np.float64)
+    rpm_raw = grouped["RPM"].to_numpy(dtype=np.float64)
+    has_rpm = bool(np.isfinite(rpm_raw).any())
+    rpm = (
+        pd.Series(rpm_raw).interpolate(method="linear", limit_direction="both").fillna(0.0).to_numpy(dtype=np.float64)
+        if has_rpm
+        else np.zeros(len(norm_d), dtype=np.float64)
+    )
+
+    x_arr = (
+        pd.to_numeric(grouped["X"], errors="coerce").interpolate(method="linear", limit_direction="both").fillna(0.0).to_numpy(dtype=np.float64)
+        if "X" in grouped.columns
+        else None
+    )
+    y_arr = (
+        pd.to_numeric(grouped["Y"], errors="coerce").interpolate(method="linear", limit_direction="both").fillna(0.0).to_numpy(dtype=np.float64)
+        if "Y" in grouped.columns
+        else None
+    )
+
+    # Boundary anchors at norm=0.0 and norm=1.0 eliminate phase bias across drivers.
+    aug_parts_n = []
+    aug_parts_e = []
+    aug_parts_s = []
+    aug_parts_t = []
+    aug_parts_r = []
+    if norm_d[0] > 1e-6:
+        aug_parts_n.append(np.array([0.0]))
+        aug_parts_e.append(np.array([0.0]))
+        aug_parts_s.append(np.array([speed[0]]))
+        aug_parts_t.append(np.array([throttle[0]]))
+        aug_parts_r.append(np.array([rpm[0]]))
+    aug_parts_n.append(norm_d)
+    aug_parts_e.append(elapsed)
+    aug_parts_s.append(speed)
+    aug_parts_t.append(throttle)
+    aug_parts_r.append(rpm)
+    if norm_d[-1] < 1.0 - 1e-6:
+        aug_parts_n.append(np.array([1.0]))
+        aug_parts_e.append(np.array([dur]))
+        aug_parts_s.append(np.array([speed[-1]]))
+        aug_parts_t.append(np.array([throttle[-1]]))
+        aug_parts_r.append(np.array([rpm[-1]]))
+
+    return {
+        "total_dist": total_dist,
+        "duration": dur,
+        "norm_d": norm_d,
+        "norm_aug": np.concatenate(aug_parts_n),
+        "elapsed_aug": np.concatenate(aug_parts_e),
+        "speed_aug": np.concatenate(aug_parts_s),
+        "throttle_aug": np.concatenate(aug_parts_t),
+        "rpm_aug": np.concatenate(aug_parts_r),
+        "raw_throttle": throttle,
+        "raw_brake": brake,
+        "raw_gear": gear,
+        "raw_drs": drs,
+        "has_rpm": has_rpm,
+        "x": x_arr,
+        "y": y_arr,
+    }
+
+
+def _resample_driver_trace(trace: dict, norm_grid: np.ndarray) -> dict:
+    """Interpolate continuous channels and nearest-sample discrete channels onto norm_grid."""
+    norm_d = trace["norm_d"]
+    norm_aug = trace["norm_aug"]
+
+    speed = np.round(np.interp(norm_grid, norm_aug, trace["speed_aug"]), 1)
+    throttle_lin = np.clip(np.interp(norm_grid, norm_aug, trace["throttle_aug"]), 0.0, 100.0)
+    elapsed = np.maximum.accumulate(np.interp(norm_grid, norm_aug, trace["elapsed_aug"]))
+
+    # Nearest-neighbor on raw samples preserves crisp brake onset/release without step ghosts.
+    idx_right = np.searchsorted(norm_d, norm_grid)
+    idx_left = np.clip(idx_right - 1, 0, len(norm_d) - 1)
+    idx_right_clipped = np.clip(idx_right, 0, len(norm_d) - 1)
+    choose_right = np.abs(norm_d[idx_right_clipped] - norm_grid) < np.abs(norm_grid - norm_d[idx_left])
+    nearest = np.where(choose_right, idx_right_clipped, idx_left)
+
+    brake = (trace["raw_brake"][nearest] > 0.0).astype(np.int64)
+    gear = np.clip(np.round(trace["raw_gear"][nearest]), 1, 8).astype(np.int64)
+    drs = (trace["raw_drs"][nearest] >= 0.5).astype(np.int64)
+
+    # Kill linear-interpolation throttle bleed across braking ticks unless raw telemetry trail-braked.
+    raw_thr_near = trace["raw_throttle"][nearest]
+    bleed_mask = (brake == 1) & (raw_thr_near <= 5.0)
+    throttle = np.round(np.clip(np.where(bleed_mask, raw_thr_near, throttle_lin), 0.0, 100.0), 1)
+
+    out: dict = {
+        "speed": speed.tolist(),
+        "throttle": throttle.tolist(),
+        "brake": brake.tolist(),
+        "gear": gear.tolist(),
+        "drs": drs.tolist(),
+        "elapsed": elapsed,
+        "time": np.round(elapsed, 3).tolist(),
+        "has_rpm": trace["has_rpm"],
+    }
+    if trace["has_rpm"]:
+        out["rpm"] = np.round(np.interp(norm_grid, norm_aug, trace["rpm_aug"])).astype(np.int64).tolist()
+    return out
+
+
 def _assemble_payload(
     driver_data: dict,
-    binned_dfs: list,
+    prepared_traces: dict,
     unavailable: dict,
     driver_list: list,
     round_number: Optional[int] = None,
     location: Optional[str] = None,
+    source: str = "fastf1",
 ) -> dict:
-    """Merge per-driver binned frames into the API payload.
-
-    Shared by the FastF1 and OpenF1 paths: whichever source produced the
-    frames, the charts consume the same distance-keyed records.
-    """
-    if not binned_dfs or not driver_data:
-        # Nobody produced telemetry. Return per-driver reasons instead of raising.
+    """Resample every driver trace onto one shared track-distance grid."""
+    if not prepared_traces or not driver_data:
         return {
             "drivers": [],
             "driver_info": {},
@@ -340,18 +556,10 @@ def _assemble_payload(
             "unavailable_drivers": list(driver_list),
             "unavailable_reasons": unavailable
             or {d: "No telemetry data for the selected drivers." for d in driver_list},
+            "source": source,
         }
 
-    merged = binned_dfs[0]
-    for df in binned_dfs[1:]:
-        merged = pd.merge(merged, df, on="BinnedDist", how="outer").sort_values(
-            "BinnedDist"
-        )
-
-    merged = merged.ffill().bfill().fillna(0)
-
-    # Reference driver MUST come from drivers with successful telemetry extraction.
-    valid_drivers = list(driver_data.keys())
+    valid_drivers = [d for d in driver_data.keys() if d in prepared_traces]
     if not valid_drivers:
         return {
             "drivers": [],
@@ -360,75 +568,46 @@ def _assemble_payload(
             "unavailable_drivers": list(driver_list),
             "unavailable_reasons": unavailable
             or {d: "No telemetry data for the selected drivers." for d in driver_list},
+            "source": source,
         }
 
     ref_driver = valid_drivers[0]
+    lap_lengths = [prepared_traces[d]["total_dist"] for d in valid_drivers if prepared_traces[d]["total_dist"] > 0]
+    median_dist = float(np.median(lap_lengths)) if lap_lengths else 5000.0
+    ref_total_dist = max(10, int(round(median_dist / 10.0)) * 10)
+    n_rows = max(2, (ref_total_dist // 10) + 1)
+    dists_arr = np.arange(n_rows, dtype=np.int64) * 10
+    dists = dists_arr.tolist()
+    norm_grid = dists_arr.astype(np.float64) / float(dists_arr[-1])
 
-    # Check if canonical circuit coordinates are available to align with CIRCUIT LAYOUT
     canonical_coords = None
-    if round_number and valid_drivers:
-        total_dist = merged["BinnedDist"].max()
-        if total_dist > 0:
-            norm_dists = merged["BinnedDist"].values / total_dist
-            canonical_coords = interpolate_canonical_coords(
-                round_number, norm_dists, location=location
-            )
-
-    n_rows = len(merged)
-    dists = [int(v) for v in merged["BinnedDist"].to_numpy()]
+    if round_number:
+        canonical_coords = interpolate_canonical_coords(
+            round_number, norm_grid, location=location
+        )
 
     if canonical_coords is not None:
         xs_list = canonical_coords[0].astype(np.float64).tolist()
         ys_list = canonical_coords[1].astype(np.float64).tolist()
     else:
-        x_col = f"X_{valid_drivers[0]}"
-        y_col = f"Y_{valid_drivers[0]}"
-        xs_list = (
-            pd.to_numeric(merged[x_col], errors="coerce").fillna(0.0).astype(np.float64).tolist()
-            if x_col in merged.columns
-            else [0.0] * n_rows
-        )
-        ys_list = (
-            pd.to_numeric(merged[y_col], errors="coerce").fillna(0.0).astype(np.float64).tolist()
-            if y_col in merged.columns
-            else [0.0] * n_rows
-        )
+        ref_trace = prepared_traces[ref_driver]
+        if ref_trace["x"] is not None and ref_trace["y"] is not None:
+            xs_list = np.interp(norm_grid, ref_trace["norm_d"], ref_trace["x"]).tolist()
+            ys_list = np.interp(norm_grid, ref_trace["norm_d"], ref_trace["y"]).tolist()
+        else:
+            xs_list = [0.0] * n_rows
+            ys_list = [0.0] * n_rows
 
-    def _col_float_arr(col_name: str) -> np.ndarray:
-        if col_name not in merged.columns:
-            return np.zeros(n_rows, dtype=np.float64)
-        return (
-            pd.to_numeric(merged[col_name], errors="coerce")
-            .fillna(0.0)
-            .to_numpy(dtype=np.float64)
-        )
-
-    ref_elapsed_arr = _col_float_arr(f"Elapsed_{ref_driver}")
-    drv_channels: dict[str, dict[str, list]] = {}
+    drv_channels: dict[str, dict] = {}
     for drv in valid_drivers:
-        speed_arr = np.round(_col_float_arr(f"Speed_{drv}"), 1)
-        throttle_arr = np.round(_col_float_arr(f"Throttle_{drv}"), 1)
-        brake_arr = (_col_float_arr(f"Brake_{drv}") > 0.0).astype(np.int64)
-        gear_col = f"nGear_{drv}"
-        gear_arr = (
-            pd.to_numeric(merged[gear_col], errors="coerce")
-            .fillna(0)
-            .to_numpy(dtype=np.int64)
-            if gear_col in merged.columns
-            else np.zeros(n_rows, dtype=np.int64)
-        )
-        drs_arr = (_col_float_arr(f"DRSActive_{drv}") >= 0.5).astype(np.int64)
-        channels: dict[str, list] = {
-            "speed": speed_arr.tolist(),
-            "throttle": throttle_arr.tolist(),
-            "brake": brake_arr.tolist(),
-            "gear": gear_arr.tolist(),
-            "drs": drs_arr.tolist(),
-        }
+        drv_channels[drv] = _resample_driver_trace(prepared_traces[drv], norm_grid)
+
+    ref_elapsed_arr = drv_channels[ref_driver]["elapsed"]
+    for drv in valid_drivers:
         if drv != ref_driver:
-            elapsed_arr = _col_float_arr(f"Elapsed_{drv}")
-            channels["delta"] = np.round(elapsed_arr - ref_elapsed_arr, 3).tolist()
-        drv_channels[drv] = channels
+            drv_channels[drv]["delta"] = np.round(
+                drv_channels[drv]["elapsed"] - ref_elapsed_arr, 3
+            ).tolist()
 
     # --- Smooth Dominant Driver (Mini-Sectors) ---
     chunk_size = 250
@@ -457,7 +636,7 @@ def _assemble_payload(
     data_points = []
     for idx in range(n_rows):
         dist_val = dists[idx]
-        pt = {
+        pt: dict = {
             "distance": dist_val,
             "x": xs_list[idx],
             "y": ys_list[idx],
@@ -469,6 +648,9 @@ def _assemble_payload(
             pt[f"brake_{drv}"] = ch["brake"][idx]
             pt[f"gear_{drv}"] = ch["gear"][idx]
             pt[f"drs_{drv}"] = ch["drs"][idx]
+            pt[f"time_{drv}"] = ch["time"][idx]
+            if ch["has_rpm"]:
+                pt[f"rpm_{drv}"] = ch["rpm"][idx]
             if drv != ref_driver:
                 pt[f"delta_{drv}"] = ch["delta"][idx]
         pt["dominant_driver"] = chunk_winners.get(dist_val // chunk_size, valid_drivers[0])
@@ -481,6 +663,7 @@ def _assemble_payload(
             "telemetry": data_points,
             "unavailable_drivers": list(unavailable.keys()),
             "unavailable_reasons": unavailable,
+            "source": source,
         }
     )
 
@@ -488,43 +671,23 @@ def _assemble_payload(
 def _ingest_openf1_frames(
     collected: dict,
     driver_data: dict,
-    binned_dfs: list,
+    prepared_traces: dict,
     round_number: Optional[int] = None,
     location: Optional[str] = None,
 ) -> dict:
-    """Add OpenF1 frames to the running driver/binned collections.
-
-    Returns {driver: failure_reason} for frames that could not be processed.
-    Frames already in `driver_data` (FastF1 output) are never touched.
-    """
+    """Prepare OpenF1 telemetry frames for uniform-grid resampling."""
     failed = {}
     for drv, info, frame in collected.get("frames") or []:
         try:
             frame = frame.copy()
-            frame["Elapsed"] = (
-                frame["Time"] - frame["Time"].iloc[0]
-            ).dt.total_seconds()
-            frame["DRSActive"] = (
-                frame["DRS"].apply(lambda x: 1 if x in [10, 12, 14, 1] else 0)
-                if "DRS" in frame.columns
-                else 0
-            )
-            # Smooth X/Y before binning (canonical/spline for sparse OpenF1 data,
-            # linear for dense FastF1 data).
             if {"X", "Y"}.issubset(frame.columns):
                 frame = _interpolate_position_by_distance(
                     frame, round_number=round_number, location=location
                 )
-            binned = (
-                frame.groupby(frame["Distance"] // 10 * 10)
-                .mean(numeric_only=True)
-                .reset_index(names="BinnedDist")
+            prepared_traces[drv] = _prepare_driver_trace(
+                frame, lap_duration=frame.attrs.get("lap_duration")
             )
-            binned.columns = [
-                c if c == "BinnedDist" else f"{c}_{drv}" for c in binned.columns
-            ]
             driver_data[drv] = info
-            binned_dfs.append(binned)
         except Exception as e:  # noqa: BLE001
             logging.warning(
                 f"Unexpected error processing OpenF1 telemetry for {drv}: {e}",
@@ -542,12 +705,7 @@ def _telemetry_from_openf1(
     reason_for,
     location: Optional[str] = None,
 ) -> Optional[dict]:
-    """Build the payload from OpenF1 when FastF1 has no lap timing.
-
-    Returns None only when OpenF1 has no race session for the round, so the
-    caller can tell "both sources are empty" from "OpenF1 answered and named
-    each driver's gap".
-    """
+    """Build the payload from OpenF1 when FastF1 has no lap timing."""
     try:
         collected = openf1_telemetry.collect(
             year,
@@ -565,12 +723,12 @@ def _telemetry_from_openf1(
         return None
 
     driver_data = {}
-    binned_dfs = []
+    prepared_traces = {}
     unavailable = dict(
         _ingest_openf1_frames(
             collected,
             driver_data,
-            binned_dfs,
+            prepared_traces,
             round_number=round_number,
             location=location,
         )
@@ -586,11 +744,12 @@ def _telemetry_from_openf1(
 
     return _assemble_payload(
         driver_data,
-        binned_dfs,
+        prepared_traces,
         unavailable,
         driver_list,
         round_number=round_number,
         location=location,
+        source="openf1",
     )
 
 
@@ -699,9 +858,11 @@ def _process_telemetry_compare(
     _clear_fastf1_gap(year, round_number)
 
     driver_data = {}
-    binned_dfs = []
+    prepared_traces = {}
     unavailable = {}
     openf1_fallback: list[str] = []
+    used_fastf1 = False
+    used_openf1 = False
 
     all_drivers_set = set(laps["Driver"]) if "Driver" in laps.columns else set()
 
@@ -753,51 +914,54 @@ def _process_telemetry_compare(
                 continue
 
             tel = tel.copy()
-            tel["Elapsed"] = (tel["Time"] - tel["Time"].iloc[0]).dt.total_seconds()
             tel["DRSActive"] = (
-                tel["DRS"].apply(lambda x: 1 if x in [10, 12, 14, 1] else 0)
+                pd.to_numeric(tel["DRS"], errors="coerce").isin([10, 12, 14, 1]).astype(np.int64)
                 if "DRS" in tel.columns
                 else 0
             )
 
-            s_filtered = tel[tel["Speed"] > 30]["Speed"]
-            min_speed = (
-                round(float(s_filtered.min()), 1)
-                if not s_filtered.empty
-                else round(float(tel["Speed"].min()), 1)
+            raw_lt = target_lap.get("LapTime")
+            lap_dur_sec = (
+                float(raw_lt.total_seconds())
+                if pd.notna(raw_lt) and hasattr(raw_lt, "total_seconds")
+                else None
             )
+            raw_ln = target_lap.get("LapNumber")
+            try:
+                lap_no = int(raw_ln) if pd.notna(raw_ln) else None
+            except (TypeError, ValueError):
+                lap_no = None
 
-            driver_data[drv] = {
-                "name": name,
-                "team": team,
-                "lap_time": (
-                    str(target_lap["LapTime"]).split("0 days ")[-1]
-                    if pd.notna(target_lap.get("LapTime"))
-                    else None
-                ),
-                "compound": str(target_lap.get("Compound", "UNKNOWN")),
-                "max_speed": round(float(tel["Speed"].max()), 1),
-                "min_speed": min_speed,
-                "avg_speed": round(float(tel["Speed"].mean()), 1),
-            }
-
-            # Smooth X/Y before binning. FastF1 position data is usually
-            # dense enough for linear interpolation; when the archive is
-            # sparse the spline fallback kicks in automatically.
             if {"X", "Y"}.issubset(tel.columns):
                 tel = _interpolate_position_by_distance(
                     tel, round_number=round_number, location=location
                 )
 
-            binned = (
-                tel.groupby(tel["Distance"] // 10 * 10)
-                .mean(numeric_only=True)
-                .reset_index(names="BinnedDist")
+            trace = _prepare_driver_trace(tel, lap_duration=lap_dur_sec)
+            spd_vals = trace["speed_aug"]
+            moving_spd = spd_vals[spd_vals > 30]
+            min_speed = (
+                round(float(moving_spd.min()), 1)
+                if len(moving_spd) > 0
+                else round(float(spd_vals.min()), 1)
             )
-            binned.columns = [
-                c if c == "BinnedDist" else f"{c}_{drv}" for c in binned.columns
-            ]
-            binned_dfs.append(binned)
+
+            driver_data[drv] = {
+                "name": name,
+                "team": team,
+                "lap_number": lap_no,
+                "lap_time": (
+                    str(target_lap["LapTime"]).split("0 days ")[-1]
+                    if pd.notna(raw_lt)
+                    else None
+                ),
+                "compound": str(target_lap.get("Compound", "UNKNOWN")),
+                "max_speed": round(float(spd_vals.max()), 1),
+                "min_speed": min_speed,
+                "avg_speed": round(float(spd_vals.mean()), 1),
+            }
+            prepared_traces[drv] = trace
+            used_fastf1 = True
 
         except Exception as e:  # noqa: BLE001
             logging.warning(
@@ -825,13 +989,16 @@ def _process_telemetry_compare(
                 f"{type(e).__name__}: {e}",
             )
         if collected is not None:
+            before_count = len(prepared_traces)
             failures = _ingest_openf1_frames(
                 collected,
                 driver_data,
-                binned_dfs,
+                prepared_traces,
                 round_number=round_number,
                 location=location,
             )
+            if len(prepared_traces) > before_count:
+                used_openf1 = True
             for drv in openf1_fallback:
                 if drv in driver_data:
                     continue
@@ -843,13 +1010,15 @@ def _process_telemetry_compare(
                     or "Lap telemetry is not published for this driver in this session."
                 )
 
+    source = "mixed" if (used_fastf1 and used_openf1) else ("openf1" if used_openf1 else "fastf1")
     return _assemble_payload(
         driver_data,
-        binned_dfs,
+        prepared_traces,
         unavailable,
         driver_list,
         round_number=round_number,
         location=location,
+        source=source,
     )
 
 

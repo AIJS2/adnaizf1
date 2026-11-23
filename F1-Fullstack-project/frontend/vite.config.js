@@ -59,7 +59,7 @@ export default defineConfig({
     setupFiles: './src/setupTests.js',
     fileParallelism: false,
     isolate: false,
-    pool: 'forks',
+    pool: 'threads',
     testTimeout: 15000,
   },
 })

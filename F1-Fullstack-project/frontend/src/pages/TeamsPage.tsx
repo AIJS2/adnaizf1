@@ -1,11 +1,19 @@
-import { TeamProfile } from '../types/f1';
+import { TeamProfile, DriverProfile } from '../types/f1';
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
-import { Search, Trophy, ArrowUp } from 'lucide-react';
+import { Search, Trophy, ArrowUp, ArrowUpRight } from 'lucide-react';
 import { fetchChampionship, type ChampionshipPayload } from '../services/api';
-import { teamLogos, getTeamColor, getTeamLogoToneClass } from '../data/teamData';
+import {
+  teamLogos,
+  getTeamColor,
+  getTeamLogoToneClass,
+  resolveTeamAssetKey,
+  getDriverColor,
+} from '../data/teamData';
+import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
+import { formatPoints, toNumber } from '../utils/data';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 
@@ -20,21 +28,43 @@ function TeamsPage() {
     queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
   });
 
-  const teams: TeamProfile[] = useMemo(() => data?.teams ?? [], [data]);
+  const teams: TeamProfile[] = useMemo(() => {
+    const raw = data?.teams ?? [];
+    return [...raw].sort((a, b) => {
+      const pA = typeof a.position === 'number' && a.position > 0 ? a.position : Number.MAX_SAFE_INTEGER;
+      const pB = typeof b.position === 'number' && b.position > 0 ? b.position : Number.MAX_SAFE_INTEGER;
+      if (pA !== pB) return pA - pB;
+      return toNumber(b.points) - toNumber(a.points);
+    });
+  }, [data]);
 
+  const drivers: DriverProfile[] = useMemo(() => data?.drivers ?? [], [data]);
+
+  const driversByTeamKey = useMemo(() => {
+    const map = new Map<string, DriverProfile[]>();
+    for (const dr of drivers) {
+      const key = resolveTeamAssetKey(dr.team) || dr.team.toLowerCase().trim();
+      const bucket = map.get(key) ?? [];
+      bucket.push(dr);
+      map.set(key, bucket);
+    }
+    return map;
+  }, [drivers]);
+
+  const query = searchTerm.trim().toLowerCase();
   const filteredTeams = teams.filter((team) =>
-    team.name.toLowerCase().includes(searchTerm.toLowerCase()),
+    !query ? true : team.name.toLowerCase().includes(query),
   );
 
   if (loading) {
     return (
-      <div className="bg-neutral-950 min-h-screen text-white font-sans">
+      <div className="bg-tarmac min-h-screen text-chalk font-sans">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
           <div className="motion-safe:animate-pulse space-y-8 w-full" role="status" aria-label="Loading constructor standings">
-            <div className="h-16 w-64 bg-neutral-900/60 border border-neutral-800 rounded-md" />
-            <div className="space-y-4">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <div key={i} className="h-20 bg-neutral-900/60 border border-neutral-800 rounded-lg w-full" />
+            <div className="h-28 w-80 bg-neutral-900/70 border border-white/10 rounded-2xl" />
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-64 bg-neutral-900/70 border border-white/10 rounded-2xl" />
               ))}
             </div>
           </div>
@@ -46,18 +76,20 @@ function TeamsPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => { void refetch(); }} />;
 
   return (
-    <div className="bg-tarmac min-h-screen text-white font-sans">
+    <div className="bg-tarmac min-h-screen text-chalk font-sans">
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
         <header className="pit-panel rounded-2xl p-6 sm:p-8 mb-8 relative overflow-hidden">
           <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
           <span className="pit-kicker text-red-400 mb-2 block">WCC CONSTRUCTORS CHAMPIONSHIP</span>
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight italic font-display uppercase">
-            Team <span className="text-red-500">Standings</span>
+            F1 Teams <span className="text-red-500">{currentYear}</span>
           </h1>
-          <p className="text-sm sm:text-base text-neutral-300 font-medium tracking-wide mt-2">{currentYear} Constructor Championship</p>
+          <p className="text-sm sm:text-base text-neutral-300 font-medium tracking-wide mt-2">
+            {currentYear} Constructor Championship & Official Team Car Profiles
+          </p>
         </header>
 
-        <div className="relative mb-10 max-w-xl">
+        <div className="relative mb-8 max-w-xl">
           <label htmlFor="teams-search-input" className="sr-only">Search constructors by name</label>
           <input
             id="teams-search-input"
@@ -67,20 +99,22 @@ function TeamsPage() {
             spellCheck={false}
             value={searchTerm}
             placeholder="Search by team name..."
-            className="w-full bg-neutral-900/80 backdrop-blur-xs border border-neutral-800 rounded-md py-3.5 pl-12 pr-4 text-white focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-ui font-medium"
+            className="w-full bg-neutral-900/90 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-chalk placeholder:text-neutral-400 focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-ui font-medium"
             onChange={(e) => setSearchTerm(e.target.value)}
           />
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" size={20} aria-hidden="true" />
         </div>
 
-        <div className="space-y-4">
-          {filteredTeams.length > 0 ? (
-            filteredTeams.map((team, index) => {
+        {filteredTeams.length > 0 ? (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            {filteredTeams.map((team, index) => {
               const teamColor = getTeamColor(team.name);
               const logo = teamLogos[team.name];
               const teamSlug = team.id ?? team.name.toLowerCase().replace(/\s+/g, '_');
-              const isP1 = team.position === 1;
-              const animationDelay = `${Math.min(index * 0.04, 0.3)}s`;
+              const teamKey = resolveTeamAssetKey(team.name) || team.name.toLowerCase().trim();
+              const teamDrivers = (driversByTeamKey.get(teamKey) ?? team.drivers ?? []).slice(0, 2);
+              const rank = team.position ?? index + 1;
+              const isP1 = rank === 1;
 
               return (
                 <Link
@@ -90,75 +124,127 @@ function TeamsPage() {
                   onMouseEnter={() => preloadRouteChunk(`/team/${encodeURIComponent(teamSlug)}`)}
                   onFocus={() => preloadRouteChunk(`/team/${encodeURIComponent(teamSlug)}`)}
                   onClick={() => applyNavigationDirection('/teams', `/team/${encodeURIComponent(teamSlug)}`)}
-                  className="block relative group animate-fade-in-up rounded-lg"
-                  style={{ animationFillMode: 'both', animationDelay }}
+                  className={`group pit-panel relative flex flex-col justify-between overflow-hidden rounded-2xl border transition-ui duration-200 hover:-translate-y-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                    isP1 ? 'border-amber-400/50 hover:border-amber-300/80' : 'border-white/10 hover:border-white/25'
+                  }`}
                 >
-                  <div className={`relative flex items-stretch bg-neutral-900/90 backdrop-blur-md border rounded-r-lg rounded-l-xs overflow-hidden transition-ui duration-200 group-hover:border-neutral-500 ${isP1 ? 'border-yellow-500/50' : 'border-neutral-800'}`}>
-                    <div
-                      className="w-14 sm:w-20 flex items-center justify-center shrink-0 z-20"
-                      style={{ backgroundColor: teamColor }}
-                    >
-                      <span className="text-2xl sm:text-4xl font-black italic text-neutral-950 tracking-tighter">
-                        {team.position}
+                  <div className="h-1 w-full" style={{ backgroundColor: teamColor }} aria-hidden="true" />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-12 right-0 w-72 h-72 rounded-full blur-3xl opacity-20 group-hover:opacity-35 transition-opacity"
+                    style={{ backgroundColor: teamColor }}
+                  />
+
+                  <div className="relative z-10 p-5 sm:p-6 flex flex-col gap-5">
+                    {/* Header Row: Rank + Logo + Team Name + Points */}
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div
+                          className="w-11 h-11 rounded-xl flex items-center justify-center font-black italic text-xl font-mono text-neutral-950 shrink-0 tabular-nums"
+                          style={{ backgroundColor: teamColor }}
+                        >
+                          P{rank}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {logo && (
+                              <img
+                                src={logo}
+                                width={28}
+                                height={24}
+                                loading="lazy"
+                                decoding="async"
+                                className={`h-6 w-auto object-contain shrink-0 ${getTeamLogoToneClass(team.name)}`}
+                                alt=""
+                              />
+                            )}
+                            <h2 className="text-xl sm:text-2xl font-black uppercase italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate">
+                              {team.name}
+                            </h2>
+                            {isP1 && (
+                              <Trophy size={18} className="text-amber-400 fill-amber-400/20 shrink-0" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3 text-xs font-mono text-neutral-400 mt-1 tabular-nums">
+                            <span>Wins: <strong className="text-neutral-200">{team.wins ?? 0}</strong></span>
+                            <span>·</span>
+                            <span>Podiums: <strong className="text-neutral-200">{team.podiums ?? 0}</strong></span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-end shrink-0">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-3xl sm:text-4xl font-black italic font-mono tracking-tight text-chalk tabular-nums">
+                            {formatPoints(team.points)}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-neutral-400">PTS</span>
+                        </div>
+                        {(team.points_last_race || 0) > 0 && (
+                          <span className="text-emerald-400 text-xs font-mono font-bold inline-flex items-center gap-0.5 mt-1 bg-emerald-500/10 px-1.5 py-0.5 rounded-xs tabular-nums">
+                            <ArrowUp size={11} strokeWidth={3} aria-hidden="true" />
+                            {formatPoints(team.points_last_race)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 2026 F1 Car Side-Profile Showcase */}
+                    <div className="relative py-3 px-2 rounded-xl bg-[#0b0d10]/70 border border-white/5 overflow-hidden">
+                      <TeamCarImage
+                        teamName={team.name}
+                        imgClassName="max-h-24 sm:max-h-28 mx-auto motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:translate-x-1.5"
+                      />
+                    </div>
+
+                    {/* Driver Duo Footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/10">
+                      <div className="flex flex-wrap items-center gap-4 min-w-0">
+                        {teamDrivers.map((dr, idx) => {
+                          const codeOrName = dr.abbreviation || dr.code || dr.name;
+                          const drColor = getDriverColor(codeOrName, team.name);
+                          return (
+                            <div
+                              key={dr.id || dr.driverId || `${dr.name}-${idx}`}
+                              className="flex items-center gap-2 min-w-0"
+                            >
+                              <DriverPortrait
+                                codeOrName={codeOrName}
+                                name={dr.name}
+                                teamColor={drColor}
+                                variant="avatar"
+                                className="w-8 h-8 shrink-0 text-[10px]"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-chalk truncate max-w-[140px]">
+                                  {dr.name}
+                                </div>
+                                <div className="text-[11px] font-mono text-neutral-400 tabular-nums">
+                                  {dr.driver_number ? `#${dr.driver_number} · ` : ''}
+                                  {formatPoints(dr.points)} pts
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <span className="ml-auto inline-flex items-center gap-1 text-xs font-mono font-bold text-neutral-300 group-hover:text-chalk transition-colors">
+                        Profile <ArrowUpRight size={14} aria-hidden="true" />
                       </span>
-                    </div>
-
-                    <div className="grow min-w-0 flex items-center p-4 md:p-6 z-10 relative overflow-hidden">
-                      {logo && (
-                        <img
-                          src={logo}
-                          width={160}
-                          height={160}
-                          loading="lazy"
-                          decoding="async"
-                          className="absolute -right-4 -bottom-6 h-32 md:h-40 w-auto opacity-5 pointer-events-none grayscale group-hover:grayscale-0 group-hover:opacity-15 transition-ui duration-500"
-                          alt=""
-                        />
-                      )}
-                      <div className="flex flex-col min-w-0 gap-2 z-20">
-                        <div className="flex items-center gap-3 min-w-0">
-                          {logo && <img src={logo} width={28} height={24} loading="lazy" decoding="async" className={`h-6 w-auto object-contain opacity-90 drop-shadow-md shrink-0 ${getTeamLogoToneClass(team.name)}`} alt="" />}
-                          <h2 className="text-xl sm:text-2xl md:text-3xl font-black uppercase tracking-tighter italic text-white group-hover:text-red-400 transition-colors truncate">
-                            {team.name}
-                          </h2>
-                          {isP1 && (
-                            <Trophy size={22} className="text-yellow-400 fill-yellow-400/20 ml-2 shrink-0" aria-hidden="true" />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-5 md:gap-10 pr-4 md:pr-8 py-4 z-20 bg-linear-to-l from-neutral-900 via-neutral-900/80 to-transparent pl-6">
-                      <div className="hidden sm:flex flex-col items-end">
-                        <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest mb-1">Wins</span>
-                        <span className="text-xl font-bold text-neutral-200">{team.wins}</span>
-                      </div>
-                      <div className="hidden sm:flex flex-col items-end">
-                        <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest mb-1">Podiums</span>
-                        <span className="text-xl font-bold text-neutral-200">{team.podiums}</span>
-                      </div>
-                      <div className="flex flex-col items-end min-w-[70px] md:min-w-[90px]">
-                        <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest mb-1">Points</span>
-                        <div className="flex flex-col items-end leading-none">
-                          <span className="text-3xl sm:text-4xl md:text-5xl font-black italic text-white tracking-tighter">{team.points}</span>
-                          {(team.points_last_race || 0) > 0 && (
-                            <span className="text-green-400 text-xs font-bold flex items-center gap-0.5 mt-2 bg-green-500/10 px-1.5 py-0.5 rounded-xs">
-                              <ArrowUp size={12} strokeWidth={3} aria-hidden="true" /> {team.points_last_race || 0}
-                            </span>
-                          )}
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </Link>
               );
-            })
-          ) : (
-            <div className="text-center p-12 bg-neutral-900/50 border border-neutral-800 rounded-lg">
-              <span className="text-xl font-bold text-neutral-400 italic tracking-tight uppercase">No Teams Found</span>
-            </div>
-          )}
-        </div>
+            })}
+          </div>
+        ) : (
+          <div className="text-center p-12 bg-neutral-900/50 border border-white/10 rounded-xl">
+            <span className="text-xl font-bold text-neutral-300 italic tracking-tight uppercase">
+              No Teams Found
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

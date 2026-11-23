@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Pause, AlertCircle, RefreshCw, Volume2, Search, Radio } from 'lucide-react';
 import { API_URL } from '../../config';
 import { getDriverColor } from '../../data/teamData';
+import { DriverPortrait } from '../ui/F1Media';
 import { LiveTimingRadioItem } from '../../types/f1';
 import {
   LIVE_TIMING_UNAVAILABLE_TITLE,
@@ -372,7 +373,8 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           type="button"
           onClick={cyclePlaybackRate}
           disabled={hasError}
-          className="w-12 h-7 shrink-0 flex items-center justify-center rounded-md bg-neutral-800 hover:bg-neutral-700 text-white text-[11px] font-bold font-mono transition-ui disabled:opacity-30"
+          aria-label={`Playback speed ${playbackRate}x`}
+          className="w-12 h-8 shrink-0 flex items-center justify-center rounded-md bg-neutral-800 hover:bg-neutral-700 text-white text-[11px] font-bold font-mono transition-ui disabled:opacity-30 cursor-pointer"
           title="Cycle playback speed"
         >
           {playbackRate}x
@@ -382,6 +384,14 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
       <div className="grow min-w-0">
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2 min-w-0">
+            <DriverPortrait
+              codeOrName={meta?.code || driverName}
+              name={driverName}
+              teamColor={teamColor}
+              variant="avatar"
+              decorative
+              className="w-9 h-9 shrink-0 ring-1 ring-white/15"
+            />
             {/* Driver Number Badge with Team Color */}
             <span
               className="font-mono text-xs font-black px-2 py-0.5 rounded-sm border shrink-0"
@@ -395,7 +405,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
             </span>
             <span className="font-bold text-white text-sm truncate">{driverName}</span>
             {meta?.team && (
-              <span className="text-[11px] text-neutral-500 hidden sm:inline truncate">
+              <span className="text-[11px] text-neutral-400 hidden sm:inline truncate">
                 • {meta.team}
               </span>
             )}
@@ -415,7 +425,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
               </div>
             )}
 
-            <span className="text-xs text-neutral-500 font-mono tabular-nums">
+            <span className="text-xs text-neutral-400 font-mono tabular-nums">
               {new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
           </div>
@@ -440,7 +450,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           />
         </div>
 
-        <div className="flex justify-between items-center text-[11px] text-neutral-500 font-mono mt-1">
+        <div className="flex justify-between items-center text-[11px] text-neutral-400 font-mono mt-1">
           <span>{formatAudioTime(currentTime)}</span>
           <span>{duration > 0 ? formatAudioTime(duration) : '--:--'}</span>
         </div>
@@ -639,10 +649,10 @@ export default function TeamRadioSection({
               type="button"
               aria-pressed={sessionFilter === 'latest'}
               onClick={() => handleSessionChange('latest')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-ui ${
+              className={`min-h-8 px-3 py-1.5 text-xs font-bold rounded-md transition-ui cursor-pointer ${
                 sessionFilter === 'latest'
                   ? 'bg-red-600 text-white shadow-md'
-                  : 'text-neutral-500 hover:text-white'
+                  : 'text-neutral-300 hover:text-white'
               }`}
             >
               Live Race
@@ -651,10 +661,10 @@ export default function TeamRadioSection({
               type="button"
               aria-pressed={sessionFilter === 'previous'}
               onClick={() => handleSessionChange('previous')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-md transition-ui ${
+              className={`min-h-8 px-3 py-1.5 text-xs font-bold rounded-md transition-ui cursor-pointer ${
                 sessionFilter === 'previous'
                   ? 'bg-neutral-700 text-white shadow-md'
-                  : 'text-neutral-500 hover:text-white'
+                  : 'text-neutral-300 hover:text-white'
               }`}
             >
               Previous

@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { Trophy, ChevronRight, Crown } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
+import { getDriverBio } from '../../data/driverBio';
+import { DriverPortrait } from '../ui/F1Media';
+import { CountryFlag } from '../ui/CountryFlag';
 import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface DriverStanding {
@@ -50,6 +53,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
         {drivers.map((driver, index) => {
           const logo = teamLogos[driver.team];
           const teamColor = getDriverColor(driver.name, driver.team);
+          const bio = getDriverBio(driver.name);
           const driverId = driver.id || driver.name.toLowerCase().replace(/\s+/g, '_');
           const isLeader = index === 0;
           const driverPts = roundPoints(driver.points);
@@ -86,21 +90,36 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                     {index + 1}
                   </span>
                   <span className="w-1 h-5 rounded-full shrink-0" style={{ backgroundColor: teamColor }} aria-hidden="true" />
-                  {logo ? (
-                    <img
-                      src={logo}
-                      alt={driver.team}
-                      width={18}
-                      height={14}
-                      className={`h-3.5 w-auto object-contain shrink-0 opacity-90 ${getTeamLogoToneClass(driver.team)}`}
-                    />
-                  ) : <div className="w-3.5 shrink-0" />}
+                  <DriverPortrait
+                    codeOrName={driver.name}
+                    name={driver.name}
+                    teamColor={teamColor}
+                    variant="avatar"
+                    className="w-8 h-8 shrink-0 ring-1 ring-white/15"
+                  />
                   <div className="min-w-0">
                     <span className="font-bold text-white group-hover:text-red-400 uppercase tracking-tight transition-colors truncate block leading-tight">
                       {driver.name}
                     </span>
-                    <span className="text-[10px] font-mono text-neutral-400 truncate block leading-tight mt-0.5">
-                      {driver.team}{wins > 0 ? ` · ${wins}W` : ''}
+                    <span className="text-[10px] font-mono text-neutral-400 truncate flex items-center gap-1.5 leading-tight mt-0.5">
+                      {bio?.countryCode && (
+                        <CountryFlag
+                          code={bio.countryCode}
+                          className="w-3.5 h-2.5 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                        />
+                      )}
+                      {logo && (
+                        <img
+                          src={logo}
+                          alt={driver.team}
+                          width={16}
+                          height={12}
+                          className={`h-3 w-auto object-contain shrink-0 opacity-90 ${getTeamLogoToneClass(driver.team)}`}
+                        />
+                      )}
+                      <span className="truncate">
+                        {driver.team}{wins > 0 ? ` · ${wins}W` : ''}
+                      </span>
                     </span>
                   </div>
                   {isChampion ? (

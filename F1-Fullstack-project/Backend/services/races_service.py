@@ -2,7 +2,9 @@ import logging
 import pandas as pd
 
 from services.fastf1_safe import (
+    classify_event_status,
     clean_nans,
+    format_utc_iso,
     has_rows,
     is_valid_year,
     load_event_schedule,
@@ -46,7 +48,7 @@ def compute_fastf1_all_races(year: int):
         )
         return []
 
-    today = pd.Timestamp.now(tz="UTC").normalize()
+    now_utc = pd.Timestamp.now(tz="UTC")
     schedule = load_event_schedule(year, include_testing=False)
     if schedule is None or schedule.empty:
         logging.info(
@@ -79,11 +81,7 @@ def compute_fastf1_all_races(year: int):
             logging.warning(f"Skipping race with unreadable EventDate: {race}")
             continue
 
-        status = "Finished"
-        if race_date > today:
-            status = "Upcoming"
-        elif race_date == today:
-            status = "Ongoing"
+        status = classify_event_status(race, now_utc)
 
         # Resolve circuit path & metadata using physical Location first (never sponsor-laden OfficialEventName)
         location_str = str(race.get("Location") or "").strip()
@@ -101,7 +99,7 @@ def compute_fastf1_all_races(year: int):
         for i in range(1, 6):
             s_name = str(race.get(f"Session{i}", ""))
             s_utc = race.get(f"Session{i}DateUtc")
-            utc_str = s_utc.isoformat() if pd.notna(s_utc) and hasattr(s_utc, "isoformat") else (str(s_utc) if pd.notna(s_utc) and s_utc else None)
+            utc_str = format_utc_iso(s_utc)
             low = s_name.lower()
             if "practice 1" in low or low == "fp1":
                 fp1_date = utc_str

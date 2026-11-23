@@ -193,6 +193,78 @@ def build_fastest_lap_rows(session_key: Optional[int]) -> list[dict[str, Any]]:
     return rows
 
 
+def build_qualifying_rows(session_key: Optional[int]) -> list[dict[str, Any]]:
+    """Qualifying / Sprint Qualifying rows from OpenF1 `/session_result`.
+
+    Maps OpenF1's `duration: [q1, q2, q3]` array onto the same shape as FastF1
+    qualifying rows so Q1/Q2/Q3 splits, best time, and pole position render
+    when FastF1 has no classification or no qualifying lap times yet.
+    """
+    if session_key is None:
+        return []
+
+    result_rows = openf1_service.get_session_result(session_key)
+    if not result_rows:
+        return []
+
+    _pause()
+    roster = _build_roster(openf1_service.get_drivers(session_key))
+
+    needs_laps = not any(r.get("number_of_laps") is not None for r in result_rows)
+    lap_counts: dict[int, int] = {}
+    if needs_laps:
+        _pause()
+        for lap in openf1_service.get_laps(session_key) or []:
+            num = _as_int(lap.get("driver_number"))
+            if num is not None:
+                lap_counts[num] = lap_counts.get(num, 0) + 1
+
+    def _sort_pos(item: dict[str, Any]) -> int:
+        pos = _as_int(item.get("position"))
+        return pos if pos is not None and pos > 0 else 10_000
+
+    rows: list[dict[str, Any]] = []
+    has_any_time = False
+    for item in sorted(result_rows, key=_sort_pos):
+        number = _as_int(item.get("driver_number"))
+        if number is None:
+            continue
+        full_name, team_name, _abbr = _meta(roster, number)
+        if not full_name:
+            continue
+
+        raw_duration = item.get("duration")
+        if isinstance(raw_duration, (list, tuple)):
+            segments = [_as_float(raw_duration[i]) if i < len(raw_duration) else None for i in range(3)]
+        else:
+            segments = [_as_float(raw_duration), None, None]
+
+        q1_sec, q2_sec, q3_sec = (
+            s if s is not None and s > 0 else None for s in segments
+        )
+        best_sec = min((s for s in (q1_sec, q2_sec, q3_sec) if s is not None), default=None)
+        if best_sec is not None:
+            has_any_time = True
+
+        pos = _as_int(item.get("position"))
+        laps_val = _as_int(item.get("number_of_laps"))
+        rows.append(
+            {
+                "position": pos if pos is not None and pos > 0 else len(rows) + 1,
+                "driver_number": number,
+                "full_name": full_name,
+                "team_name": team_name,
+                "q1": _fmt_lap_time(q1_sec),
+                "q2": _fmt_lap_time(q2_sec),
+                "q3": _fmt_lap_time(q3_sec),
+                "time": _fmt_lap_time(best_sec),
+                "laps": laps_val if laps_val is not None else lap_counts.get(number, 0),
+            }
+        )
+
+    return rows if has_any_time else []
+
+
 def build_starting_grid(session_key: Optional[int]) -> list[dict[str, Any]]:
     """Starting grid from OpenF1's opening `/position` samples.
 
@@ -680,4 +752,9 @@ def build_race_blocks(
     return blocks
 
 
-__all__ = ["build_fastest_lap_rows", "build_starting_grid", "build_race_blocks"]
+__all__ = [
+    "build_fastest_lap_rows",
+    "build_qualifying_rows",
+    "build_starting_grid",
+    "build_race_blocks",
+]

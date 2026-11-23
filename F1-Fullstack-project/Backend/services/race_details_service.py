@@ -6,6 +6,7 @@ from config.cache import _read_cache, set_advanced_cache
 
 from services.fastf1_safe import (
     clean_nans,
+    format_utc_iso,
     has_rows,
     is_valid_year,
     load_event_schedule,
@@ -83,6 +84,37 @@ def _classified_status_label(classified_position, status):
     return None
 
 
+_EMPTY_TIME_VALUES = frozenset({"", "-", "no time", "none", "nat", "nan"})
+
+
+def qualifying_results_are_usable(rows: Any) -> bool:
+    """True when qualifying rows carry at least one real Q1/Q2/Q3 or best lap time."""
+    if not isinstance(rows, list) or not rows:
+        return False
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for key in ("q1", "q2", "q3", "time"):
+            val = str(row.get(key) or "").strip()
+            if val and val.lower() not in _EMPTY_TIME_VALUES:
+                return True
+    return False
+
+
+def _normalize_optional_utc_date(value: Any) -> Optional[str]:
+    """Normalize session/event timestamps to UTC 'Z' strings while keeping pure dates intact."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        if len(text) == 10 and "T" not in text and " " not in text:
+            return text
+        return format_utc_iso(text) or text
+    return format_utc_iso(value)
+
+
 def _extract_race_metadata(event: Any, round_number: Optional[int] = None) -> dict:
     def get_val(k: str, default: Any = "") -> Any:
         if hasattr(event, "get"):
@@ -137,7 +169,7 @@ def _extract_race_metadata(event: Any, round_number: Optional[int] = None) -> di
 
         utc_str = None
         if pd.notna(s_utc) and s_utc:
-            utc_str = s_utc.isoformat() if hasattr(s_utc, "isoformat") else str(s_utc)
+            utc_str = _normalize_optional_utc_date(s_utc)
 
         local_str = None
         if pd.notna(s_local) and s_local:
@@ -162,11 +194,11 @@ def _extract_race_metadata(event: Any, round_number: Optional[int] = None) -> di
             sprint_date = utc_str
 
     # Fallback from direct fields if sessions loop didn't find them
-    fp1_date = fp1_date or get_val("fp1_date", None)
-    fp2_date = fp2_date or get_val("fp2_date", None)
-    fp3_date = fp3_date or get_val("fp3_date", None)
-    quali_date = quali_date or get_val("quali_date", None)
-    sprint_date = sprint_date or get_val("sprint_date", None)
+    fp1_date = _normalize_optional_utc_date(fp1_date or get_val("fp1_date", None))
+    fp2_date = _normalize_optional_utc_date(fp2_date or get_val("fp2_date", None))
+    fp3_date = _normalize_optional_utc_date(fp3_date or get_val("fp3_date", None))
+    quali_date = _normalize_optional_utc_date(quali_date or get_val("quali_date", None))
+    sprint_date = _normalize_optional_utc_date(sprint_date or get_val("sprint_date", None))
 
     raw_date = (
         get_val("Session5DateUtc", None)
@@ -175,11 +207,7 @@ def _extract_race_metadata(event: Any, round_number: Optional[int] = None) -> di
     )
     date_str = ""
     if pd.notna(raw_date) and raw_date:
-        date_str = (
-            raw_date.isoformat()
-            if hasattr(raw_date, "isoformat")
-            else str(raw_date)
-        )
+        date_str = _normalize_optional_utc_date(raw_date) or ""
 
     return {
         "round": round_val,
@@ -201,18 +229,39 @@ def _extract_race_metadata(event: Any, round_number: Optional[int] = None) -> di
 
 
 def _race_status(meta: dict, results: Any, available_tabs: list[str]) -> str:
-    """Derive race status from the calendar before considering data availability."""
+    """Derive race status from the UTC schedule and data availability."""
+    if results:
+        return "Completed"
     raw_date = meta.get("date")
     if raw_date:
         try:
-            race_day = pd.to_datetime(raw_date, utc=True).normalize()
-            today = pd.Timestamp.now(tz="UTC").normalize()
-            if race_day < today:
+            now_utc = pd.Timestamp.now(tz="UTC")
+            race_ts = pd.to_datetime(raw_date, utc=True)
+            race_day = race_ts.normalize()
+            today = now_utc.normalize()
+            has_explicit_time = (
+                "T" in str(raw_date)
+                and not str(raw_date)
+                .strip()
+                .startswith(race_ts.strftime("%Y-%m-%dT00:00:00"))
+            ) or (race_ts.hour != 0 or race_ts.minute != 0 or race_ts.second != 0)
+            if has_explicit_time:
+                if now_utc >= race_ts + timedelta(hours=3):
+                    return "Completed"
+            elif race_day < today:
                 return "Completed"
-            if results:
+            if race_day < today:
                 return "Completed"
             if available_tabs:
                 return "Ongoing"
+            if has_explicit_time and now_utc >= race_ts:
+                return "Ongoing"
+            for key in ("fp1_date", "fp2_date", "fp3_date", "quali_date", "sprint_date"):
+                raw_sess = meta.get(key)
+                if raw_sess:
+                    sess_ts = pd.to_datetime(raw_sess, utc=True, errors="coerce")
+                    if pd.notna(sess_ts) and now_utc >= sess_ts:
+                        return "Ongoing"
             if race_day > today:
                 return "Upcoming"
             return "Upcoming"
@@ -512,6 +561,8 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
     }
 
     now_utc = pd.to_datetime("now", utc=True)
+    scheduled_sessions: set[str] = set()
+    started_sessions: set[str] = set()
     for i in range(1, 6):
         session_key = f"Session{i}"
         date_key = (
@@ -520,6 +571,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
         if session_key in event and pd.notna(event[session_key]):
             name = event[session_key]
             if name in SESSION_MAP:
+                scheduled_sessions.add(name)
                 # Lewati sesi jika waktu mulainya masih di masa depan
                 if date_key in event and pd.notna(event[date_key]):
                     try:
@@ -533,6 +585,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                             continue
                     except Exception:
                         pass
+                started_sessions.add(name)
                 session_obj = load_session_safe(
                     year, round_number, SESSION_MAP[name], **DETAIL_LOAD_KWARGS
                 )
@@ -573,10 +626,10 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
         if practice3_results:
             available_tabs.append("Practice 3")
 
+    unusable_fastf1_qual: list = []
     if "Qualifying" in available_sessions and has_rows(
         available_sessions["Qualifying"], "results"
     ):
-        available_tabs.append("Qualifying")
         qual_session = available_sessions["Qualifying"]
         qual_session.results["FullName"] = (
             qual_session.results["FirstName"] + " " + qual_session.results["LastName"]
@@ -594,10 +647,6 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             ),
             default=None,
         )
-        pole_sitter_info = {
-            "full_name": pole_sitter_result["FullName"],
-            "time": format_lap_time(pole_time),
-        }
         # Count laps per driver ONCE. The previous line called
         # pick_drivers() twice per driver inside the loop.
         quali_lap_counts = (
@@ -608,6 +657,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             if has_rows(qual_session, "laps")
             else {}
         )
+        candidate_qual_rows = []
         for index, (_, res) in enumerate(qual_session.results.iterrows()):
             position = index + 1
             driver_number = (
@@ -622,7 +672,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                 default=None,
             )
             laps_count = int(quali_lap_counts.get(res["Abbreviation"], 0))
-            qualifying_results.append(
+            candidate_qual_rows.append(
                 {
                     "position": position,
                     "driver_number": driver_number,
@@ -635,12 +685,22 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                     "laps": laps_count,
                 }
             )
+        if qualifying_results_are_usable(candidate_qual_rows):
+            qualifying_results = candidate_qual_rows
+            available_tabs.append("Qualifying")
+            if pole_time is not None:
+                pole_sitter_info = {
+                    "full_name": pole_sitter_result["FullName"],
+                    "time": format_lap_time(pole_time),
+                }
+        else:
+            unusable_fastf1_qual = candidate_qual_rows
 
     sprint_qual_times = {}
+    unusable_fastf1_sq: list = []
     if "Sprint Qualifying" in available_sessions and has_rows(
         available_sessions["Sprint Qualifying"], "results"
     ):
-        available_tabs.append("Sprint Qualifying")
         sprint_qual_session = available_sessions["Sprint Qualifying"]
         sprint_qual_session.results["FullName"] = (
             sprint_qual_session.results["FirstName"]
@@ -658,6 +718,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             else {}
         )
 
+        candidate_sq_rows = []
         for index, (_, res) in enumerate(sprint_qual_session.results.iterrows()):
             position = index + 1
             driver_number = (
@@ -676,7 +737,7 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
             if pd.notna(driver_number):
                 sprint_qual_times[driver_number] = best_lap_time
 
-            sprint_qualifying_results.append(
+            candidate_sq_rows.append(
                 {
                     "position": position,
                     "driver_number": driver_number,
@@ -689,6 +750,11 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                     "laps": laps_count,
                 }
             )
+        if qualifying_results_are_usable(candidate_sq_rows):
+            sprint_qualifying_results = candidate_sq_rows
+            available_tabs.append("Sprint Qualifying")
+        else:
+            unusable_fastf1_sq = candidate_sq_rows
 
     if "Sprint" in available_sessions:
         sprint_session = available_sessions["Sprint"]
@@ -1540,7 +1606,8 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
     # FastF1's GridPosition is NaN until F1 finalises the race; OpenF1's
     # opening position samples already carry the actual grid. Only advertise
     # the tab when rows exist, so an empty "Starting Grid" is never shown.
-    if results and not starting_grid:
+    race_session_started = "Race" in started_sessions or not scheduled_sessions
+    if results and not starting_grid and race_session_started:
         try:
             grid_rows = openf1_lap_fallback.build_starting_grid(
                 openf1_session_key("Race", "R"),
@@ -1559,16 +1626,12 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                 e,
             )
 
-    # --- OpenF1 enrichment: lap-derived blocks FastF1 cannot serve --------
-    # For many 2026 rounds F1's timing archive carries no session data at
-    # all ("No data for this session!"): FastF1 still reports the
-    # classification (backfilled from Ergast/Jolpica) while every
-    # lap-derived block above stays empty. OpenF1 publishes its own
-    # laps/stints/weather for those sessions, so every *empty* block is
-    # rebuilt from it below. FastF1 output is never replaced, only filled
-    # in — rounds its archive can serve stay exactly as they were.
+    # --- OpenF1 enrichment: lap-derived & qualifying blocks FastF1 cannot serve ---
+    filled: list[str] = []
     race_session_obj = available_sessions.get("Race")
-    if race_session_obj is None or not has_rows(race_session_obj, "laps"):
+    if race_session_started and (
+        race_session_obj is None or not has_rows(race_session_obj, "laps")
+    ):
         try:
             position_by_number = (
                 {
@@ -1595,7 +1658,6 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                 status_by_number,
             )
 
-            filled = []
             if race_blocks:
                 if fastest_lap_info is None and race_blocks.get("fastest_lap"):
                     fastest_lap_info = race_blocks["fastest_lap"]
@@ -1631,54 +1693,101 @@ def _compute_race_details(year: int, round_number: int, cache_file: str = None):
                     if "Lap Times" not in available_tabs:
                         available_tabs.append("Lap Times")
                     filled.append("lap times")
-
-            # Sessions without a FastF1 classification (practices, sprint
-            # qualifying) get their fastest-lap tables from OpenF1 too.
-            practice_targets = [
-                ("Practice 1", "FP1", practice1_results),
-                ("Practice 2", "FP2", practice2_results),
-                ("Practice 3", "FP3", practice3_results),
-            ]
-            for tab_name, session_code, current in practice_targets:
-                if current:
-                    continue
-                rows = openf1_lap_fallback.build_fastest_lap_rows(
-                    openf1_session_key(tab_name, session_code),
-                )
-                if not rows:
-                    continue
-                if tab_name == "Practice 1":
-                    practice1_results = rows
-                elif tab_name == "Practice 2":
-                    practice2_results = rows
-                else:
-                    practice3_results = rows
-                if tab_name not in available_tabs:
-                    available_tabs.append(tab_name)
-                filled.append(tab_name)
-
-            if not sprint_qualifying_results:
-                rows = openf1_lap_fallback.build_fastest_lap_rows(
-                    openf1_session_key("Sprint Qualifying", "SQ"),
-                )
-                if rows:
-                    sprint_qualifying_results = rows
-                    if "Sprint Qualifying" not in available_tabs:
-                        available_tabs.append("Sprint Qualifying")
-                    filled.append("Sprint Qualifying")
-
-            if filled:
-                logging.info(f"  -> OpenF1 fallback mengisi: {', '.join(filled)}.")
-            else:
-                logging.info("  -> OpenF1 fallback: tidak ada data tambahan untuk race ini.")
         except Exception as e:  # noqa: BLE001 - enrichment must never break the page
             logging.warning(
-                "OpenF1 enrichment failed for %s/%s: %s: %s",
+                "OpenF1 Race enrichment failed for %s/%s: %s: %s",
                 year,
                 round_number,
                 type(e).__name__,
                 e,
             )
+
+    # Pre-race / started sessions without usable FastF1 data (Practice 1-3,
+    # Qualifying, Sprint Qualifying) fall back independently of Race state.
+    try:
+        def session_has_started(label: str) -> bool:
+            if not scheduled_sessions:
+                return True
+            return label in started_sessions
+
+        practice_targets = [
+            ("Practice 1", "FP1", practice1_results),
+            ("Practice 2", "FP2", practice2_results),
+            ("Practice 3", "FP3", practice3_results),
+        ]
+        for tab_name, session_code, current in practice_targets:
+            if current or not session_has_started(tab_name):
+                continue
+            rows = openf1_lap_fallback.build_fastest_lap_rows(
+                openf1_session_key(tab_name, session_code),
+            )
+            if not rows:
+                continue
+            if tab_name == "Practice 1":
+                practice1_results = rows
+            elif tab_name == "Practice 2":
+                practice2_results = rows
+            else:
+                practice3_results = rows
+            if tab_name not in available_tabs:
+                available_tabs.append(tab_name)
+            filled.append(tab_name)
+
+        if session_has_started("Qualifying") and not qualifying_results_are_usable(
+            qualifying_results
+        ):
+            q_key = openf1_session_key("Qualifying", "Q")
+            q_rows = openf1_lap_fallback.build_qualifying_rows(q_key)
+            if not q_rows:
+                q_rows = openf1_lap_fallback.build_fastest_lap_rows(q_key)
+            if q_rows:
+                qualifying_results = q_rows
+                if "Qualifying" not in available_tabs:
+                    available_tabs.append("Qualifying")
+                p1_row = next(
+                    (r for r in q_rows if r.get("position") == 1),
+                    q_rows[0],
+                )
+                if p1_row and p1_row.get("full_name"):
+                    pole_sitter_info = {
+                        "full_name": p1_row["full_name"],
+                        "time": p1_row.get("time", ""),
+                    }
+                filled.append("Qualifying")
+            elif unusable_fastf1_qual:
+                qualifying_results = unusable_fastf1_qual
+                if "Qualifying" not in available_tabs:
+                    available_tabs.append("Qualifying")
+
+        if session_has_started("Sprint Qualifying") and not qualifying_results_are_usable(
+            sprint_qualifying_results
+        ):
+            sq_key = openf1_session_key("Sprint Qualifying", "SQ")
+            sq_rows = openf1_lap_fallback.build_qualifying_rows(sq_key)
+            if not sq_rows:
+                sq_rows = openf1_lap_fallback.build_fastest_lap_rows(sq_key)
+            if sq_rows:
+                sprint_qualifying_results = sq_rows
+                if "Sprint Qualifying" not in available_tabs:
+                    available_tabs.append("Sprint Qualifying")
+                filled.append("Sprint Qualifying")
+            elif unusable_fastf1_sq:
+                sprint_qualifying_results = unusable_fastf1_sq
+                if "Sprint Qualifying" not in available_tabs:
+                    available_tabs.append("Sprint Qualifying")
+
+        if filled:
+            logging.info(f"  -> OpenF1 fallback mengisi: {', '.join(filled)}.")
+        else:
+            logging.info("  -> OpenF1 fallback: tidak ada data tambahan untuk race ini.")
+    except Exception as e:  # noqa: BLE001 - enrichment must never break the page
+        logging.warning(
+            "OpenF1 session enrichment failed for %s/%s: %s: %s",
+            year,
+            round_number,
+            type(e).__name__,
+            e,
+        )
 
     meta = _extract_race_metadata(event, round_number)
     available_tabs = order_available_tabs(available_tabs)
@@ -1835,6 +1944,31 @@ def sanitize_race_details_payload(payload: Any) -> Any:
         rows = updated.get(list_key)
         if isinstance(rows, list) and rows:
             updated[list_key] = [_normalize_named_record(r) for r in rows]
+
+    # 4. Ensure UTC timestamps in cached race details carry an explicit 'Z' suffix
+    for dt_key in ("date", "fp1_date", "fp2_date", "fp3_date", "quali_date", "sprint_date"):
+        if updated.get(dt_key):
+            updated[dt_key] = _normalize_optional_utc_date(updated[dt_key])
+    if isinstance(updated.get("race_info"), dict):
+        new_ri = dict(updated["race_info"])
+        for dt_key in ("date", "fp1_date", "fp2_date", "fp3_date", "quali_date", "sprint_date"):
+            if new_ri.get(dt_key):
+                new_ri[dt_key] = _normalize_optional_utc_date(new_ri[dt_key])
+        updated["race_info"] = new_ri
+    if isinstance(updated.get("weekend_timetable"), list):
+        updated["weekend_timetable"] = [
+            {
+                **entry,
+                **(
+                    {"date_utc": _normalize_optional_utc_date(entry["date_utc"])}
+                    if entry.get("date_utc")
+                    else {}
+                ),
+            }
+            if isinstance(entry, dict)
+            else entry
+            for entry in updated["weekend_timetable"]
+        ]
 
     return updated
 

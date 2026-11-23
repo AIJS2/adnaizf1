@@ -1,6 +1,6 @@
 // src/pages/RaceDetailPage.tsx - Pit Wall Grand Prix Weekend Telemetry & Sessions
 
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import ErrorState from '../components/layout/ErrorState';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -27,6 +27,7 @@ import { API_URL } from '../config';
 import { TrackMap } from '../components/ui/TrackMap';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { formatRaceDay } from '../utils/data';
 
 const TelemetryTab = lazy(() => import('../components/ui/TelemetryTab'));
 const LapChartComponent = lazy(() => import('../components/race/LapChart'));
@@ -202,21 +203,31 @@ function RaceDetailPage() {
     return tabs;
   }, [baseAvailableTabs, raceData]);
 
+  const lastInitKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (raceData) {
-      const available = raceData.available_tabs || [];
-      if (available.includes('Race')) {
-        setActiveTab('Race');
-      } else {
-        const availableSessionTabs = SESSION_TAB_NAMES.filter((t) => available.includes(t));
-        if (availableSessionTabs.length > 0) {
-          setActiveTab(availableSessionTabs[availableSessionTabs.length - 1]);
-        } else if (available.length > 0) {
-          setActiveTab(available[0]);
-        }
+    if (!raceData) return;
+    const raceKey = `${year ?? ''}-${round ?? ''}`;
+    if (lastInitKeyRef.current === raceKey && availableTabs.includes(activeTab)) {
+      return;
+    }
+    const available = raceData.available_tabs || [];
+    if (available.includes('Race')) {
+      setActiveTab('Race');
+      lastInitKeyRef.current = raceKey;
+    } else {
+      const availableSessionTabs = SESSION_TAB_NAMES.filter((t) => available.includes(t));
+      if (availableSessionTabs.length > 0) {
+        setActiveTab(availableSessionTabs[availableSessionTabs.length - 1]);
+        lastInitKeyRef.current = raceKey;
+      } else if (available.length > 0) {
+        setActiveTab(available[0]);
+        lastInitKeyRef.current = raceKey;
+      } else if (lastInitKeyRef.current !== raceKey) {
+        lastInitKeyRef.current = raceKey;
       }
     }
-  }, [raceData]);
+  }, [raceData, availableTabs, year, round, activeTab]);
 
   const handleRaceChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     navigate(`/race/${year}/${event.target.value}`);
@@ -631,7 +642,14 @@ function RaceDetailPage() {
                       <span className="text-neutral-600" aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1.5 telemetry-readout">
                         <Calendar size={12} className="text-neutral-400" aria-hidden="true" />
-                        {raceData.race_info.date}
+                        {(() => {
+                          const formatted = formatRaceDay(raceData.race_info.date, {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          });
+                          return formatted !== '-' ? formatted : raceData.race_info.date;
+                        })()}
                       </span>
                     </>
                   )}

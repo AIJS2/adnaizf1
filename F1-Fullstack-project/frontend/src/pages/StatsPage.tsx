@@ -18,10 +18,14 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  ArrowUpRight,
   CheckCircle2,
   type LucideIcon,
 } from 'lucide-react';
 import { teamLogos, getTeamColor, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
+import { getDriverBio } from '../data/driverBio';
+import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
+import { CountryFlag } from '../components/ui/CountryFlag';
 import { fetchChampionship, fetchStandings, fetchAllRaces } from '../services/api';
 import type { ChampionshipPayload } from '../services/api';
 import { SessionResultEntry } from '../types/f1';
@@ -141,6 +145,11 @@ const PodiumCard = ({
       ? `/driver/${entry.id || entry.name.toLowerCase().replace(/\s+/g, '_')}`
       : `/team/${entry.id || entry.name.toLowerCase().replace(/\s+/g, '_')}`;
 
+  const bio =
+    type === 'driver'
+      ? (getDriverBio(entry.abbreviation || entry.name) ?? getDriverBio(entry.name))
+      : null;
+
   return (
     <Link to={linkTo} className="block group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-xl">
       <div
@@ -175,56 +184,101 @@ const PodiumCard = ({
           )}
         </div>
 
-        {/* Name & Team */}
+        {/* Name & Team + Official 2026 Cutout / F1 Car Showcase */}
         <div className="mb-4">
           {type === 'driver' ? (
-            <>
-              {(entry.driverNumber || entry.abbreviation) && (
-                <div className="flex items-center gap-2 mb-1">
-                  {entry.driverNumber && (
-                    <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded-xs bg-neutral-900 text-neutral-300 border border-white/10 telemetry-readout">
-                      #{entry.driverNumber}
-                    </span>
+            <div className="flex items-end justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {(entry.driverNumber || entry.abbreviation || bio?.countryCode) && (
+                  <div className="flex items-center gap-2 mb-1">
+                    {bio?.countryCode && (
+                      <CountryFlag
+                        code={bio.countryCode}
+                        className="w-4 h-3 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                      />
+                    )}
+                    {entry.driverNumber && (
+                      <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded-xs bg-neutral-900 text-neutral-300 border border-white/10 telemetry-readout">
+                        #{entry.driverNumber}
+                      </span>
+                    )}
+                    {entry.abbreviation && (
+                      <span className="font-mono text-[11px] font-bold text-neutral-400 tracking-wider">
+                        {entry.abbreviation}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug truncate">
+                  {entry.name}
+                </h3>
+                <div className="flex items-center gap-2 mt-1 min-w-0">
+                  {entry.team && teamLogos[entry.team] && (
+                    <img
+                      src={teamLogos[entry.team]}
+                      alt={entry.team}
+                      width={18}
+                      height={14}
+                      className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
+                    />
                   )}
-                  {entry.abbreviation && (
-                    <span className="font-mono text-[11px] font-bold text-neutral-400 tracking-wider">
-                      {entry.abbreviation}
-                    </span>
-                  )}
+                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 truncate">
+                    {entry.team}
+                  </span>
                 </div>
-              )}
-              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug">
-                {entry.name}
-              </h3>
-              <div className="flex items-center gap-2 mt-1">
-                {entry.team && teamLogos[entry.team] && (
+              </div>
+
+              <div
+                className="relative w-20 h-24 shrink-0 overflow-hidden flex items-end justify-center rounded-lg"
+                style={{
+                  backgroundImage: `radial-gradient(circle at 50% 45%, ${teamColor}33, transparent 72%)`,
+                }}
+              >
+                <DriverPortrait
+                  codeOrName={entry.abbreviation || entry.name}
+                  name={entry.name}
+                  teamColor={teamColor}
+                  variant="cutout"
+                  pose={rank === 1 ? 'front' : rank === 2 ? 'right' : 'left'}
+                  className="relative z-10 w-full h-full"
+                  imgClassName="w-full h-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-5 z-20 bg-linear-to-t from-neutral-950/90 to-transparent"
+                />
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="flex items-center gap-3">
+                {teamLogos[entry.name] && (
                   <img
-                    src={teamLogos[entry.team]}
-                    alt={entry.team}
-                    width={18}
-                    height={14}
-                    className={`h-3.5 w-auto object-contain ${logoToneClass}`}
+                    src={teamLogos[entry.name]}
+                    alt={entry.name}
+                    width={36}
+                    height={28}
+                    className={`h-7 w-auto object-contain shrink-0 ${logoToneClass}`}
                   />
                 )}
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                  {entry.team}
-                </span>
+                <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug">
+                  {entry.name}
+                </h3>
               </div>
-            </>
-          ) : (
-            <div className="flex items-center gap-3">
-              {teamLogos[entry.name] && (
-                <img
-                  src={teamLogos[entry.name]}
-                  alt={entry.name}
-                  width={36}
-                  height={28}
-                  className={`h-7 w-auto object-contain shrink-0 ${logoToneClass}`}
+              <div className="mt-3 rounded-lg bg-[#08090b]/85 border border-white/10 px-3 py-2 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-35"
+                  style={{
+                    backgroundImage: `radial-gradient(circle at 50% 60%, ${teamColor}33, transparent 72%)`,
+                  }}
                 />
-              )}
-              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug">
-                {entry.name}
-              </h3>
+                <TeamCarImage
+                  teamName={entry.name}
+                  className="relative z-10"
+                  imgClassName="max-h-14 mx-auto motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
+                />
+              </div>
             </div>
           )}
         </div>
@@ -506,8 +560,24 @@ const StatsPage = () => {
               </p>
             </div>
 
-            {/* Controls: View Switcher & Compare Shortcut */}
+            {/* Controls: View Switcher & Quick Profile Links */}
             <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to="/drivers"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-lg text-xs font-mono font-bold tracking-wider uppercase transition-colors"
+              >
+                <User size={13} className="text-red-400" aria-hidden="true" />
+                <span>Drivers Grid</span>
+                <ArrowUpRight size={13} className="text-neutral-400" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/teams"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-lg text-xs font-mono font-bold tracking-wider uppercase transition-colors"
+              >
+                <Factory size={13} className="text-red-400" aria-hidden="true" />
+                <span>Teams &amp; Cars</span>
+                <ArrowUpRight size={13} className="text-neutral-400" aria-hidden="true" />
+              </Link>
               <Link
                 to="/compare"
                 className="inline-flex items-center gap-2 px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-lg text-xs font-mono font-bold tracking-wider uppercase transition-colors"
@@ -958,6 +1028,10 @@ const StatsPage = () => {
                               const isP2 = entry.position === 2;
                               const isP3 = entry.position === 3;
                               const inPointsZone = entry.position <= 10;
+                              const bio =
+                                activeTab === 'drivers'
+                                  ? (getDriverBio(entry.abbreviation || entry.name) ?? getDriverBio(entry.name))
+                                  : null;
 
                               return (
                                 <tr
@@ -1002,6 +1076,13 @@ const StatsPage = () => {
                                     >
                                       {activeTab === 'drivers' ? (
                                         <>
+                                          <DriverPortrait
+                                            codeOrName={entry.abbreviation || entry.name}
+                                            name={entry.name}
+                                            teamColor={teamColor}
+                                            variant="avatar"
+                                            className="w-8 h-8 shrink-0 ring-1 ring-white/15"
+                                          />
                                           {entry.driverNumber && (
                                             <span className="font-mono text-xs font-black px-1.5 py-0.5 rounded-xs bg-neutral-900 text-neutral-300 border border-white/10 hidden sm:inline-block telemetry-readout">
                                               #{entry.driverNumber}
@@ -1017,6 +1098,12 @@ const StatsPage = () => {
                                               {entry.name}
                                             </span>
                                             <div className="flex items-center gap-1.5 mt-0.5">
+                                              {bio?.countryCode && (
+                                                <CountryFlag
+                                                  code={bio.countryCode}
+                                                  className="w-3.5 h-2.5 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                                                />
+                                              )}
                                               {entry.team && teamLogos[entry.team] && (
                                                 <img
                                                   src={teamLogos[entry.team]}
@@ -1046,6 +1133,11 @@ const StatsPage = () => {
                                           <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic">
                                             {entry.name}
                                           </span>
+                                          <TeamCarImage
+                                            teamName={entry.name}
+                                            className="hidden sm:block w-24 shrink-0"
+                                            imgClassName="h-7 w-full object-contain"
+                                          />
                                         </div>
                                       )}
                                     </Link>

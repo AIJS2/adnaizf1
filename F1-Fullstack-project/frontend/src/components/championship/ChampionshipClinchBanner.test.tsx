@@ -51,9 +51,9 @@ describe('ChampionshipClinchBanner', () => {
     );
 
     expect(screen.getByText(/2026 World Championship Title Status/i)).toBeInTheDocument();
-    expect(screen.getByText(/WDC Champion Clinched/i)).toBeInTheDocument();
+    expect(screen.getByText(/World Champion Clinched/i)).toBeInTheDocument();
     expect(screen.getByText('Andrea Kimi Antonelli')).toBeInTheDocument();
-    expect(screen.getByText(/WCC Champion Clinched/i)).toBeInTheDocument();
+    expect(screen.getByText(/Constructors' Title Clinched/i)).toBeInTheDocument();
     expect(screen.getByText('Mercedes')).toBeInTheDocument();
   });
 
@@ -89,9 +89,9 @@ describe('ChampionshipClinchBanner', () => {
       />
     );
 
-    expect(screen.getByText(/WDC Champion Clinched/i)).toBeInTheDocument();
+    expect(screen.getByText(/World Champion Clinched/i)).toBeInTheDocument();
     expect(screen.getByText(/Andrea Kimi Antonelli/i)).toBeInTheDocument();
-    expect(screen.queryByText(/WCC Champion Clinched/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Constructors' Title Clinched/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Mathematical Proof/i }));
     expect(screen.getByText(/Official Clinching Formula/i)).toBeInTheDocument();

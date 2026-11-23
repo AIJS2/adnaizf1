@@ -9,6 +9,8 @@
 // fixes that class of bug in one place.
 // ============================================================================
 
+import { normalizeIsoUtc } from './data';
+
 /** A `YYYY-M-D` key that ignores the time-of-day component. */
 export function dayKey(d: Date): string {
   // Zero-pad month and day so the key sorts correctly as a string: without
@@ -37,27 +39,25 @@ export function todayKey(now: Date = new Date()): string {
  */
 function toDay(r: NextRaceCandidate): Date | null {
   if (!r.date) return null;
-  const dateStr = r.date;
+  const dateStr = r.date.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     const d = new Date(`${dateStr}T00:00:00`);
     return Number.isNaN(d.getTime()) ? null : d;
   }
-  const parsed = new Date(dateStr);
+  const parsed = new Date(normalizeIsoUtc(dateStr));
   if (Number.isNaN(parsed.getTime())) return null;
   return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
 }
 
 /**
  * Return the exact timestamp from the date string, preserving time if available.
- * If the string lacks time, assumes 00:00:00 (midnight).
+ * If the string lacks time, assumes 12:00 UTC.
  */
 function toTimestamp(r: NextRaceCandidate): Date | null {
   if (!r.date) return null;
-  const dateStr = r.date;
-  // If it's a full ISO timestamp (contains T or Z or is longer than 10 chars),
-  // parse directly; otherwise treat as date-only with known race start (12:00 UTC).
+  const dateStr = r.date.trim();
   const hasTime = dateStr.length > 10 || /[TZ]/.test(dateStr);
-  const d = hasTime ? new Date(dateStr) : new Date(`${dateStr}T12:00:00Z`);
+  const d = hasTime ? new Date(normalizeIsoUtc(dateStr)) : new Date(`${dateStr}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
@@ -100,7 +100,9 @@ export type RacePhase = 'future' | 'race_day' | 'live';
  */
 export function countdownTarget(date?: string | null): string | null {
   if (!date) return null;
-  return /^\d{4}-\d{2}-\d{2}T/.test(date) ? date : `${date}T12:00:00Z`;
+  const trimmed = date.trim();
+  if (!trimmed) return null;
+  return /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? normalizeIsoUtc(trimmed) : `${trimmed}T12:00:00Z`;
 }
 
 const isFinished = (r: NextRaceCandidate): boolean => {

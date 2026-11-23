@@ -52,8 +52,12 @@ def _is_stale_races_cache(cached_data: object, year: int) -> bool:
         if not isinstance(race, dict):
             continue
         status = str(race.get("status") or "").strip().lower()
-        if status not in ("upcoming", "scheduled"):
+        if status not in ("upcoming", "scheduled", "ongoing"):
             continue
+        if status in ("upcoming", "scheduled"):
+            fp1_dt = _parse_race_date_utc(race.get("fp1_date"))
+            if fp1_dt is not None and fp1_dt <= now:
+                return True
         dt = _parse_race_date_utc(race.get("date"))
         if dt is not None and dt < cutoff:
             return True

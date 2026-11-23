@@ -16,17 +16,7 @@ from utils.auth import require_api_key
 router = APIRouter()
 
 
-@router.api_route(
-    "/api/clear_cache/{year}",
-    methods=["GET", "POST", "DELETE"],
-    dependencies=[Depends(require_api_key)],
-)
-@limiter.limit("50/minute")
-async def clear_cache(
-    request: Request,
-    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
-    include_telemetry: bool = False,
-):
+async def _clear_cache_impl(year: int, include_telemetry: bool = False):
     keys_to_delete = [
         get_championship_cache_filename(year),
         get_dashboard_cache_filename(year),
@@ -59,3 +49,33 @@ async def clear_cache(
         )
 
     return {"messages": messages}
+
+
+@router.get("/api/clear_cache/{year}", dependencies=[Depends(require_api_key)])
+@limiter.limit("50/minute")
+async def clear_cache_get(
+    request: Request,
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
+    include_telemetry: bool = False,
+):
+    return await _clear_cache_impl(year, include_telemetry)
+
+
+@router.post("/api/clear_cache/{year}", dependencies=[Depends(require_api_key)])
+@limiter.limit("50/minute")
+async def clear_cache_post(
+    request: Request,
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
+    include_telemetry: bool = False,
+):
+    return await _clear_cache_impl(year, include_telemetry)
+
+
+@router.delete("/api/clear_cache/{year}", dependencies=[Depends(require_api_key)])
+@limiter.limit("50/minute")
+async def clear_cache_delete(
+    request: Request,
+    year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
+    include_telemetry: bool = False,
+):
+    return await _clear_cache_impl(year, include_telemetry)

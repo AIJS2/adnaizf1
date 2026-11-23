@@ -330,8 +330,8 @@ describe('DashboardPage next-race name/countdown sync', () => {
     });
 
     // Full unclipped champion & challenger names + WDC/WCC clinched markers
-    expect(screen.getByText('WDC CHAMPION')).toBeInTheDocument();
-    expect(screen.getByText('WCC Champion')).toBeInTheDocument();
+    expect(screen.getByText('WORLD CHAMPION')).toBeInTheDocument();
+    expect(screen.getByText("Constructors' Champion")).toBeInTheDocument();
     expect(screen.getAllByText('390').length).toBeGreaterThan(0);
     expect(screen.getAllByText('652').length).toBeGreaterThan(0);
     expect(screen.getByText(/\+111 PTS/)).toBeInTheDocument();

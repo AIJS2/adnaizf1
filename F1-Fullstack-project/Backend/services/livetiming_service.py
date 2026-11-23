@@ -33,8 +33,10 @@ from services.signalr_parsers import (
     format_extrapolated_clock,
     format_sector_value,
     format_weather,
+    normalize_indexed_dicts,
     parse_bool_flag,
     parse_gap_seconds,
+    parse_lap_time_seconds,
     resolve_track_status,
     segment_color,
     to_int,
@@ -72,6 +74,7 @@ class LiveTimingState:
         self.session_status: str = ""
         self.session_started: str = ""
         self.archive_status: str = ""
+        self.qualifying_part: int | None = None
         self.last_session: dict[str, Any] | None = None
         self.race_control_messages: list[dict] = []
         # Composite (Utc|Message) keys already buffered, so SignalR retries
@@ -111,6 +114,7 @@ class LiveTimingState:
             self.session_status = ""
             self.session_started = ""
             self.archive_status = ""
+            self.qualifying_part = None
             self.race_control_messages.clear()
             self._race_control_keys.clear()
             self.lap_count.clear()
@@ -143,6 +147,7 @@ class LiveTimingState:
             return
         ordered_topics = [
             "SessionInfo",
+            "SessionData",
             "ExtrapolatedClock",
             "DriverList",
             "WeatherData",
@@ -185,6 +190,7 @@ class LiveTimingState:
             "ExtrapolatedClock": self._handle_extrapolated_clock,
             "TrackStatus": self._handle_track_status,
             "SessionInfo": self._handle_session_info,
+            "SessionData": self._handle_session_data,
             "SessionStatus": self._handle_session_status,
             "ArchiveStatus": self._handle_archive_status,
             "RaceControlMessages": self._handle_race_control,
@@ -265,6 +271,15 @@ class LiveTimingState:
             archive = payload.get("ArchiveStatus")
             if isinstance(archive, dict) and archive.get("Status"):
                 self.archive_status = str(archive.get("Status"))
+
+    def _handle_session_data(self, payload: Any) -> None:
+        if not isinstance(payload, dict):
+            return
+        for entry in normalize_indexed_dicts(payload.get("Series")):
+            if "QualifyingPart" in entry:
+                part = to_int(entry.get("QualifyingPart"))
+                if part in (1, 2, 3):
+                    self.qualifying_part = part
 
     def _handle_session_status(self, payload: Any) -> None:
         if isinstance(payload, dict):
@@ -473,11 +488,39 @@ class LiveTimingState:
         started = str(self.session_started or "").strip().lower()
         archive = str(self.archive_status or "").strip().lower()
 
+        hard_finished = {"finalised", "finalized", "aborted", "ends"}
+        if (
+            archive == "complete"
+            or session_info_status in hard_finished
+            or status in hard_finished
+            or started in hard_finished
+        ):
+            return True
+
+        live_active = {"started", "active", "green"}
+        if status in live_active or started in live_active:
+            return False
+
+        session_kind = (
+            f"{self.session_info.get('Type') or ''} "
+            f"{self.session_info.get('Name') or ''}"
+        ).lower()
+        is_qualifying = any(
+            tok in session_kind for tok in ("qualifying", "shootout")
+        )
+        if is_qualifying:
+            if self.qualifying_part in (1, 2):
+                return False
+            return (
+                status == "finished"
+                or started == "finished"
+                or session_info_status == "finished"
+            )
+
         if (
             session_info_status in FINISHED_SESSION_STATUSES
             or status in FINISHED_SESSION_STATUSES
             or started in FINISHED_SESSION_STATUSES
-            or archive == "complete"
         ):
             return True
 
@@ -511,6 +554,7 @@ class LiveTimingState:
             "session_state": "finished",
             "session_status": snap["session_status"],
             "archive_status": snap["archive_status"],
+            "qualifying_part": snap.get("qualifying_part"),
             "circuit": snap["circuit"],
             "track_status": self.track_status,
             "trackStatus": self.track_status,
@@ -555,7 +599,11 @@ class LiveTimingState:
 
     @staticmethod
     def _extract_best_lap_and_speed(
-        td: dict, ts: dict
+        td: dict,
+        ts: dict,
+        *,
+        qualifying_part: int | None = None,
+        knocked_out: bool = False,
     ) -> tuple[str, str, int | None]:
         best_td = td.get("BestLapTime")
         best_td_dict = best_td if isinstance(best_td, dict) else {}
@@ -567,11 +615,32 @@ class LiveTimingState:
 
         pb_ts = ts.get("PersonalBestLapTime")
         pb_ts_dict = pb_ts if isinstance(pb_ts, dict) else {}
-        if not best_val:
-            best_val = str(pb_ts_dict.get("Value") or "").strip()
-
         pb_pos = to_int(pb_ts_dict.get("Position"))
-        if pb_pos == 1 or best_td_dict.get("OverallFastest"):
+
+        if not best_val:
+            best_laps_list = normalize_indexed_dicts(td.get("BestLapTimes"))
+            if qualifying_part in (1, 2, 3) and not knocked_out:
+                part_idx = qualifying_part - 1
+                if 0 <= part_idx < len(best_laps_list):
+                    best_val = str(
+                        best_laps_list[part_idx].get("Value") or ""
+                    ).strip()
+            elif knocked_out:
+                for entry in reversed(best_laps_list):
+                    cand = str(entry.get("Value") or "").strip()
+                    if cand:
+                        best_val = cand
+                        break
+            if not best_val and (
+                qualifying_part in (None, 1) or knocked_out
+            ):
+                best_val = str(pb_ts_dict.get("Value") or "").strip()
+
+        if not best_val:
+            best_color = "neutral"
+        elif best_td_dict.get("OverallFastest") or (
+            qualifying_part in (None, 1) and not knocked_out and pb_pos == 1
+        ):
             best_color = "purple"
         elif best_td_dict.get("PersonalFastest") or best_val:
             best_color = "green"
@@ -698,18 +767,30 @@ class LiveTimingState:
             retired = bool(
                 td.get("Retired", False)
                 or td.get("Stopped", False)
-                or td.get("KnockedOut", False)
             )
+            knocked_out = bool(td.get("KnockedOut", False))
+            cutoff = bool(td.get("Cutoff", False))
             in_pit = bool(td.get("InPit", False))
             pit_out = bool(td.get("PitOut", False))
             status = (
                 "OUT"
                 if retired
-                else ("PIT" if in_pit else ("OUT" if pit_out else "TRACK"))
+                else (
+                    "KO"
+                    if knocked_out
+                    else (
+                        "PIT"
+                        if in_pit
+                        else ("PIT OUT" if pit_out else "TRACK")
+                    )
+                )
             )
 
             gap_to_leader, interval_val = extract_driver_gap_and_interval(
-                td, position_int
+                td,
+                position_int,
+                qualifying_part=self.qualifying_part,
+                knocked_out=knocked_out,
             )
             interval_obj = td.get("IntervalToPositionAhead")
             catching = (
@@ -721,13 +802,29 @@ class LiveTimingState:
             gap_seconds = self._parse_gap_seconds(gap_to_leader)
             if gap_seconds is None and position_int > 1:
                 gap_seconds = self._parse_gap_seconds(interval_val)
-            if position_int == 1:
+            if position_int == 1 and not knocked_out:
                 gap_seconds = 0.0
 
-            last_lap_dict, last_lap_value = extract_driver_lap_time(td)
-            best_lap, best_lap_color, speed_trap = (
-                self._extract_best_lap_and_speed(td, ts)
+            last_lap_dict, last_lap_value = extract_driver_lap_time(
+                td,
+                qualifying_part=self.qualifying_part,
+                knocked_out=knocked_out,
             )
+            best_lap, best_lap_color, speed_trap = (
+                self._extract_best_lap_and_speed(
+                    td,
+                    ts,
+                    qualifying_part=self.qualifying_part,
+                    knocked_out=knocked_out,
+                )
+            )
+            if (
+                self.qualifying_part in (2, 3)
+                and not knocked_out
+                and position_int == 1
+                and best_lap == "-"
+            ):
+                gap_to_leader = "-"
             laps_completed = to_int(td.get("NumberOfLaps"))
             car_telemetry = self._extract_car_telemetry(
                 self.car_data.get(str(num))
@@ -834,6 +931,8 @@ class LiveTimingState:
                     "pits": pits,
                     "status": status,
                     "retired": retired,
+                    "knocked_out": knocked_out,
+                    "cutoff": cutoff,
                     "gap_seconds": gap_seconds,
                     "progress": 0.0,
                     "stints": tyre_info["stints"],
@@ -842,6 +941,18 @@ class LiveTimingState:
             )
 
         lines.sort(key=lambda x: x["position"])
+        if self.qualifying_part in (2, 3):
+            best_idx: int | None = None
+            best_sec: float | None = None
+            for idx, line in enumerate(lines):
+                if line.get("knocked_out") or line.get("retired"):
+                    continue
+                sec = parse_lap_time_seconds(line.get("best_lap"))
+                if sec is not None and (best_sec is None or sec < best_sec):
+                    best_sec = sec
+                    best_idx = idx
+            if best_idx is not None:
+                lines[best_idx]["best_lap_color"] = "purple"
         canonical = canonical_circuits.get_canonical_circuit(
             circuit.get("key") if isinstance(circuit, dict) else None,
             country=circuit.get("country") if isinstance(circuit, dict) else None,
@@ -943,6 +1054,7 @@ class LiveTimingState:
             "session_title": session_title,
             "session_status": self.session_status,
             "archive_status": self.archive_status,
+            "qualifying_part": self.qualifying_part,
             "circuit": circuit,
             "lap": lap,
             "total_laps": total_laps,

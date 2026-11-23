@@ -80,7 +80,7 @@ async def get_telemetry_compare(
 
     cache_drivers = _canonicalize_driver_order(driver_list)
     cache_file = (
-        f"telemetry_v2_{year}_{round_number}_{'_'.join(cache_drivers)}_lap{lap}.json"
+        f"telemetry_v3_{year}_{round_number}_{'_'.join(cache_drivers)}_lap{lap}.json"
     )
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file, 24)
     if cached_data:

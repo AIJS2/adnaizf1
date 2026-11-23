@@ -88,7 +88,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
           {isClinched ? (
             <div className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-amber-300">
               {isWdc ? <Award size={11} className="text-amber-400" aria-hidden="true" /> : <CheckCircle2 size={11} className="text-amber-400" aria-hidden="true" />}
-              <span>{isWdc ? 'WDC Champion Clinched' : 'WCC Champion Clinched'}</span>
+              <span>{isWdc ? 'World Champion Clinched' : "Constructors' Title Clinched"}</span>
             </div>
           ) : (
             <div className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-neutral-900 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-neutral-300">
@@ -330,7 +330,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
             ) : focusedIsClinched ? (
               <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 size={12} className="text-emerald-400" aria-hidden="true" />
-                {focusedLabel} Champion Clinched
+                {activeFocus === 'wcc' ? "Constructors' Title Clinched" : 'World Champion Clinched'}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-sm border border-red-500/35 bg-red-600/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-red-300">
@@ -344,7 +344,9 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
             {compact && focusedLeader && (
               <>
                 <span className="font-bold text-white">
-                  {focusedLabel} {focusedIsClinched ? 'Champion' : 'Leader'}:{' '}
+                  {activeFocus === 'wcc'
+                    ? (focusedIsClinched ? "Constructors' Champion" : "Constructors' Leader")
+                    : (focusedIsClinched ? 'World Champion' : 'Championship Leader')}:{' '}
                   <strong className="text-amber-300">{focusedLeader.name}</strong>
                   {' '}(+{formatPoints(focusedCalc.gap)} PTS
                   {focusedCalc.runnerUp ? ` over ${focusedCalc.runnerUp.name}` : ''})

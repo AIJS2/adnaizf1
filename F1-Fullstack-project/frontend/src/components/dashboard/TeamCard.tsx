@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUp, Trophy } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { teamLogos, getTeamColor, getTeamLogoToneClass } from '../../data/teamData';
+import { TeamCarImage } from '../ui/F1Media';
 import { formatPoints, roundPoints } from '../../utils/data';
 
 export interface TeamStanding {
@@ -86,6 +87,19 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
               className={`h-4 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(team.name)}`}
             />
           )}
+        </div>
+
+        <div className="my-2.5 ml-1.5 rounded-lg bg-[#08090b]/80 border border-white/10 px-2.5 py-1.5 relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-30"
+            style={{ backgroundImage: `radial-gradient(circle at 50% 60%, ${color}33, transparent 72%)` }}
+          />
+          <TeamCarImage
+            teamName={team.name}
+            className="relative z-10"
+            imgClassName="max-h-11 mx-auto motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
+          />
         </div>
 
         <div className="flex items-baseline justify-between gap-2 pl-1.5">

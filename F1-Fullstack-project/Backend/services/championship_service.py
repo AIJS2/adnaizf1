@@ -3,12 +3,14 @@ import pandas as pd
 
 from services.fastf1_safe import (
     build_empty_season,
+    classify_event_status,
     clean_nans,
     event_has_sprint,
     is_valid_year,
     load_event_schedule,
     load_session_safe,
     safe_getattr,
+    session_has_started,
 )
 
 LOAD_KWARGS = dict(telemetry=False, weather=False, laps=False, messages=False)
@@ -169,9 +171,12 @@ def is_dnf_classified(classified_position, status=None) -> bool:
     return str(classified_position or "") in ("R", "D", "E", "W")
 
 
-def _collect_results(year: int, races_to_process: pd.DataFrame):
-    """Load every race/sprint/qualifying result row for the given rounds."""
+def _collect_results(
+    year: int, races_to_process: pd.DataFrame, now_utc: pd.Timestamp | None = None
+):
+    """Load every started race/sprint/qualifying result row for the given rounds."""
     all_results_df = []
+    check_time = now_utc if now_utc is not None else pd.Timestamp.now(tz="UTC")
 
     for _, race in races_to_process.iterrows():
         try:
@@ -181,6 +186,8 @@ def _collect_results(year: int, races_to_process: pd.DataFrame):
             continue
         session_types = ("R", "Sprint", "Q") if event_has_sprint(race) else ("R", "Q")
         for session_type in session_types:
+            if not session_has_started(race, session_type, check_time):
+                continue
             session = load_session_safe(year, round_number, session_type, **LOAD_KWARGS)
             if session is None:
                 continue
@@ -239,9 +246,12 @@ def compute_fastf1_championship(year: int):
     official_races = schedule[
         schedule["EventName"].str.contains("Grand Prix", na=False)
     ]
-    today = pd.Timestamp.now(tz="UTC").normalize()
+    now_utc = pd.Timestamp.now(tz="UTC")
     races_to_process = official_races[
-        pd.to_datetime(official_races["EventDate"], utc=True).dt.normalize() <= today
+        official_races.apply(
+            lambda r: classify_event_status(r, now_utc) in ("Finished", "Ongoing"),
+            axis=1,
+        )
     ]
 
     if races_to_process.empty:
@@ -254,10 +264,7 @@ def compute_fastf1_championship(year: int):
             f"will be available after the first race.",
         )
 
-    last_race_round = races_to_process["RoundNumber"].max()
-    logging.info(f"  -> Ronde balapan terakhir teridentifikasi: {last_race_round}")
-
-    all_results_df = _collect_results(year, races_to_process)
+    all_results_df = _collect_results(year, races_to_process, now_utc=now_utc)
     if not all_results_df:
         # Every session failed to load (upstream outage / data not yet
         # mirrored). Report unavailable so callers do not cache outage payloads.
@@ -281,6 +288,40 @@ def compute_fastf1_championship(year: int):
     # Hanya R dan Sprint yang menghasilkan poin kejuaraan
     df_points_sessions = df_full[df_full["SessionType"].isin(["R", "Sprint"])]
     df_race_only = df_full[df_full["SessionType"] == "R"]
+    df_quali_only = df_full[df_full["SessionType"] == "Q"]
+
+    last_race_round = (
+        int(df_points_sessions["RoundNumber"].max())
+        if not df_points_sessions.empty
+        else 0
+    )
+    logging.info(f"  -> Ronde balapan terakhir dengan poin: {last_race_round}")
+
+    if df_points_sessions.empty:
+        return clean_nans(
+            {
+                "year": year,
+                "total_completed_rounds": 0,
+                "teams": [],
+                "drivers": [],
+                "session_results": df_full[
+                    [
+                        "RoundNumber",
+                        "FullName",
+                        "TeamName",
+                        "Position",
+                        "Points",
+                        "SessionType",
+                        "Abbreviation",
+                        "EventName",
+                        "Location",
+                        "Status",
+                        "ClassifiedPosition",
+                        "GridPosition",
+                    ]
+                ].to_dict(orient="records"),
+            }
+        )
 
     # DNF/DNS are counted across every points-scoring race session (Grand Prix
     # + Sprint) with the same predicate the profile endpoints use, so /stats,
@@ -361,6 +402,12 @@ def compute_fastf1_championship(year: int):
         .size()
         .rename("podiums")
     )
+    driver_poles = (
+        df_quali_only[df_quali_only["Position"] == 1]
+        .groupby("FullName")
+        .size()
+        .rename("poles")
+    )
     driver_dnfs = df_race_weekend[weekend_dnf].groupby("FullName").size().rename("dnfs")
     driver_dnss = df_race_weekend[weekend_dns].groupby("FullName").size().rename("dnss")
     last_race_driver_points = (
@@ -369,13 +416,14 @@ def compute_fastf1_championship(year: int):
 
     driver_standings = driver_standings.merge(driver_wins, on="FullName", how="left")
     driver_standings = driver_standings.merge(driver_podiums, on="FullName", how="left")
+    driver_standings = driver_standings.merge(driver_poles, on="FullName", how="left")
     driver_standings = driver_standings.merge(driver_dnfs, on="FullName", how="left")
     driver_standings = driver_standings.merge(driver_dnss, on="FullName", how="left")
     driver_standings = driver_standings.merge(
         last_race_driver_points, on="FullName", how="left"
     )
 
-    int_cols = ["wins", "podiums", "dnfs", "dnss"]
+    int_cols = ["wins", "podiums", "dnfs", "dnss", "poles"]
     driver_standings[int_cols] = driver_standings[int_cols].fillna(0).astype(int)
     driver_standings["points"] = (
         driver_standings["points"].fillna(0.0).astype(float).round(2)

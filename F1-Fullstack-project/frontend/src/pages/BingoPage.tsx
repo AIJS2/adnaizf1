@@ -295,18 +295,18 @@ const BingoPage = () => {
           {/* Top row: Brand + Status */}
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-md bg-red-600/20 border border-red-500/40 flex items-center justify-center">
-                <Grid3X3 size={13} className="text-red-400" />
+              <div className="w-7 h-7 rounded-md bg-red-600/20 border border-red-500/40 flex items-center justify-center">
+                <Grid3X3 size={14} className="text-red-400" aria-hidden="true" />
               </div>
               <div>
-                <span className="block text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500">Watch Party</span>
-                <span className="block text-sm font-black uppercase tracking-tight text-white leading-none">Race-Day Bingo</span>
+                <span className="block text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400">Watch Party</span>
+                <h1 className="block text-base sm:text-lg font-black uppercase tracking-tight text-white leading-none font-display">Race-Day Bingo</h1>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 ml-auto">
-              <Tv2 size={12} className="text-neutral-500" />
-              <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-widest">Live Broadcast Mode</span>
+              <Tv2 size={12} className="text-neutral-400" aria-hidden="true" />
+              <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">Live Broadcast Mode</span>
             </div>
 
             {scheduleError && (
@@ -321,14 +321,14 @@ const BingoPage = () => {
 
             {/* Race selector */}
             <div>
-              <span className="block text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500 mb-1.5">Bingo Card For</span>
+              <label htmlFor="bingo-race" className="block text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400 mb-1.5">Bingo Card For</label>
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 max-w-xs">
                   <select
                     id="bingo-race"
                     value={activeRound}
                     onChange={(e) => setRound(Number(e.target.value))}
-                    className="appearance-none w-full bg-neutral-900 border border-neutral-800 hover:border-neutral-700 focus:border-red-500/60 rounded-lg pl-3 pr-8 py-2 text-xs font-bold text-white cursor-pointer transition-colors focus:outline-none"
+                    className="appearance-none w-full min-h-9 bg-neutral-900 border border-neutral-800 hover:border-neutral-700 focus:border-red-500/60 rounded-lg pl-3 pr-8 py-2 text-xs font-bold text-white cursor-pointer transition-colors focus:outline-none"
                   >
                     {races.length === 0 && <option value={0}>Generic card</option>}
                     {races.map((r) => (
@@ -337,14 +337,14 @@ const BingoPage = () => {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
+                  <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" aria-hidden="true" />
                 </div>
                 {activeRace && (
                   <Link
                     to={`/race/${CURRENT_YEAR}/${activeRace.round}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-[10px] font-bold text-neutral-400 hover:text-red-400 bg-neutral-900 border border-neutral-800 hover:border-red-500/30 transition-all"
+                    className="inline-flex items-center gap-1 min-h-9 px-2.5 py-2 rounded-lg text-[10px] font-bold text-neutral-300 hover:text-red-400 bg-neutral-900 border border-neutral-800 hover:border-red-500/30 transition-all"
                   >
-                    <Flag size={10} /> Details
+                    <Flag size={10} aria-hidden="true" /> Details
                   </Link>
                 )}
               </div>
@@ -352,18 +352,18 @@ const BingoPage = () => {
 
             {/* Grid size */}
             <div>
-              <span className="block text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500 mb-1.5">Grid Size</span>
-              <div className="inline-flex rounded-lg border border-neutral-800 bg-neutral-900 p-0.5" role="group">
+              <span className="block text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400 mb-1.5">Grid Size</span>
+              <div className="inline-flex rounded-lg border border-neutral-800 bg-neutral-900 p-0.5" role="group" aria-label="Grid size">
                 {BINGO_SIZES.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => handleSetSize(s)}
                     aria-pressed={s === size}
-                    className={`px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
+                    className={`min-h-8 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
                       s === size
                         ? 'bg-red-600/20 text-red-300 border border-red-500/40'
-                        : 'text-neutral-500 hover:text-white border border-transparent'
+                        : 'text-neutral-300 hover:text-white border border-transparent'
                     }`}
                   >
                     {s}×{s}
@@ -374,74 +374,76 @@ const BingoPage = () => {
 
             {/* Card mode */}
             <div>
-              <span className="block text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500 mb-1.5">Mode</span>
-              <div className="inline-flex rounded-lg border border-neutral-800 bg-neutral-900 p-0.5" role="group">
+              <span className="block text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400 mb-1.5">Mode</span>
+              <div className="inline-flex rounded-lg border border-neutral-800 bg-neutral-900 p-0.5" role="group" aria-label="Card mode">
                 <button
                   type="button"
                   onClick={() => handleSetMode('classic')}
                   aria-pressed={mode === 'classic'}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-8 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
                     mode === 'classic'
                       ? 'bg-red-600/20 text-red-300 border border-red-500/40'
-                      : 'text-neutral-500 hover:text-white border border-transparent'
+                      : 'text-neutral-300 hover:text-white border border-transparent'
                   }`}
                 >
-                  <Dices size={12} /> Classic
+                  <Dices size={12} aria-hidden="true" /> Classic
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetMode('custom')}
                   aria-pressed={mode === 'custom'}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-8 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
                     mode === 'custom'
                       ? 'bg-violet-600/20 text-violet-300 border border-violet-500/40'
-                      : 'text-neutral-500 hover:text-white border border-transparent'
+                      : 'text-neutral-300 hover:text-white border border-transparent'
                   }`}
                 >
-                  <PenLine size={12} /> Build
+                  <PenLine size={12} aria-hidden="true" /> Build
                 </button>
               </div>
             </div>
 
             {/* Action buttons */}
             <div>
-              <span className="block text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500 mb-1.5">Actions</span>
+              <span className="block text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400 mb-1.5">Actions</span>
               <div className="flex items-center gap-1.5">
                 {mode === 'custom' && (
                   <button
                     type="button"
                     onClick={() => { setShowBuilder(!showBuilder); setActiveCell(null); }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                       showBuilder
                         ? 'bg-violet-600/15 border-violet-500/40 text-violet-300'
                         : 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white'
                     }`}
                   >
-                    <ListPlus size={12} />
+                    <ListPlus size={12} aria-hidden="true" />
                     <span className="font-mono text-violet-400">{filledCount}/{totalCells}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={shareCard}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700 transition-all cursor-pointer"
                 >
-                  {copied ? <Check size={12} className="text-emerald-400" /> : <Share2 size={12} />}
+                  {copied ? <Check size={12} className="text-emerald-400" aria-hidden="true" /> : <Share2 size={12} aria-hidden="true" />}
                   {copied ? 'Copied' : 'Share'}
                 </button>
                 <button
                   type="button"
                   onClick={clearMarks}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white transition-all cursor-pointer"
+                  aria-label="Clear marked squares"
+                  title="Clear marked squares"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-8 min-w-8 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700 transition-all cursor-pointer"
                 >
-                  <Eraser size={12} />
+                  <Eraser size={12} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={dealNewCard}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/10 border border-red-500/30 text-red-300 hover:bg-red-600/20 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-red-600/10 border border-red-500/30 text-red-300 hover:bg-red-600/20 transition-all cursor-pointer"
                 >
-                  {mode === 'custom' ? <Trash2 size={12} /> : <RefreshCw size={12} />}
+                  {mode === 'custom' ? <Trash2 size={12} aria-hidden="true" /> : <RefreshCw size={12} aria-hidden="true" />}
                   {mode === 'custom' ? 'Reset' : 'New'}
                 </button>
               </div>
@@ -452,10 +454,10 @@ const BingoPage = () => {
           <div className="mt-4 flex items-center gap-4">
             <div className="flex-1">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500">Squares Marked</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400">Squares Marked</span>
                 <span className="text-[10px] font-mono font-bold text-neutral-300 tabular-nums">
                   {progress.marked}/{totalCells}
-                  {hasFreeCell && <span className="text-neutral-600 ml-1">· free centre</span>}
+                  {hasFreeCell && <span className="text-neutral-400 ml-1">· free centre</span>}
                 </span>
               </div>
               <div className="h-1 rounded-full bg-neutral-900 overflow-hidden">
@@ -470,7 +472,7 @@ const BingoPage = () => {
 
             {hasBingo && (
               <div className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-600/15 border border-red-500/40">
-                <Trophy size={12} className="text-red-400" />
+                <Trophy size={12} className="text-red-400" aria-hidden="true" />
                 <span className="text-[10px] font-black text-red-300 uppercase tracking-wider">
                   {progress.blackout ? 'BLACKOUT' : `BINGO × ${progress.lines.length}`}
                 </span>
@@ -480,8 +482,8 @@ const BingoPage = () => {
             {/* Legend dots */}
             <div className="hidden lg:flex items-center gap-3">
               {(Object.keys(TIER_STYLES) as BingoWeight[]).map((tier) => (
-                <span key={tier} className="inline-flex items-center gap-1.5 text-[9px] font-bold text-neutral-500">
-                  <span className={`w-1.5 h-1.5 rounded-full ${TIER_STYLES[tier].dot}`} />
+                <span key={tier} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-neutral-400">
+                  <span className={`w-1.5 h-1.5 rounded-full ${TIER_STYLES[tier].dot}`} aria-hidden="true" />
                   {TIER_STYLES[tier].label}
                 </span>
               ))}
@@ -507,7 +509,7 @@ const BingoPage = () => {
               data-testid="bingo-banner"
             >
               <div className="w-7 h-7 rounded-lg bg-red-600/20 border border-red-500/40 flex items-center justify-center shrink-0">
-                <Trophy size={14} className="text-red-400" />
+                <Trophy size={14} className="text-red-400" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-sm font-black text-white uppercase tracking-wide">
@@ -515,7 +517,7 @@ const BingoPage = () => {
                     ? 'Blackout · Every square marked!'
                     : `BINGO · ${progress.lines.length} line${progress.lines.length === 1 ? '' : 's'} complete`}
                 </p>
-                <p className="text-xs text-red-300/70">
+                <p className="text-xs text-red-300/80">
                   {progress.marked} of {totalCells} squares marked
                 </p>
               </div>
@@ -530,17 +532,17 @@ const BingoPage = () => {
             {/* Card header */}
             <div className="flex items-center gap-3 mb-4">
               <div className="flex items-center gap-2">
-                <span className="text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-400">
                   {mode === 'custom' ? 'Custom Card' : `Classic Card · V${variant + 1}`}
                 </span>
                 {activeRace && (
                   <>
-                    <span className="text-neutral-700">·</span>
-                    <span className="text-[9px] font-bold text-neutral-400">{activeRace.name}</span>
+                    <span className="text-neutral-600" aria-hidden="true">·</span>
+                    <span className="text-[10px] font-bold text-neutral-300">{activeRace.name}</span>
                   </>
                 )}
               </div>
-              <div className="ml-auto text-[9px] font-mono font-bold text-neutral-600 uppercase tracking-widest">
+              <div className="ml-auto text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-widest">
                 {size}×{size} Grid
               </div>
             </div>

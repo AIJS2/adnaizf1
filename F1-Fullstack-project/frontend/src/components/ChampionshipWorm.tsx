@@ -13,6 +13,27 @@ interface ChampionshipWormProps {
   teams?: TeamProfile[];
 }
 
+function canonicalTeamKey(name?: unknown): string {
+  const clean = String(name ?? '').trim().toLowerCase();
+  if (!clean) return '';
+  if (clean.includes('red bull') || clean.includes('redbull')) return 'red bull racing';
+  if (clean.includes('racing bulls') || clean.includes('vcarb') || /\brb\b/.test(clean)) return 'racing bulls';
+  if (clean.includes('ferrari') && !clean.includes('haas')) return 'ferrari';
+  if (clean.includes('mclaren')) return 'mclaren';
+  if (clean.includes('mercedes')) return 'mercedes';
+  if (clean.includes('aston')) return 'aston martin';
+  if (clean.includes('alpine')) return 'alpine';
+  if (clean.includes('williams')) return 'williams';
+  if (clean.includes('audi') || clean.includes('sauber')) return 'audi';
+  if (clean.includes('haas')) return 'haas';
+  if (clean.includes('cadillac') || clean.includes('andretti')) return 'cadillac';
+  return clean;
+}
+
+function normalizeDriverKey(name?: unknown): string {
+  return String(name ?? '').trim().toLowerCase();
+}
+
 const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
   sessionResults = [],
   drivers = [],
@@ -20,43 +41,61 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'drivers' | 'constructors'>('drivers');
 
+  const pointsSessions = useMemo(
+    () =>
+      sessionResults.filter((r) => {
+        const sType = String(r.SessionType ?? '').trim();
+        return !sType || sType === 'R' || sType === 'Sprint';
+      }),
+    [sessionResults],
+  );
+
   const { chartData, lines, maxPoints } = useMemo<{
     chartData: ChampionshipPoint[];
     lines: ChampionshipLine[];
     maxPoints: number;
   }>(() => {
-    if (!sessionResults.length || (!drivers.length && !teams.length)) {
+    if (!pointsSessions.length || (!drivers.length && !teams.length)) {
       return { chartData: [], lines: [], maxPoints: 0 };
     }
 
-    const rounds = [...new Set(sessionResults.map((r) => r.RoundNumber))].sort((a, b) => a - b);
+    const rounds = [...new Set(pointsSessions.map((r) => r.RoundNumber))].sort((a, b) => a - b);
 
     if (viewMode === 'drivers') {
-      const top10 = drivers.slice(0, 10).map((d) => d.name || d.abbreviation || d.driverId);
+      const top10Drivers = drivers.slice(0, 10);
+      const top10Keys = top10Drivers.map((d) => d.name || d.abbreviation || d.driverId);
 
       const data: ChampionshipPoint[] = rounds.map((round) => {
         const point: ChampionshipPoint = { name: `Round ${round}`, round };
-        top10.forEach((driver) => {
+        top10Drivers.forEach((dObj, idx) => {
+          const driverKey = top10Keys[idx];
+          const normName = normalizeDriverKey(dObj.name || driverKey);
+          const normAbbr = normalizeDriverKey(dObj.abbreviation);
           const pointsUpToRound = roundPoints(
-            sessionResults
-              .filter((r) => r.FullName === driver && r.RoundNumber <= round)
+            pointsSessions
+              .filter((r) => {
+                if (r.RoundNumber > round) return false;
+                const rowName = normalizeDriverKey(r.FullName);
+                const rowAbbr = normalizeDriverKey(r.Abbreviation);
+                return (normName && rowName === normName) || (normAbbr && rowAbbr === normAbbr);
+              })
               .reduce((sum, r) => sum + toNumber(r.Points), 0),
           );
-          point[driver] = pointsUpToRound;
+          point[driverKey] = pointsUpToRound;
         });
         return point;
       });
 
-      const driverLines: ChampionshipLine[] = top10.map((driver) => {
-        const dObj = drivers.find((d) => d.name === driver);
+      const driverLines: ChampionshipLine[] = top10Drivers.map((dObj, idx) => {
+        const driverKey = top10Keys[idx];
         return {
-          key: driver,
-          name: dObj?.abbreviation || driver,
-          color: dObj ? getDriverColor(dObj.abbreviation || dObj.name, dObj.team) : '#ffffff',
+          key: driverKey,
+          name: dObj.abbreviation || driverKey,
+          color: getDriverColor(dObj.abbreviation || dObj.name, dObj.team),
         };
       });
 
-      const maxPts = safeMax(top10.map((d) => toNumber(data[data.length - 1]?.[d])), 100);
+      const maxPts = safeMax(top10Keys.map((d) => toNumber(data[data.length - 1]?.[d])), 100);
       return { chartData: data, lines: driverLines, maxPoints: maxPts };
     }
 
@@ -65,9 +104,12 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
     const data: ChampionshipPoint[] = rounds.map((round) => {
       const point: ChampionshipPoint = { name: `Round ${round}`, round };
       allTeams.forEach((team) => {
+        const targetTeamKey = canonicalTeamKey(team);
         const pointsUpToRound = roundPoints(
-          sessionResults
-            .filter((r) => r.TeamName === team && r.RoundNumber <= round)
+          pointsSessions
+            .filter(
+              (r) => r.RoundNumber <= round && canonicalTeamKey(r.TeamName) === targetTeamKey,
+            )
             .reduce((sum, r) => sum + toNumber(r.Points), 0),
         );
         point[team] = pointsUpToRound;
@@ -83,9 +125,9 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
 
     const maxPts = safeMax(allTeams.map((t) => toNumber(data[data.length - 1]?.[t])), 100);
     return { chartData: data, lines: constructorLines, maxPoints: maxPts };
-  }, [sessionResults, drivers, teams, viewMode]);
+  }, [pointsSessions, drivers, teams, viewMode]);
 
-  if (!sessionResults.length) {
+  if (!pointsSessions.length) {
     return (
       <div className="flex flex-col items-center justify-center p-12 pit-panel rounded-2xl">
         <TrendingUp className="text-neutral-600 mb-4" size={44} aria-hidden="true" />

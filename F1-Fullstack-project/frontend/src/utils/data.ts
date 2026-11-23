@@ -93,6 +93,18 @@ export function safeMax(values: number[], fallback: number = 0): number {
 }
 
 /**
+ * Ensure naive ISO-8601 timestamps without a timezone offset (e.g.
+ * "2026-11-22T04:00:00") are explicitly interpreted as UTC by appending "Z".
+ */
+export function normalizeIsoUtc(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)) {
+    return `${trimmed}Z`;
+  }
+  return trimmed;
+}
+
+/**
  * Parse either a date-only string ("YYYY-MM-DD") or a full ISO timestamp
  * ("2026-03-08T04:00:00Z") without producing "Invalid Date". Date-only strings
  * are anchored to local midnight so the local calendar day never shifts.
@@ -108,7 +120,7 @@ export function parseRaceDate(raw?: string | Date | null): Date | null {
     const localDay = new Date(`${trimmed}T00:00:00`);
     return Number.isNaN(localDay.getTime()) ? null : localDay;
   }
-  const parsed = new Date(trimmed);
+  const parsed = new Date(normalizeIsoUtc(trimmed));
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 

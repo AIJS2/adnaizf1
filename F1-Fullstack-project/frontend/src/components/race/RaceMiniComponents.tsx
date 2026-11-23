@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { getDriverColor, getTeamLogoToneClass, teamLogos } from '../../data/teamData';
+import { getDriverBio } from '../../data/driverBio';
+import { DriverPortrait } from '../ui/F1Media';
+import { CountryFlag } from '../ui/CountryFlag';
 
 /** The session-result fields a summary card reads to render its highlight. */
 export interface SummaryCardData {
@@ -25,6 +28,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
     : 'rgba(255,255,255,0.12)';
   const logoToneClass = getTeamLogoToneClass(data?.team_name);
   const primaryReadout = data?.lap_time || data?.time;
+  const bio = data?.full_name ? getDriverBio(data.full_name) : null;
 
   return (
     <div className="pit-panel rounded-xl p-4 sm:p-5 h-full hover:border-white/25 transition-colors group relative overflow-hidden flex flex-col justify-between">
@@ -44,32 +48,64 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
       </div>
 
       {data && data.full_name ? (
-        <div className="mt-3.5 space-y-2.5">
-          <div>
-            <Link
-              to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`}
-              className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-snug hover:text-red-400 transition-colors block"
-            >
-              {data.full_name}
-            </Link>
-
-            {data.team_name && (
+        <div className="mt-3 space-y-2.5">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <Link
-                to={`/team/${data.team_name.toLowerCase().replace(/\s+/g, '_')}`}
-                className="mt-1 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-400 hover:text-neutral-200 transition-colors"
+                to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`}
+                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-snug hover:text-red-400 transition-colors block truncate"
               >
-                {teamLogos[data.team_name] && (
-                  <img
-                    src={teamLogos[data.team_name]}
-                    alt={data.team_name}
-                    width={18}
-                    height={14}
-                    className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
-                  />
-                )}
-                <span>{data.team_name}</span>
+                {data.full_name}
               </Link>
-            )}
+
+              {(data.team_name || bio?.countryCode) && (
+                <div className="mt-1 flex items-center gap-1.5 min-w-0">
+                  {bio?.countryCode && (
+                    <CountryFlag
+                      code={bio.countryCode}
+                      className="w-3.5 h-2.5 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                    />
+                  )}
+                  {data.team_name && (
+                    <Link
+                      to={`/team/${data.team_name.toLowerCase().replace(/\s+/g, '_')}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-400 hover:text-neutral-200 transition-colors min-w-0"
+                    >
+                      {teamLogos[data.team_name] && (
+                        <img
+                          src={teamLogos[data.team_name]}
+                          alt={data.team_name}
+                          width={18}
+                          height={14}
+                          className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
+                        />
+                      )}
+                      <span className="truncate">{data.team_name}</span>
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div
+              className="relative w-16 h-20 sm:w-20 sm:h-24 shrink-0 overflow-hidden flex items-end justify-center rounded-lg"
+              style={{
+                backgroundImage: `radial-gradient(circle at 50% 45%, ${accentColor}33, transparent 72%)`,
+              }}
+            >
+              <DriverPortrait
+                codeOrName={data.full_name}
+                name={data.full_name}
+                teamColor={accentColor}
+                variant="cutout"
+                className="relative z-10 w-full h-full"
+                imgClassName="w-full h-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-5 z-20 bg-linear-to-t from-[#0b0d10]/90 to-transparent"
+              />
+            </div>
           </div>
 
           {(primaryReadout || data.lap_number) && (

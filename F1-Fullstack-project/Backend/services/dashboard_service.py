@@ -4,13 +4,16 @@ import pandas as pd
 from services.championship_service import build_countback_map, standings_sort_key
 from services.fastf1_safe import (
     build_empty_season,
+    classify_event_status,
     clean_nans,
     event_has_sprint,
+    format_utc_iso,
     has_rows,
     is_valid_year,
     load_event_schedule,
     load_session_safe,
     safe_getattr,
+    session_has_started,
 )
 
 RACE_LOAD_KWARGS = dict(telemetry=False, weather=False, laps=False, messages=False)
@@ -52,7 +55,7 @@ def _find_next_session(schedule: pd.DataFrame, now_utc: pd.Timestamp):
                 fallback_round = None
             fallback_event = {
                 "name": f"{event['EventName']} - Race",
-                "date": event_date.isoformat(),
+                "date": format_utc_iso(event_date) or event_date.isoformat(),
                 "round": fallback_round,
             }
 
@@ -78,7 +81,7 @@ def _find_next_session(schedule: pd.DataFrame, now_utc: pd.Timestamp):
                         rnd = None
                     return {
                         "name": f"{event['EventName']} - {session_name}",
-                        "date": session_date.isoformat(),
+                        "date": format_utc_iso(session_date) or session_date.isoformat(),
                         "round": rnd,
                     }
 
@@ -90,7 +93,7 @@ def _build_driver_standings(
 ):
     """Aggregate per-driver / per-team points, wins, podiums, and FIA countback."""
     all_driver_results = []
-    last_race_driver_results = []
+    now_utc = pd.Timestamp.now(tz="UTC")
 
     for _, race in races_to_process.iterrows():
         try:
@@ -99,10 +102,10 @@ def _build_driver_standings(
             logging.warning(f"Skipping race with unreadable RoundNumber: {race}")
             continue
 
-        is_last_race = round_number == last_race_round
-
         session_types = ("R", "Sprint") if event_has_sprint(race) else ("R",)
         for session_type in session_types:
+            if not session_has_started(race, session_type, now_utc):
+                continue
             session = load_session_safe(
                 year, round_number, session_type, **RACE_LOAD_KWARGS
             )
@@ -131,8 +134,6 @@ def _build_driver_standings(
             sub["RoundNumber"] = int(round_number)
             sub["SessionType"] = session_type
             all_driver_results.append(sub)
-            if is_last_race:
-                last_race_driver_results.append(sub)
 
     if not all_driver_results:
         return None, None
@@ -142,6 +143,9 @@ def _build_driver_standings(
     # who changed teams is attributed to the team at their LATEST round.
     df_all_drivers = df_all_drivers.sort_values("RoundNumber", kind="stable")
     logging.info(f"DEBUG DASHBOARD: total session rows = {len(df_all_drivers)}")
+
+    actual_last_round = int(df_all_drivers["RoundNumber"].max())
+    df_last_race = df_all_drivers[df_all_drivers["RoundNumber"] == actual_last_round]
 
     df_race_only = df_all_drivers[df_all_drivers["SessionType"] == "R"].copy()
 
@@ -159,8 +163,7 @@ def _build_driver_standings(
         total_team_standings["TeamName"].map(team_podiums).fillna(0).astype(int)
     )
 
-    if last_race_driver_results:
-        df_last_race = pd.concat(last_race_driver_results, ignore_index=True)
+    if not df_last_race.empty:
         last_race_team_points = df_last_race.groupby("TeamName", as_index=False)[
             "Points"
         ].sum()
@@ -220,7 +223,7 @@ def _build_driver_standings(
         dashboard_drivers["FullName"].map(driver_podiums).fillna(0).astype(int)
     )
 
-    if last_race_driver_results:
+    if not df_last_race.empty:
         df_last_named = df_last_race.dropna(subset=["FirstName", "LastName"]).copy()
         df_last_named["FullName"] = (
             df_last_named["FirstName"].astype(str).str.strip()
@@ -250,7 +253,7 @@ def _build_driver_standings(
     return team_records, driver_records
 
 
-def _build_race_analytics(schedule: pd.DataFrame, year: int, today: pd.Timestamp):
+def _build_race_analytics(schedule: pd.DataFrame, year: int, now_utc: pd.Timestamp):
     """The last two finished races plus the next two upcoming ones.
 
     Four entries keep the dashboard card visually balanced with the seven-row
@@ -260,10 +263,12 @@ def _build_race_analytics(schedule: pd.DataFrame, year: int, today: pd.Timestamp
 
     try:
         official = schedule[schedule["EventName"].str.contains("Grand Prix", na=False)]
-        event_date = pd.to_datetime(official["EventDate"], utc=True).dt.normalize()
-        completed = official[event_date < today]
-        ongoing = official[event_date == today]
-        upcoming = official[event_date > today]
+        statuses = official.apply(
+            lambda r: classify_event_status(r, now_utc), axis=1
+        )
+        completed = official[statuses == "Finished"]
+        ongoing = official[statuses == "Ongoing"]
+        upcoming = official[statuses == "Upcoming"]
         races_for_analytics = pd.concat(
             [completed.tail(2), ongoing.head(1), upcoming.head(2)]
         )
@@ -279,11 +284,7 @@ def _build_race_analytics(schedule: pd.DataFrame, year: int, today: pd.Timestamp
         except (TypeError, ValueError, OSError):
             continue
 
-        status = "Finished"
-        if race_date > today:
-            status = "Upcoming"
-        elif race_date == today:
-            status = "Ongoing"
+        status = classify_event_status(race, now_utc)
 
         # Use race_date (already a normalized, validated Timestamp) to build
         # the ISO date string — avoids a second pd.to_datetime + strftime call
@@ -324,10 +325,6 @@ def compute_fastf1_dashboard(year: int):
         return _empty_dashboard_season(year, f"The {year} season has no data.")
 
     logging.info("[Dashboard] Computing dashboard data...")
-    # UTC calendar date: a race's EventDate is a calendar date, so "today" must
-    # be the UTC date, not the server-local wall clock (which drifts up to ~7h
-    # and mislabels a just-finished race as "Upcoming").
-    today = pd.Timestamp.now(tz="UTC").normalize()
     now_utc = pd.to_datetime("now", utc=True)
 
     schedule = load_event_schedule(year, include_testing=False)
@@ -343,9 +340,11 @@ def compute_fastf1_dashboard(year: int):
         official_races = schedule[
             schedule["EventName"].str.contains("Grand Prix", na=False)
         ]
-        event_dates = pd.to_datetime(official_races["EventDate"], utc=True).dt.normalize()
-        completed_races = official_races[event_dates < today].copy()
-        ongoing_races = official_races[event_dates == today].copy()
+        statuses = official_races.apply(
+            lambda r: classify_event_status(r, now_utc), axis=1
+        )
+        completed_races = official_races[statuses == "Finished"].copy()
+        ongoing_races = official_races[statuses == "Ongoing"].copy()
     except Exception as e:  # noqa: BLE001
         logging.warning(f"Could not partition schedule for {year}: {e}")
         return _empty_dashboard_season(year, f"The {year} season schedule could not be read.")
@@ -417,7 +416,7 @@ def compute_fastf1_dashboard(year: int):
     else:
         logging.info(f"  -> Tidak ada sesi balapan selanjutnya di musim {year}.")
 
-    final_data["race_analytics"] = _build_race_analytics(schedule, year, today)
+    final_data["race_analytics"] = _build_race_analytics(schedule, year, now_utc)
 
     return clean_nans(final_data)
 

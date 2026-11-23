@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import Layout from '../Layout';
@@ -81,6 +81,10 @@ describe('Layout component page transitions and R-35 interactive controls', () =
 
     const skipLink = screen.getByRole('link', { name: /skip to content/i });
     expect(skipLink).toHaveAttribute('href', '#main-content');
+
+    const primarySidebar = screen.getByRole('complementary', { name: 'Primary' });
+    expect(within(primarySidebar).getByRole('link', { name: /^drivers$/i })).toHaveAttribute('href', '/drivers');
+    expect(within(primarySidebar).getByRole('link', { name: /^teams$/i })).toHaveAttribute('href', '/teams');
 
     const collapseBtn = screen.getByRole('button', { name: /collapse sidebar/i });
     expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');

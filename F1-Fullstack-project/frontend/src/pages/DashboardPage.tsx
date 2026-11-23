@@ -27,6 +27,7 @@ import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../data/teamDat
 import { getTrackMap, getCountryCode } from '../data/trackData';
 import { getCircuitSpec } from '../data/circuitSpecs';
 import { CountryFlag } from '../components/ui/CountryFlag';
+import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
 import HeroCountdown from '../components/ui/HeroCountdown';
 import TeamCard, { TeamStanding } from '../components/dashboard/TeamCard';
 import DriverStandingsList from '../components/dashboard/DriverStandingsList';
@@ -474,16 +475,16 @@ function DashboardPage() {
 
               {/* Circuit Telemetry Pod */}
               <div className="lg:col-span-5 flex flex-col justify-between bg-neutral-950/90 border border-white/10 rounded-xl p-4 relative overflow-hidden">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-2.5">
+                <div className="flex flex-col gap-2 border-b border-white/10 pb-2.5 mb-2.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300">
-                    <Activity size={13} className="text-red-500" aria-hidden="true" />
-                    <span>Circuit Map</span>
+                    <Activity size={13} className="text-red-500 shrink-0" aria-hidden="true" />
+                    <span className="whitespace-nowrap">Circuit Map</span>
                   </div>
                   {hasVectorGeom && (
                     <div
                       role="tablist"
                       aria-label="Dashboard Circuit View Modes"
-                      className="inline-flex items-center p-0.5 rounded-lg bg-neutral-900 border border-white/10"
+                      className="grid grid-cols-3 w-full p-0.5 rounded-lg bg-neutral-900 border border-white/10"
                     >
                       {(['Turns', 'Sectors', 'Aero'] as const).map((mode) => {
                         const isActive = dashTrackMode === mode;
@@ -495,10 +496,10 @@ function DashboardPage() {
                             aria-selected={isActive}
                             title={mode === 'Aero' ? '2026 Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                             onClick={() => setDashTrackMode(mode)}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                            className={`min-h-8 px-2 py-1 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider text-center whitespace-nowrap transition-colors cursor-pointer ${
                               isActive
                                 ? 'bg-red-600 text-white'
-                                : 'text-neutral-400 hover:text-white'
+                                : 'text-neutral-300 hover:text-white'
                             }`}
                           >
                             {mode}
@@ -521,23 +522,23 @@ function DashboardPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-4 gap-1.5 pt-2.5 border-t border-white/10">
-                  <div className="bg-neutral-900 border border-white/10 rounded-lg p-2 text-center">
+                <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-white/10">
+                  <div className="bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-2 text-center">
                     <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">LEN</span>
-                    <span className="font-mono font-black text-xs text-white mt-0.5 block telemetry-readout">{circuitSpec.length}</span>
+                    <span className="font-mono font-black text-xs text-white mt-0.5 block whitespace-nowrap telemetry-readout">{circuitSpec.length}</span>
                   </div>
-                  <div className="bg-neutral-900 border border-white/10 rounded-lg p-2 text-center">
+                  <div className="bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-2 text-center">
                     <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">TURNS</span>
-                    <span className="font-mono font-black text-xs text-white mt-0.5 block telemetry-readout">{circuitSpec.turns}</span>
+                    <span className="font-mono font-black text-xs text-white mt-0.5 block whitespace-nowrap telemetry-readout">{circuitSpec.turns}</span>
                   </div>
-                  <div className="bg-neutral-900 border border-white/10 rounded-lg p-2 text-center">
+                  <div className="bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-2 text-center">
                     <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">LAPS</span>
-                    <span className="font-mono font-black text-xs text-white mt-0.5 block telemetry-readout">{circuitSpec.laps}</span>
+                    <span className="font-mono font-black text-xs text-white mt-0.5 block whitespace-nowrap telemetry-readout">{circuitSpec.laps}</span>
                   </div>
-                  <div className="bg-neutral-900 border border-white/10 rounded-lg p-2 text-center">
-                    <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">REC</span>
+                  <div className="bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-2 text-center">
+                    <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">LAP REC</span>
                     <span
-                      className="font-mono font-black text-xs text-red-400 mt-0.5 block truncate telemetry-readout"
+                      className="font-mono font-black text-xs text-red-400 mt-0.5 block whitespace-nowrap telemetry-readout"
                       title={circuitSpec.lapRecord || 'Official'}
                     >
                       {circuitSpec.lapRecord ? circuitSpec.lapRecord.split(' ')[0] : 'N/A'}
@@ -616,6 +617,14 @@ function DashboardPage() {
                       <span className="text-xl sm:text-2xl font-black font-mono italic text-white telemetry-readout shrink-0">
                         P1
                       </span>
+                      <DriverPortrait
+                        codeOrName={p1Name}
+                        name={p1Name}
+                        teamColor={p1TeamColor}
+                        variant="avatar"
+                        decorative
+                        className="w-10 h-10 shrink-0 ring-1 ring-white/15"
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-extrabold text-white text-base sm:text-lg leading-snug group-hover:text-red-400 transition-colors uppercase tracking-tight">
@@ -629,7 +638,7 @@ function DashboardPage() {
                             }`}
                           >
                             <Crown size={9} aria-hidden="true" />
-                            {wdcCalc.isClinched ? 'WDC CHAMPION' : 'WDC LEADER'}
+                            {wdcCalc.isClinched ? 'WORLD CHAMPION' : 'WDC LEADER'}
                           </span>
                         </div>
                         <div className="text-xs text-neutral-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -675,6 +684,14 @@ function DashboardPage() {
                         <span className="text-lg sm:text-xl font-black font-mono italic text-neutral-300 telemetry-readout shrink-0">
                           P2
                         </span>
+                        <DriverPortrait
+                          codeOrName={p2Name}
+                          name={p2Name}
+                          teamColor={p2TeamColor}
+                          variant="avatar"
+                          decorative
+                          className="w-9 h-9 shrink-0 ring-1 ring-white/15"
+                        />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-bold text-neutral-100 text-sm sm:text-base leading-snug group-hover:text-red-400 transition-colors uppercase tracking-tight">
@@ -751,7 +768,7 @@ function DashboardPage() {
 
                 {/* Unified WCC Constructors Strip */}
                 {p1Team && (
-                  <div className="bg-neutral-950/85 border border-white/10 rounded-xl px-3.5 py-3 flex items-center justify-between gap-3">
+                  <div className="bg-neutral-950/85 border border-white/10 rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 overflow-hidden">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-neutral-900 border border-white/10 flex items-center justify-center shrink-0">
                         {teamLogos[p1Team.name] ? (
@@ -763,7 +780,7 @@ function DashboardPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
-                            {wccCalc.isClinched ? 'WCC Champion' : 'WCC Leader'}
+                            {wccCalc.isClinched ? "Constructors' Champion" : "Constructors' Leader"}
                           </span>
                           {wccCalc.isClinched && (
                             <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded-xs bg-amber-500/15 text-amber-300 border border-amber-400/40">
@@ -771,7 +788,7 @@ function DashboardPage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-sm font-black uppercase tracking-tight text-white leading-tight mt-0.5">
+                        <p className="text-sm font-black uppercase tracking-tight text-white leading-tight mt-0.5 truncate">
                           {p1Team.name}
                           {p2Team && teamGap !== null && (
                             <span className="text-neutral-400 font-mono font-semibold text-xs ml-2 telemetry-readout">
@@ -782,13 +799,20 @@ function DashboardPage() {
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <span className="text-lg font-black font-mono text-white telemetry-readout block leading-none">
-                        {formatPoints(p1Team.points)}
-                      </span>
-                      <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-widest">
-                        PTS{typeof p1Team.wins === 'number' && p1Team.wins > 0 ? ` · ${p1Team.wins}W` : ''}
-                      </span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <TeamCarImage
+                        teamName={p1Team.name}
+                        className="hidden sm:flex w-24 h-8 shrink-0 overflow-hidden"
+                        imgClassName="max-h-full max-w-full w-auto object-contain"
+                      />
+                      <div className="text-right">
+                        <span className="text-lg font-black font-mono text-white telemetry-readout block leading-none">
+                          {formatPoints(p1Team.points)}
+                        </span>
+                        <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-widest">
+                          PTS{typeof p1Team.wins === 'number' && p1Team.wins > 0 ? ` · ${p1Team.wins}W` : ''}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -801,7 +825,7 @@ function DashboardPage() {
                         type="button"
                         aria-expanded={showMathProof}
                         onClick={() => setShowMathProof((v) => !v)}
-                        className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300 hover:text-white transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-sm"
+                        className="min-h-8 px-2.5 py-1 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-white/10 inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300 hover:text-white transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
                       >
                         <Trophy size={12} className={wdcCalc.isClinched ? 'text-amber-400' : 'text-red-400'} aria-hidden="true" />
                         <span>{showMathProof ? 'Hide Mathematical Proof' : 'Mathematical Proof'}</span>
@@ -810,7 +834,7 @@ function DashboardPage() {
 
                       <Link
                         to="/simulator"
-                        className="inline-flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300 hover:text-red-400 transition-colors"
+                        className="min-h-8 px-2.5 py-1 rounded-lg hover:bg-white/5 inline-flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300 hover:text-red-400 transition-colors"
                       >
                         <Calculator size={12} aria-hidden="true" />
                         Simulate

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -194,5 +194,128 @@ describe('OverlayLivePage', () => {
     expect(screen.getByText(/OBS 1920×1080/i)).toBeInTheDocument();
     expect(screen.getByText(/Copy transparent URL/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Pit Wall/i })).toHaveAttribute('href', '/live');
+  });
+
+  it('hides corner markers initially when ?turns=0 is in the URL', async () => {
+    renderOverlay('/overlay/live?preview=1&turns=0');
+
+    const turnsBtn = screen.getByTestId('toggle-overlay-turns');
+    expect(turnsBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(turnsBtn).toHaveTextContent('Turns: OFF');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('circuit-track-map')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('circuit-corner-markers')).not.toBeInTheDocument();
+  });
+
+  it('toggles corner markers off and preserves ?turns=0 in the copied OBS URL', async () => {
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
+    try {
+      renderOverlay('/overlay/live?preview=1');
+
+      await waitFor(() => {
+        expect(screen.getByTestId('circuit-corner-markers')).toBeInTheDocument();
+      });
+
+      const turnsBtn = screen.getByTestId('toggle-overlay-turns');
+      expect(turnsBtn).toHaveAttribute('aria-pressed', 'true');
+      expect(turnsBtn).toHaveTextContent('Turns: ON');
+
+      fireEvent.click(turnsBtn);
+
+      expect(turnsBtn).toHaveAttribute('aria-pressed', 'false');
+      expect(turnsBtn).toHaveTextContent('Turns: OFF');
+      expect(screen.queryByTestId('circuit-corner-markers')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Copy transparent URL/i }));
+      });
+
+      expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/overlay/live?turns=0`);
+    } finally {
+      if (origClipboard) {
+        Object.defineProperty(navigator, 'clipboard', origClipboard);
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).clipboard;
+      }
+    }
+  });
+
+  it('renders FIA penalty and investigation badges on drivers from Race Control messages', () => {
+    renderOverlay();
+
+    const socket = MockWebSocket.instances[0];
+    expect(socket).toBeDefined();
+
+    act(() => {
+      socket.emitOpen();
+      socket.emitMessage({
+        type: 'TimingData',
+        status: 'live',
+        is_live_session: true,
+        session_state: 'live',
+        session_title: 'Las Vegas Grand Prix - Race',
+        circuit: {
+          key: 'vegas',
+          name: 'Las Vegas Strip Circuit',
+          location: 'Las Vegas',
+          country: 'United States',
+          viewBox: '0 0 500 500',
+          path: 'M 10 10 L 100 10 L 100 100 L 10 100 Z',
+        },
+        lap: 20,
+        total_laps: 50,
+        trackStatus: 'GREEN',
+        weather: { air: '12°C', track: '14°C', humidity: '31%', rain: 'DRY' },
+        messages: [
+          {
+            time: '2026-11-22T04:31:29',
+            msg: 'FIA STEWARDS: 10 SECOND TIME PENALTY FOR CAR 44 (HAM) - LEAVING THE TRACK AND GAINING AN ADVANTAGE',
+          },
+          {
+            time: '2026-11-22T04:29:00',
+            msg: 'FIA STEWARDS: TURN 14 INCIDENT INVOLVING CAR 1 (NOR) UNDER INVESTIGATION',
+          },
+        ],
+        lines: [
+          {
+            position: 1,
+            driver: 'HAM',
+            team: 'Ferrari',
+            status: 'TRACK',
+            gap: 'LEADER',
+            interval: '-',
+            lastLap: '1:39.000',
+            pits: 0,
+            tyre: 'S',
+            tyre_age: 18,
+            progress: 0,
+          },
+          {
+            position: 2,
+            driver: 'NOR',
+            team: 'McLaren',
+            status: 'TRACK',
+            gap: '+1.200',
+            interval: '+1.200',
+            lastLap: '1:39.100',
+            pits: 0,
+            tyre: 'M',
+            tyre_age: 1,
+            progress: 0.012,
+          },
+        ],
+      });
+    });
+
+    expect(screen.getByTestId('steward-penalty-HAM')).toHaveTextContent('+10s');
+    expect(screen.getByTestId('steward-inv-NOR')).toHaveTextContent('INV');
   });
 });

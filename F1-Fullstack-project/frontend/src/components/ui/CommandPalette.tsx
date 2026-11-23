@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
   Search, X, User, Users, Flag, Trophy, Activity,
-  LayoutDashboard, MapPin, CornerDownLeft, Calculator, Radio, Grid3X3, Zap, BookOpen, type LucideIcon
+  LayoutDashboard, MapPin, CornerDownLeft, Calculator, Radio, Grid3X3, Zap, BookOpen, Factory, type LucideIcon
 } from 'lucide-react';
 import { teamLogos, getTeamColor, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
+import { DriverPortrait, TeamCarImage } from './F1Media';
 import { API_URL } from '../../config';
 import { fetchAllRaces } from '../../services/api';
 import { applyNavigationDirection, preloadRouteChunk } from '../../utils/routeTransitions';
@@ -61,6 +62,24 @@ const defaultSearchItems: SearchItem[] = [
     link: '/stats',
     icon: Trophy,
     keywords: ['standings', 'leaderboard', 'points', 'klasemen', 'poin', 'rank']
+  },
+  {
+    id: 'page-drivers',
+    type: 'Pages',
+    title: 'F1 Drivers Grid',
+    subtitle: 'Official 2026 driver portraits, race numbers & career bios',
+    link: '/drivers',
+    icon: User,
+    keywords: ['drivers', 'roster', 'grid', 'portraits', 'pembalap', 'foto']
+  },
+  {
+    id: 'page-teams',
+    type: 'Pages',
+    title: 'F1 Teams & Cars',
+    subtitle: '2026 constructor liveries, F1 car renders & driver lineups',
+    link: '/teams',
+    icon: Factory,
+    keywords: ['teams', 'constructors', 'konstruktor', 'cars', 'liveries', 'tim', 'mobil']
   },
   {
     id: 'page-compare',
@@ -125,24 +144,6 @@ const defaultSearchItems: SearchItem[] = [
     icon: BookOpen,
     keywords: ['guide', 'docs', 'help', 'how to', 'panduan']
   },
-  {
-    id: 'page-drivers',
-    type: 'Pages',
-    title: 'Driver Standings Grid',
-    subtitle: 'Full driver championship cards with points gaps and team colours',
-    link: '/drivers',
-    icon: User,
-    keywords: ['drivers', 'grid', 'roster', 'pembalap']
-  },
-  {
-    id: 'page-teams',
-    type: 'Pages',
-    title: 'Constructor Standings Grid',
-    subtitle: 'Full constructor championship cards with wins and podiums',
-    link: '/teams',
-    icon: Users,
-    keywords: ['teams', 'constructors', 'tim', 'konstruktor']
-  },
 
   // Teams
   {
@@ -153,7 +154,7 @@ const defaultSearchItems: SearchItem[] = [
     team: 'Red Bull Racing',
     link: '/team/red_bull_racing',
     icon: Users,
-    keywords: ['red bull', 'rbr', 'verstappen', 'perez', 'honda']
+    keywords: ['red bull', 'rbr', 'verstappen', 'hadjar', 'honda']
   },
   {
     id: 'team-ferrari',
@@ -260,12 +261,12 @@ const defaultSearchItems: SearchItem[] = [
     type: 'Drivers',
     title: 'Max Verstappen',
     code: 'VER',
-    number: 1,
+    number: 3,
     team: 'Red Bull Racing',
-    subtitle: '#1 · Red Bull Racing',
+    subtitle: '#3 · Red Bull Racing',
     link: '/driver/max_verstappen',
     icon: User,
-    keywords: ['max', 'verstappen', 'ver', 'red bull', 'champion', '1']
+    keywords: ['max', 'verstappen', 'ver', 'red bull', '3']
   },
   {
     id: 'driver-isack_hadjar',
@@ -284,12 +285,12 @@ const defaultSearchItems: SearchItem[] = [
     type: 'Drivers',
     title: 'Lando Norris',
     code: 'NOR',
-    number: 4,
+    number: 1,
     team: 'McLaren',
-    subtitle: '#4 · McLaren',
+    subtitle: '#1 · McLaren',
     link: '/driver/lando_norris',
     icon: User,
-    keywords: ['lando', 'norris', 'nor', 'mclaren', '4']
+    keywords: ['lando', 'norris', 'nor', 'mclaren', 'champion', '1']
   },
   {
     id: 'driver-oscar_piastri',
@@ -530,6 +531,18 @@ const defaultSearchItems: SearchItem[] = [
     link: '/driver/arvid_lindblad',
     icon: User,
     keywords: ['arvid', 'lindblad', 'lin', 'rb', 'racing bulls', '41']
+  },
+  {
+    id: 'driver-rafael_camara',
+    type: 'Drivers',
+    title: 'Rafael Camara',
+    code: 'CAM',
+    number: 51,
+    team: 'Haas F1 Team',
+    subtitle: '#51 · Haas F1 Team',
+    link: '/driver/rafael_camara',
+    icon: User,
+    keywords: ['rafael', 'camara', 'câmara', 'cam', 'haas', '51']
   },
 
   // Grand Prix Circuits & Races
@@ -967,7 +980,16 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                         backgroundColor: isSelected ? '#18181b' : '#111827'
                       }}
                     >
-                      {item.team && teamLogos[item.team] ? (
+                      {(item.type === 'Drivers' || item.type === 'driver') ? (
+                        <DriverPortrait
+                          codeOrName={item.code || item.title}
+                          name={item.title}
+                          teamColor={accentColor}
+                          variant="avatar"
+                          decorative
+                          className="w-full h-full"
+                        />
+                      ) : item.team && teamLogos[item.team] ? (
                         <img
                           src={teamLogos[item.team]}
                           alt={item.team}
@@ -1018,6 +1040,13 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
 
                   {/* Right side category badge / arrow */}
                   <div className="flex items-center gap-2.5 shrink-0 ml-3">
+                    {item.type === 'Teams' && item.team && (
+                      <TeamCarImage
+                        teamName={item.team}
+                        className="hidden sm:block w-16 shrink-0"
+                        imgClassName="h-5 w-full object-contain opacity-90"
+                      />
+                    )}
                     <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-neutral-800/90 text-neutral-400 border border-neutral-700/50">
                       {item.type}
                     </span>

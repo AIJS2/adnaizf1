@@ -119,6 +119,11 @@ describe('ComparePage H2H Feature', () => {
     expect(screen.getAllByText('P1').length).toBeGreaterThan(0);
     expect(screen.getAllByText('P2').length).toBeGreaterThan(0);
 
+    // Check 2026 driver face-off portraits and constructor F1 car renders
+    expect(screen.getAllByAltText('Kimi Antonelli portrait').length).toBeGreaterThan(0);
+    expect(screen.getAllByAltText('George Russell portrait').length).toBeGreaterThan(0);
+    expect(screen.getAllByAltText('Mercedes 2026 F1 car').length).toBeGreaterThan(0);
+
     // Check comparative metrics
     expect(screen.getAllByText('Championship Points').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Race Wins').length).toBeGreaterThan(0);

@@ -54,6 +54,12 @@ import { useLiveTimingFeed } from '../hooks/useLiveTimingFeed';
 import { useLiveTimingSimulation } from '../hooks/useLiveTimingSimulation';
 import { buildPreviewCircuit } from '../utils/liveCircuit';
 import { getTyreVisualSpec } from '../utils/tyreCompound';
+import {
+  extractDriverStewardStatuses,
+  formatPenaltyLabel,
+  formatStewardTooltip,
+  type DriverStewardStatus,
+} from '../utils/stewardsStatus';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -315,6 +321,11 @@ const LiveTimingPage: React.FC = () => {
     });
   }, [activeData.lines]);
 
+  const stewardStatuses = useMemo(
+    () => extractDriverStewardStatuses(activeData.messages),
+    [activeData.messages],
+  );
+
   // Baseline World Championship standings for Live Championship Impact
   const baselineDrivers = useMemo<ChampionshipEntry[]>(() => {
     if (Array.isArray(championshipRaw?.drivers) && championshipRaw.drivers.length > 0) {
@@ -440,7 +451,7 @@ const LiveTimingPage: React.FC = () => {
         return !Number.isNaN(pos) && pos >= 1 && pos <= 10;
       }
       if (towerFilter === 'pit_out') {
-        return row.status === 'PIT' || isLineOut(row);
+        return row.status === 'PIT' || row.status === 'PIT OUT' || isLineOut(row);
       }
       if (towerFilter === 'contenders') {
         const code = (row.driver || '').toUpperCase();
@@ -455,7 +466,10 @@ const LiveTimingPage: React.FC = () => {
   }, [sortedLines, towerSearch, towerFilter, liveImpact.contenderCodes, selectedContenderCode]);
 
   const pitOutCount = useMemo(
-    () => sortedLines.filter((r) => r.status === 'PIT' || isLineOut(r)).length,
+    () =>
+      sortedLines.filter(
+        (r) => r.status === 'PIT' || r.status === 'PIT OUT' || isLineOut(r),
+      ).length,
     [sortedLines],
   );
 
@@ -473,8 +487,26 @@ const LiveTimingPage: React.FC = () => {
     !isViewingSimulation &&
     activeData.status === 'unavailable_subscription';
   const isNoSession = activeData.session_state === 'no_session' && !isViewingSimulation;
-  const sessionSubBadge = activeData.session_title
-    ? activeData.session_title.replace(/\s+(?:\u2014|-)\s+/g, ' • ')
+  const sessionTitleText = activeData.session_title || '';
+  const isQualifyingSession =
+    /qualifying|shootout/i.test(sessionTitleText) ||
+    (activeData.qualifying_part != null && activeData.qualifying_part > 0);
+  const isPracticeSession = /practice/i.test(sessionTitleText);
+  const isTimedSession = isQualifyingSession || isPracticeSession;
+  const qualiPartNum =
+    activeData.qualifying_part && [1, 2, 3].includes(activeData.qualifying_part)
+      ? activeData.qualifying_part
+      : null;
+  const qualiPartLabel = qualiPartNum
+    ? `${/sprint/i.test(sessionTitleText) ? 'SQ' : 'Q'}${qualiPartNum}`
+    : null;
+  const koDriverCount = sortedLines.filter(
+    (r) => r.knocked_out === true || r.status === 'KO',
+  ).length;
+  const activeDriverCount = Math.max(0, sortedLines.length - koDriverCount);
+  const qualiProgressPct = qualiPartNum ? Math.round((qualiPartNum / 3) * 100) : 0;
+  const sessionSubBadge = sessionTitleText
+    ? sessionTitleText.replace(/\s+(?:\u2014|-)\s+/g, ' • ')
     : '';
   const trackStatusClass = isFinished
     ? 'bg-neutral-100 text-neutral-950 border-amber-400/70 text-sm'
@@ -490,6 +522,13 @@ const LiveTimingPage: React.FC = () => {
 
   const isFocusDensity = towerDensity === 'focus';
   const visibleColCount = isFocusDensity ? 8 : 12;
+
+  const overlayHref = useMemo(() => {
+    const params = new URLSearchParams({ preview: '1' });
+    if (!showMapCorners) params.set('turns', '0');
+    if (satelliteView) params.set('sat', '1');
+    return `/overlay/live?${params.toString()}`;
+  }, [showMapCorners, satelliteView]);
 
   return (
     <div
@@ -554,6 +593,12 @@ const LiveTimingPage: React.FC = () => {
                   {sessionSubBadge}
                 </div>
               )}
+
+              {qualiPartLabel && (
+                <div className="inline-flex items-center gap-1.5 border border-red-500/45 bg-red-600/15 text-[11px] font-mono font-black uppercase tracking-widest text-red-200 px-2.5 py-1 rounded-sm">
+                  {qualiPartLabel}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -580,7 +625,11 @@ const LiveTimingPage: React.FC = () => {
                     }`}
                     aria-hidden="true"
                   />
-                  Live Race
+                  {isQualifyingSession
+                    ? 'Live Quali'
+                    : isPracticeSession
+                      ? 'Live Practice'
+                      : 'Live Race'}
                 </button>
                 <button
                   type="button"
@@ -623,7 +672,7 @@ const LiveTimingPage: React.FC = () => {
               </button>
 
               <Link
-                to="/overlay/live?preview=1"
+                to={overlayHref}
                 viewTransition
                 onMouseEnter={() => preloadRouteChunk('/overlay/live')}
                 onClick={() => applyNavigationDirection(location.pathname, '/overlay/live')}
@@ -663,16 +712,22 @@ const LiveTimingPage: React.FC = () => {
               </div>
 
               <div className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Race Distance</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">
+                    {isQualifyingSession ? 'Session Segment' : 'Race Distance'}
+                  </span>
                   <span className="text-chalk font-mono font-black text-xs tabular-nums telemetry-readout">
-                    Lap {activeData.lap ?? '-'} / {activeData.total_laps ?? '-'}
+                    {isQualifyingSession
+                      ? `${qualiPartLabel || 'Qualifying'} · ${activeDriverCount} Active${koDriverCount > 0 ? ` · ${koDriverCount} KO` : ''}`
+                      : `Lap ${activeData.lap ?? '-'} / ${activeData.total_laps ?? '-'}`}
                   </span>
                 </div>
                 <div className="mt-2 h-1.5 w-full rounded-full bg-neutral-900 border border-white/10 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-red-600 transition-[width] duration-300"
-                    style={{ width: `${lapProgressPct}%` }}
+                    style={{
+                      width: `${isQualifyingSession ? qualiProgressPct : lapProgressPct}%`,
+                    }}
                   />
                 </div>
               </div>
@@ -717,9 +772,9 @@ const LiveTimingPage: React.FC = () => {
                   ? `${trackCircuit.name.toUpperCase()} · TRACK MAP`
                   : 'TRACK MAP'}
               </h3>
-              <div role="group" aria-label="Track map view options" className="flex items-center gap-1 ml-auto">
+              <div role="group" aria-label="Track map view options" className="flex flex-wrap items-center gap-1.5 ml-auto">
                 {previewCircuit && (
-                  <span className="shrink-0 rounded-xs border border-white/15 bg-neutral-900 px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-widest text-neutral-300">
+                  <span className="shrink-0 rounded-md border border-white/15 bg-neutral-900 px-2 py-1 text-[10px] font-mono font-bold tracking-widest text-neutral-300">
                     NEXT ROUND
                   </span>
                 )}
@@ -727,7 +782,7 @@ const LiveTimingPage: React.FC = () => {
                   type="button"
                   aria-pressed={topDownView}
                   onClick={() => setTopDownView((prev) => !prev)}
-                  className={`rounded-xs border px-2 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                  className={`min-h-8 rounded-md border px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
                     topDownView
                       ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                       : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
@@ -740,7 +795,7 @@ const LiveTimingPage: React.FC = () => {
                   type="button"
                   aria-pressed={satelliteView}
                   onClick={() => setSatelliteView((prev) => !prev)}
-                  className={`rounded-xs border px-2 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                  className={`min-h-8 rounded-md border px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
                     satelliteView
                       ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
                       : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
@@ -752,15 +807,22 @@ const LiveTimingPage: React.FC = () => {
                 <button
                   type="button"
                   aria-pressed={showMapCorners}
+                  data-testid="toggle-map-corners"
                   onClick={() => setShowMapCorners((prev) => !prev)}
-                  className={`rounded-xs border px-2 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                  className={`min-h-8 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
                     showMapCorners
                       ? 'border-red-500/40 bg-red-600/15 text-red-300'
-                      : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
+                      : 'border-white/10 bg-white/5 text-neutral-300 hover:border-white/25 hover:text-white'
                   }`}
-                  title="Toggle corner numbers"
+                  title={showMapCorners ? 'Hide corner numbers' : 'Show corner numbers'}
                 >
-                  Turns
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      showMapCorners ? 'bg-red-400' : 'bg-neutral-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {showMapCorners ? 'Turns: ON' : 'Turns: OFF'}
                 </button>
               </div>
             </div>
@@ -779,6 +841,14 @@ const LiveTimingPage: React.FC = () => {
                     preview={Boolean(previewCircuit) && !isViewingSimulation}
                     showCorners={showMapCorners}
                     satellite={satelliteView}
+                    liveMotion={Boolean(
+                      !isViewingSimulation &&
+                        !isViewingPrevious &&
+                        activeData.isLiveSession &&
+                        activeData.session_state === 'live',
+                    )}
+                    trackStatus={activeData.trackStatus}
+                    lap={activeData.lap}
                   />
                 </Track3D>
               ) : (
@@ -1351,6 +1421,8 @@ const LiveTimingPage: React.FC = () => {
                             density={towerDensity}
                             isContender={liveImpact.contenderCodes.has(code)}
                             livePointsDelta={liveImpact.livePointsByDriverCode.get(code) ?? 0}
+                            isTimedSession={isTimedSession}
+                            stewardStatus={stewardStatuses.get(code)}
                           />
                         );
                       })
@@ -1385,7 +1457,9 @@ const LiveTimingPage: React.FC = () => {
                 {activeData.session_title || (isNoSession ? 'No session' : 'Session feed')}
               </span>
               <span className="tabular-nums">
-                Lap {activeData.lap ?? '-'}/{activeData.total_laps ?? '-'}
+                {activeData.lap == null && qualiPartLabel
+                  ? qualiPartLabel
+                  : `Lap ${activeData.lap ?? '-'}/${activeData.total_laps ?? '-'}`}
               </span>
               <span className="tabular-nums">
                 {sortedLines.length > 0
@@ -1432,13 +1506,33 @@ interface TimingRowProps {
   density: TowerDensity;
   isContender: boolean;
   livePointsDelta: number;
+  isTimedSession?: boolean;
+  stewardStatus?: DriverStewardStatus;
 }
+
+const areStewardStatusesEqual = (
+  a?: DriverStewardStatus,
+  b?: DriverStewardStatus,
+): boolean => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.penaltySeconds === b.penaltySeconds &&
+    a.underInvestigation === b.underInvestigation &&
+    a.noted === b.noted &&
+    a.blackWhiteFlag === b.blackWhiteFlag &&
+    a.details.length === b.details.length &&
+    a.otherPenalties.join(',') === b.otherPenalties.join(',')
+  );
+};
 
 const areTimingRowsEqual = (prevProps: TimingRowProps, nextProps: TimingRowProps): boolean => {
   if (
     prevProps.density !== nextProps.density ||
     prevProps.isContender !== nextProps.isContender ||
-    prevProps.livePointsDelta !== nextProps.livePointsDelta
+    prevProps.livePointsDelta !== nextProps.livePointsDelta ||
+    prevProps.isTimedSession !== nextProps.isTimedSession ||
+    !areStewardStatusesEqual(prevProps.stewardStatus, nextProps.stewardStatus)
   ) {
     return false;
   }
@@ -1474,11 +1568,13 @@ const areTimingRowsEqual = (prevProps: TimingRowProps, nextProps: TimingRowProps
     p.tyre_compound === n.tyre_compound &&
     p.tyre_age === n.tyre_age &&
     p.tyre_new === n.tyre_new &&
-    p.retired === n.retired
+    p.retired === n.retired &&
+    p.knocked_out === n.knocked_out &&
+    p.cutoff === n.cutoff
   );
 };
 
-const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsDelta }) => {
+const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsDelta, isTimedSession = false, stewardStatus }) => {
   const teamColor = row.team_color || getDriverColor(row.driver, row.team);
   const lastLapText = row.lastLap || row.last_lap || '-';
   const bestLapText = row.best_lap || '-';
@@ -1488,13 +1584,19 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
   const tyreCode = row.tyre || row.tyre_compound || '?';
   const posDelta = typeof row.pos_change === 'number' ? row.pos_change : null;
   const posNum = parseInt(String(row.position), 10);
+  const penaltyLabel = formatPenaltyLabel(stewardStatus);
+  const stewardTooltip = formatStewardTooltip(stewardStatus);
 
   const parsedInt = row.interval ? parseFloat(row.interval.replace('+', '')) : NaN;
   const isInOvertakeRange = Boolean(!Number.isNaN(parsedInt) && parsedInt > 0 && parsedInt < 1.0);
   const isOut = isLineOut(row);
+  const isKnockedOut = Boolean(row.knocked_out || row.status === 'KO');
+  const isPitOut = row.status === 'PIT OUT';
+  const isInCutoff = Boolean(row.cutoff && !isKnockedOut && !isOut);
 
-  const posBadgeClass =
-    posNum === 1
+  const posBadgeClass = isInCutoff
+    ? 'bg-red-600/20 text-red-300 border border-red-500/45'
+    : posNum === 1
       ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
       : posNum === 2
         ? 'bg-slate-300/15 text-slate-200 border border-slate-300/40'
@@ -1505,12 +1607,15 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
   return (
     <tr
       className={`hover:bg-neutral-900 transition-colors group relative ${
-        isOut ? 'opacity-55' : ''
+        isOut ? 'opacity-55' : isKnockedOut ? 'opacity-60' : ''
       }`}
     >
       <td className="p-2.5 text-center font-mono font-black text-chalk border-r border-white/5 sticky left-0 bg-neutral-950 group-hover:bg-neutral-900 z-10 tabular-nums telemetry-readout">
         <div className="inline-flex items-center justify-center gap-1">
-          <span className={`inline-flex items-center justify-center min-w-6 h-5 px-1 rounded-xs text-xs ${posBadgeClass}`}>
+          <span
+            className={`inline-flex items-center justify-center min-w-6 h-5 px-1 rounded-xs text-xs ${posBadgeClass}`}
+            title={isInCutoff ? 'In Elimination Zone' : undefined}
+          >
             {row.position}
           </span>
           {posDelta !== null && posDelta !== 0 && (
@@ -1559,6 +1664,47 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
           </div>
 
           <div className="ml-auto flex items-center gap-1 shrink-0">
+            {penaltyLabel && (
+              <span
+                data-testid={`steward-penalty-${row.driver}`}
+                title={stewardTooltip}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-red-600/25 text-red-200 border border-red-500/60 text-[9.5px] font-mono font-black rounded-xs tabular-nums uppercase tracking-wider"
+              >
+                <AlertTriangle size={9} aria-hidden="true" />
+                {penaltyLabel}
+              </span>
+            )}
+            {stewardStatus?.underInvestigation && (
+              <span
+                data-testid={`steward-inv-${row.driver}`}
+                title={stewardTooltip}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/20 text-amber-200 border border-amber-400/55 text-[9.5px] font-mono font-black rounded-xs uppercase tracking-wider"
+              >
+                <AlertTriangle size={9} aria-hidden="true" />
+                INV
+              </span>
+            )}
+            {!stewardStatus?.underInvestigation && stewardStatus?.noted && (
+              <span
+                data-testid={`steward-noted-${row.driver}`}
+                title={stewardTooltip}
+                className="px-1.5 py-0.5 bg-amber-500/10 text-amber-200/90 border border-amber-400/35 text-[9.5px] font-mono font-bold rounded-xs uppercase tracking-wider"
+              >
+                NOTED
+              </span>
+            )}
+            {!stewardStatus?.underInvestigation &&
+              !stewardStatus?.noted &&
+              stewardStatus?.blackWhiteFlag &&
+              !penaltyLabel && (
+                <span
+                  title={stewardTooltip}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white/10 text-white/90 border border-white/35 text-[9.5px] font-mono font-bold rounded-xs uppercase tracking-wider"
+                >
+                  <Flag size={9} aria-hidden="true" />
+                  B/W
+                </span>
+              )}
             {livePointsDelta > 0 && !isOut && (
               <span
                 title={`Live session points: +${livePointsDelta}`}
@@ -1567,9 +1713,19 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
                 +{livePointsDelta}
               </span>
             )}
-            {row.status === 'PIT' && !isOut && (
+            {row.status === 'PIT' && !isOut && !isKnockedOut && (
               <span className="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9.5px] font-mono rounded-xs motion-safe:animate-pulse uppercase tracking-wider">
                 IN PIT
+              </span>
+            )}
+            {isPitOut && !isOut && !isKnockedOut && (
+              <span className="px-1.5 py-0.5 bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[9.5px] font-mono rounded-xs uppercase tracking-wider">
+                OUT LAP
+              </span>
+            )}
+            {isKnockedOut && !isOut && (
+              <span className="px-1.5 py-0.5 bg-neutral-800 text-neutral-300 border border-white/15 text-[9.5px] font-mono rounded-xs uppercase tracking-wider">
+                KO
               </span>
             )}
             {isOut && (
@@ -1577,14 +1733,19 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
                 OUT
               </span>
             )}
-            {row.status !== 'PIT' && !isOut && (isInOvertakeRange || row.telemetry?.drs) && (
-              <span
-                className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9.5px] font-mono rounded-xs uppercase tracking-wider"
-                title="Within 1.0s Overtake Mode Window"
-              >
-                OT
-              </span>
-            )}
+            {!isTimedSession &&
+              row.status !== 'PIT' &&
+              !isPitOut &&
+              !isOut &&
+              !isKnockedOut &&
+              (isInOvertakeRange || row.telemetry?.drs) && (
+                <span
+                  className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[9.5px] font-mono rounded-xs uppercase tracking-wider"
+                  title="Within 1.0s Overtake Mode Window"
+                >
+                  OT
+                </span>
+              )}
           </div>
         </div>
       </td>

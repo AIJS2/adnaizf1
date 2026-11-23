@@ -33,8 +33,6 @@ const LIGHTS_OUT = LIGHT_FIRST + LIGHT_STEP * 4 + 0.7;
 const tools = [
   {
     id: 'dashboard',
-    channel: 'CH-01',
-    category: 'Mission Control',
     title: 'Dashboard',
     desc: 'Standings, the race calendar and how the season is unfolding.',
     icon: LayoutDashboard,
@@ -42,8 +40,6 @@ const tools = [
   },
   {
     id: 'live',
-    channel: 'CH-02',
-    category: 'Real-Time Feed',
     title: 'Live timing',
     desc: 'Follow every car live on track, with gaps, intervals, sectors and tyre age.',
     icon: Radio,
@@ -51,8 +47,6 @@ const tools = [
   },
   {
     id: 'telemetry',
-    channel: 'CH-03',
-    category: 'Lap Engineering',
     title: 'Telemetry',
     desc: 'Overlay speed, throttle, brake and gear traces, and see who gains where on the lap.',
     icon: Activity,
@@ -60,8 +54,6 @@ const tools = [
   },
   {
     id: 'compare',
-    channel: 'CH-04',
-    category: 'Driver Duel',
     title: 'Head-to-head',
     desc: 'Put any two drivers side by side and export the comparison as an image.',
     icon: Users,
@@ -69,8 +61,6 @@ const tools = [
   },
   {
     id: 'simulator',
-    channel: 'CH-05',
-    category: 'Title Math',
     title: 'Championship simulator',
     desc: 'Set the podium for upcoming rounds and watch the title fight recalculate.',
     icon: Calculator,
@@ -78,8 +68,6 @@ const tools = [
   },
   {
     id: 'races',
-    channel: 'CH-06',
-    category: 'Weekend Archive',
     title: 'Race weekends',
     desc: 'Results, tyre strategy, speed traps and race control for every round.',
     icon: Flag,
@@ -87,8 +75,6 @@ const tools = [
   },
   {
     id: 'ghost',
-    channel: 'CH-07',
-    category: '60FPS Replay',
     title: 'Ghost race',
     desc: 'Replay two cars head-to-head around the circuit lap trace in real time.',
     icon: Zap,
@@ -96,17 +82,13 @@ const tools = [
   },
   {
     id: 'bingo',
-    channel: 'CH-08',
-    category: 'Watch Party',
     title: 'Race bingo',
-    desc: 'Track race-day flashpoints on a 5x5 pit-wall card with your group.',
+    desc: 'Track race-day flashpoints on a 5x5 card with your group.',
     icon: Grid3X3,
     link: '/bingo',
   },
   {
     id: 'stats',
-    channel: 'CH-09',
-    category: 'Standings & Worm',
     title: 'Season stats',
     desc: 'Wins, poles, podiums and points for every driver and constructor.',
     icon: Trophy,
@@ -114,8 +96,6 @@ const tools = [
   },
   {
     id: 'guide',
-    channel: 'CH-10',
-    category: 'Telemetry Manual',
     title: 'How to read the charts',
     desc: 'What lap charts, gap charts and sector deltas are telling you.',
     icon: BookOpen,
@@ -136,42 +116,31 @@ const openSearch = () =>
 
 function StartLights() {
   return (
-    <div className="inline-flex flex-col" aria-hidden="true">
-      {/* Overhead FIA Start Gantry Truss */}
-      <div className="flex items-center justify-between px-2 pb-1.5">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-[0.22em] text-neutral-400 flex items-center gap-1.5">
-          <span className="h-2.5 w-1 -skew-x-12 bg-red-600" />
-          FIA Start Gantry · Telemetry Online
-        </span>
-        <span className="text-[10px] font-mono font-bold text-neutral-500">2026 SPEC</span>
-      </div>
-      <div className="relative flex gap-2 sm:gap-3 rounded-xl bg-neutral-950/90 border border-white/10 p-2 sm:p-2.5 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)]">
-        <div className="absolute inset-x-3 top-0 h-[2px] bg-linear-to-r from-transparent via-red-600/70 to-transparent" />
-        {[0, 1, 2, 3, 4].map((i) => {
-          const delay = LIGHT_FIRST + i * LIGHT_STEP;
-          return (
-            <div
-              key={i}
-              className="flex flex-col gap-1.5 rounded-lg bg-neutral-900/95 border border-neutral-800 p-1.5 sm:p-2 shadow-inner"
-            >
-              {[0, 1].map((lamp) => (
+    <div
+      className="inline-flex items-center border border-white/10 bg-[#0b0d10] divide-x divide-white/10 rounded-xs"
+      aria-hidden="true"
+    >
+      {[0, 1, 2, 3, 4].map((i) => {
+        const delay = LIGHT_FIRST + i * LIGHT_STEP;
+        return (
+          <div key={i} className="px-2 py-1.5 sm:px-2.5 sm:py-2 flex flex-col gap-1.5">
+            {[0, 1].map((lamp) => (
+              <span
+                key={lamp}
+                className="relative block h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full bg-neutral-950 border border-white/10"
+              >
                 <span
-                  key={lamp}
-                  className="relative block h-4 w-4 sm:h-6 sm:w-6 rounded-full bg-neutral-950 border border-white/[0.06]"
-                >
-                  <span
-                    className="start-light absolute inset-0 rounded-full bg-red-600 shadow-[0_0_18px_4px_rgba(225,6,0,0.65)]"
-                    style={{
-                      animationDelay: `${delay}s`,
-                      animationDuration: `${LIGHTS_OUT - delay}s`,
-                    }}
-                  />
-                </span>
-              ))}
-            </div>
-          );
-        })}
-      </div>
+                  className="start-light absolute inset-0 rounded-full bg-red-600"
+                  style={{
+                    animationDelay: `${delay}s`,
+                    animationDuration: `${LIGHTS_OUT - delay}s`,
+                  }}
+                />
+              </span>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -187,14 +156,14 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
   if (isLoading) {
     return (
       <div
-        className="min-h-[168px] rounded-2xl pit-panel p-5 sm:p-6 flex flex-col justify-between"
+        className="min-h-[168px] rounded-xs bg-[#0b0d10] border border-white/10 p-5 sm:p-6 flex flex-col justify-between"
         role="status"
         aria-label="Loading next race schedule"
       >
-        <div className="h-4 w-44 rounded-sm pit-shimmer" />
-        <div className="grid grid-cols-4 gap-2 mt-4">
+        <div className="h-4 w-44 rounded-xs pit-shimmer" />
+        <div className="mt-4 grid grid-cols-4 border border-white/10 divide-x divide-white/10 bg-neutral-950">
           {[0, 1, 2, 3].map((k) => (
-            <div key={k} className="h-16 rounded-lg pit-shimmer border border-white/10" />
+            <div key={k} className="h-14 pit-shimmer" />
           ))}
         </div>
       </div>
@@ -203,7 +172,7 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
 
   if (isError) {
     return (
-      <div className="min-h-[168px] rounded-2xl pit-panel p-5 sm:p-6 flex flex-col justify-between">
+      <div className="min-h-[168px] rounded-xs bg-[#0b0d10] border border-white/10 p-5 sm:p-6 flex flex-col justify-between">
         <div>
           <p className="pit-kicker">Next Session</p>
           <p className="mt-1.5 text-sm text-neutral-300">Schedule unavailable right now.</p>
@@ -212,7 +181,7 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-chalk hover:bg-neutral-800 transition-colors"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xs border border-white/10 bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-chalk hover:bg-neutral-800 transition-colors"
           >
             <RefreshCw size={13} aria-hidden="true" />
             Retry
@@ -227,7 +196,7 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
 
   if (!nextRace) {
     return (
-      <div className="min-h-[168px] rounded-2xl pit-panel p-5 sm:p-6 flex flex-col justify-between">
+      <div className="min-h-[168px] rounded-xs bg-[#0b0d10] border border-white/10 p-5 sm:p-6 flex flex-col justify-between">
         <div>
           <p className="pit-kicker">Season Complete</p>
           <p className="mt-1.5 text-sm text-neutral-300">
@@ -236,7 +205,7 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
         </div>
         <Link
           to="/races"
-          className="mt-4 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-chalk hover:bg-neutral-800 transition-colors"
+          className="mt-4 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-xs border border-white/10 bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-chalk hover:bg-neutral-800 transition-colors"
         >
           Browse Season Calendar
           <ChevronRight size={14} aria-hidden="true" />
@@ -249,28 +218,26 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
   const isLive = nextRace.phase === 'live';
   const isRaceDay = nextRace.phase === 'race_day';
   const phaseLabel = isLive ? 'Live Now' : isRaceDay ? 'Race Day' : 'Next Race';
-  const accent = isLive ? 'bg-emerald-400' : isRaceDay ? 'bg-amber-400' : 'bg-red-600';
+  const borderAccent = isLive
+    ? 'border-l-emerald-500'
+    : isRaceDay
+      ? 'border-l-amber-400'
+      : 'border-l-red-600';
 
   return (
     <section
       aria-label="Next race"
-      className="hero-rise relative min-h-[168px] rounded-2xl pit-panel p-5 sm:p-6 overflow-hidden"
+      className={`hero-rise min-h-[168px] rounded-xs bg-[#0b0d10] border border-white/10 border-l-2 ${borderAccent} p-5 sm:p-6`}
       style={{ animationDelay: '0.35s' }}
       aria-live="polite"
     >
-      <span className={`absolute left-0 top-5 bottom-5 w-1 rounded-r ${accent}`} aria-hidden="true" />
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-neutral-400">
-          Pit Wall Chronometer
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-neutral-400 tabular-nums">
+          {nextRace.round ? `Round ${String(nextRace.round).padStart(2, '0')}` : 'Upcoming Session'}
         </span>
-        {nextRace.round && (
-          <span className="rounded-sm bg-white/[0.05] border border-white/10 px-2 py-0.5 text-[10px] font-mono font-bold text-neutral-300">
-            R{String(nextRace.round).padStart(2, '0')}
-          </span>
-        )}
       </div>
 
-      <p className="text-base font-black italic uppercase tracking-tight text-white">
+      <p className="text-base sm:text-lg font-black italic uppercase tracking-tight text-white">
         <span>
           {phaseLabel}: {raceName}
         </span>
@@ -278,18 +245,15 @@ function NextRacePanel({ nextRace, isLoading, isError, onRetry }: NextRacePanelP
 
       <div className="mt-4">
         {isLive ? (
-          <span className="inline-flex items-center gap-2.5 rounded-lg bg-emerald-500/12 border border-emerald-500/35 px-3.5 py-2 text-xl font-black italic text-emerald-400">
-            <span className="relative flex h-3 w-3" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400" />
-            </span>
+          <span className="inline-flex items-center gap-2 rounded-xs bg-emerald-950/60 border border-emerald-500/40 px-3.5 py-2 text-lg font-black italic text-emerald-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
             Race is live
           </span>
         ) : (
           <>
             {isRaceDay && (
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-sm bg-amber-400/12 border border-amber-400/35 px-2.5 py-1 text-xs font-bold text-amber-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 motion-safe:animate-pulse" aria-hidden="true" />
+              <span className="mb-3 inline-flex items-center gap-1.5 rounded-xs bg-amber-950/50 border border-amber-400/35 px-2.5 py-1 text-xs font-bold text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
                 Today: race starts soon
               </span>
             )}
@@ -323,7 +287,7 @@ function LandingPage() {
 
   return (
     <div className="relative min-h-screen bg-tarmac text-chalk overflow-x-hidden">
-      <header className="relative z-20 hidden lg:block border-b border-white/[0.06] bg-neutral-950/60 backdrop-blur-xl">
+      <header className="relative z-20 hidden lg:block border-b border-white/10 bg-[#0b0d10]">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-8">
           <Link
             to="/"
@@ -331,15 +295,9 @@ function LandingPage() {
             aria-label="Analyziz home"
             translate="no"
           >
-            <span
-              aria-hidden="true"
-              className="h-6 w-2 -skew-x-12 bg-red-600 shadow-[0_0_12px_rgba(225,6,0,0.6)]"
-            />
-            <span className="flex flex-col leading-none">
-              <span className="text-xl font-black italic uppercase tracking-tight">Analyziz</span>
-              <span className="text-[9px] font-mono font-bold uppercase tracking-[0.24em] text-neutral-400 mt-0.5">
-                Pit Wall Telemetry
-              </span>
+            <span aria-hidden="true" className="h-6 w-2 -skew-x-12 bg-red-600" />
+            <span className="text-xl font-black italic uppercase tracking-tight leading-none">
+              Analyziz
             </span>
           </Link>
           <nav aria-label="Main" className="flex items-center gap-1">
@@ -351,7 +309,7 @@ function LandingPage() {
                 onMouseEnter={() => preloadRouteChunk(l.to)}
                 onFocus={() => preloadRouteChunk(l.to)}
                 onClick={() => applyNavigationDirection('/', l.to)}
-                className="inline-flex min-h-10 items-center rounded-lg px-3.5 py-2 text-sm font-semibold text-neutral-300 hover:text-chalk hover:bg-white/[0.05] transition-colors duration-150"
+                className="inline-flex min-h-10 items-center rounded-xs px-3.5 py-2 text-sm font-semibold text-neutral-300 hover:text-chalk hover:bg-white/[0.05] transition-colors duration-150"
               >
                 {l.label}
               </Link>
@@ -359,11 +317,11 @@ function LandingPage() {
             <button
               type="button"
               onClick={openSearch}
-              className="ml-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/10 bg-neutral-900/90 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:text-chalk hover:border-red-500/40 transition-colors duration-150"
+              className="ml-3 inline-flex min-h-10 items-center gap-2 rounded-xs border border-white/10 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:text-chalk hover:border-white/25 transition-colors duration-150"
             >
               <Search size={15} className="text-red-500" aria-hidden="true" />
               Search
-              <kbd className="ml-1 rounded-sm border border-neutral-800 bg-neutral-950 px-1.5 py-0.5 text-[10px] font-mono text-neutral-300">
+              <kbd className="ml-1 rounded-xs border border-white/10 bg-[#0b0d10] px-1.5 py-0.5 text-[10px] font-mono text-neutral-300">
                 {isMac ? '⌘K' : 'Ctrl K'}
               </kbd>
             </button>
@@ -371,28 +329,7 @@ function LandingPage() {
         </div>
       </header>
 
-      <svg
-        className="pointer-events-none absolute -right-40 top-0 h-[780px] w-[1100px] text-neutral-900/90"
-        viewBox="0 0 1100 780"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M40 720 C 320 700, 420 420, 640 380 S 980 300, 1060 40"
-          stroke="currentColor"
-          strokeWidth="90"
-          strokeLinecap="round"
-        />
-        <path
-          d="M40 720 C 320 700, 420 420, 640 380 S 980 300, 1060 40"
-          stroke="#e10600"
-          strokeOpacity="0.4"
-          strokeWidth="2"
-          strokeDasharray="14 18"
-        />
-      </svg>
-
-      <section className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 pb-16 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-end xl:pt-18">
+      <section className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 pb-12 pt-10 sm:px-8 sm:pt-14 sm:pb-14 border-b border-white/10 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-end xl:pt-18">
         <div className="min-w-0">
           <StartLights />
 
@@ -421,7 +358,7 @@ function LandingPage() {
               onMouseEnter={() => preloadRouteChunk('/dashboard')}
               onFocus={() => preloadRouteChunk('/dashboard')}
               onClick={() => applyNavigationDirection('/', '/dashboard')}
-              className="inline-flex h-12 items-center justify-center gap-2.5 rounded-lg bg-red-600 px-6 text-sm font-black uppercase tracking-wider text-white shadow-lg shadow-red-600/30 hover:bg-red-500 active:bg-red-700 transition-colors duration-150"
+              className="inline-flex h-12 items-center justify-center gap-2.5 rounded-xs bg-red-600 px-6 text-sm font-black uppercase tracking-wider text-white hover:bg-red-500 active:bg-red-700 transition-colors duration-150"
             >
               <LayoutDashboard size={17} aria-hidden="true" />
               Open Dashboard
@@ -432,7 +369,7 @@ function LandingPage() {
               onMouseEnter={() => preloadRouteChunk('/live')}
               onFocus={() => preloadRouteChunk('/live')}
               onClick={() => applyNavigationDirection('/', '/live')}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-white/15 bg-neutral-900/90 px-5 text-sm font-bold text-chalk hover:border-red-500/40 hover:bg-neutral-850 transition-colors duration-150"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xs border border-white/15 bg-[#0b0d10] px-5 text-sm font-bold text-chalk hover:border-white/30 hover:bg-[#13161b] transition-colors duration-150"
             >
               <Radio size={16} className="text-red-500" aria-hidden="true" />
               Live Timing Tower
@@ -440,11 +377,11 @@ function LandingPage() {
             <button
               type="button"
               onClick={openSearch}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-white/10 bg-neutral-950/90 px-5 text-sm font-bold text-neutral-200 hover:border-white/25 hover:bg-neutral-900 hover:text-chalk transition-colors duration-150"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-xs border border-white/10 bg-transparent px-5 text-sm font-bold text-neutral-300 hover:border-white/25 hover:bg-[#0b0d10] hover:text-white transition-colors duration-150"
             >
               <Search size={16} className="text-neutral-400" aria-hidden="true" />
               Search Drivers
-              <kbd className="ml-1 rounded-sm border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 text-xs font-mono font-semibold text-neutral-300">
+              <kbd className="ml-1 rounded-xs border border-white/10 bg-[#0b0d10] px-1.5 py-0.5 text-xs font-mono font-semibold text-neutral-300">
                 {isMac ? '⌘K' : 'Ctrl K'}
               </kbd>
             </button>
@@ -462,15 +399,12 @@ function LandingPage() {
       </section>
 
       <section
-        className="relative z-10 mx-auto max-w-7xl px-5 pb-24 sm:px-8"
+        className="relative z-10 mx-auto max-w-7xl px-5 pt-12 pb-20 sm:px-8"
         aria-labelledby="tools-heading"
       >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-white/10">
-          <div>
-            <div className="pit-kicker flex items-center gap-2 mb-2">
-              <span className="h-3 w-1 -skew-x-12 bg-red-600" aria-hidden="true" />
-              <span>Telemetry & Strategy Modules</span>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5">
+          <div className="flex items-center gap-3">
+            <span className="h-5 w-1.5 -skew-x-12 bg-red-600 shrink-0" aria-hidden="true" />
             <h2
               id="tools-heading"
               className="text-2xl font-black italic uppercase tracking-tight sm:text-3xl"
@@ -479,75 +413,55 @@ function LandingPage() {
             </h2>
           </div>
           <p className="max-w-md text-xs sm:text-sm text-neutral-400">
-            From first practice to the chequered flag, each Pit Wall channel covers one aspect of
-            the Grand Prix weekend.
+            Direct access to live timing, telemetry traces, standings, and strategy tools.
           </p>
         </div>
 
-        <ul className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {tools.map(({ id, channel, category, title, desc, icon: Icon, link }, idx) => (
-            <li
-              key={id}
-              className={idx === 0 || idx === 1 ? 'sm:col-span-1 lg:col-span-1' : ''}
-            >
+        <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-px bg-white/10 border border-white/10 rounded-xs">
+          {tools.map(({ id, title, desc, icon: Icon, link }) => (
+            <li key={id} className="bg-[#0b0d10]">
               <Link
                 to={link}
                 viewTransition
                 onMouseEnter={() => preloadRouteChunk(link)}
                 onFocus={() => preloadRouteChunk(link)}
                 onClick={() => applyNavigationDirection('/', link)}
-                className="group relative flex h-full flex-col justify-between rounded-xl pit-panel pit-panel-interactive p-5 sm:p-6 overflow-hidden"
+                className="group flex h-full items-start justify-between gap-4 bg-[#0b0d10] hover:bg-[#13161b] px-5 py-4 sm:px-6 sm:py-5 transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600"
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-0 h-full w-[3px] origin-top scale-y-0 bg-red-600 transition-transform duration-200 ease-pit group-hover:scale-y-100 group-focus-visible:scale-y-100"
-                />
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-neutral-900 border border-white/10 text-red-400 group-hover:bg-red-600 group-hover:text-white group-hover:border-red-500 transition-colors duration-150">
-                      <Icon size={19} aria-hidden="true" />
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
-                        {category}
-                      </span>
-                      <span className="rounded-sm bg-neutral-950 border border-white/10 px-1.5 py-0.5 text-[10px] font-mono font-black text-neutral-300">
-                        {channel}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="block text-lg font-black italic uppercase tracking-tight text-chalk group-hover:text-red-400 transition-colors">
-                    {title}
-                  </span>
-                  <span className="mt-1.5 block text-xs sm:text-sm leading-relaxed text-neutral-400">
-                    {desc}
-                  </span>
-                </div>
-                <div className="mt-5 pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400 group-hover:text-chalk transition-colors">
-                  <span>Open Channel</span>
-                  <ChevronRight
-                    size={15}
-                    className="shrink-0 text-red-500 transition-transform duration-150 group-hover:translate-x-1"
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <Icon
+                    size={18}
+                    className="mt-0.5 shrink-0 text-neutral-400 group-hover:text-red-500 transition-colors"
                     aria-hidden="true"
                   />
+                  <div className="min-w-0">
+                    <span className="block text-base font-black italic uppercase tracking-tight text-chalk group-hover:text-white transition-colors">
+                      {title}
+                    </span>
+                    <span className="mt-1 block text-xs sm:text-sm leading-relaxed text-neutral-400">
+                      {desc}
+                    </span>
+                  </div>
                 </div>
+                <ChevronRight
+                  size={16}
+                  className="mt-1 shrink-0 text-neutral-600 group-hover:text-red-500 transition-colors"
+                  aria-hidden="true"
+                />
               </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      <footer className="relative z-10 border-t border-white/10 bg-neutral-950/80">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-5 py-10 sm:flex-row sm:items-center sm:px-8">
+      <footer className="relative z-10 border-t border-white/10 bg-[#0b0d10]">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
           <div className="flex items-center gap-2.5" translate="no">
             <span aria-hidden="true" className="h-4 w-1.5 -skew-x-12 bg-red-600" />
             <span className="text-lg font-black italic uppercase tracking-tight">Analyziz</span>
-            <span className="ml-2 rounded-sm border border-white/10 bg-neutral-900 px-2 py-0.5 text-[10px] font-mono font-bold text-neutral-400">
-              FASTF1 · OPENF1
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-neutral-400">
-            Unofficial fan project. Not associated with Formula 1 companies.
+            Data from FastF1 & OpenF1 · Unofficial fan project, not associated with Formula 1 companies.
           </p>
         </div>
       </footer>

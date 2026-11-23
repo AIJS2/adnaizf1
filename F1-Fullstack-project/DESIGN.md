@@ -1,34 +1,30 @@
-# DESIGN.md - Analyziz F1 Telemetry & Timing Identity
+# Design System: Adnaiz F1 Broadcast Timing Console
 
-## Product Identity & Mood
-Analyziz is a Formula 1 pit-wall timing, lap telemetry, and championship analysis web application for motorsport fans and sim/data enthusiasts. Its visual language draws from FIA broadcast timing towers and race-engineering consoles: dark matte tarmac surfaces that let multi-driver telemetry traces, tyre compound badges, and live sector deltas read cleanly without visual clutter.
+> **Intent & Reference:** Crisp, flat matte Formula 1 broadcast timing tower and pit-wall monitor modeled after [OverlayLivePage.tsx](file:///C:/Users/admminbaru/Documents/adnaizf1/F1-Fullstack-project/frontend/src/pages/OverlayLivePage.tsx). Every element earns its pixel through data clarity and scannable hierarchy—never decorative sci-fi HUD chrome.
 
-Dial: ENERGY 2 / RHYTHM 2 / MOTION 2
+## 1. Visual Dials
+- **ENERGY 2** — High signal-to-noise ratio: matte dark surfaces, hairline 1px divisions, zero neon glow halos or ambient fog.
+- **RHYTHM 2** — Structured asymmetric broadcast splits and dense tabular tables separated by thin 1px hairlines rather than nested boxes.
+- **MOTION 1** — Fast, purposeful transitions (`150ms–200ms`) and View Transitions only; zero ambient hover float, pulsing badges without live state, or scanlines.
 
-## Design Read
-Reading this as: motorsport telemetry and live-timing web application for Formula 1 fans and race analysts, in a broadcast timing-tower language, dial ENERGY 2 / RHYTHM 2 / MOTION 2.
+## 2. Color Tokens
+- **Tarmac (Page Base):** `#08090b`
+- **Graphite Matte Panels:** `#0b0d10` / `#13161b` / `bg-neutral-950`
+- **Chalk (Primary Text):** `#eef0f2`
+- **Muted Labels / Meta:** `#9ca3af` (`text-neutral-400`) / `#6b7280` (`text-neutral-500`)
+- **Kerb Red (Primary Accent):** `#e10600` (`bg-red-600`)
+- **Hairline Borders:** `rgba(255, 255, 255, 0.10)` (`border-white/10`), `rgba(255, 255, 255, 0.07)` (`divide-white/[0.07]`)
+- **Domain Accents:** Official F1 constructor colors, Pirelli tyre compound colors (Soft red, Medium yellow, Hard white, Inter green, Wet blue), and FIA track status colors (Green, Yellow, SC/VSC, Red).
 
-## Core Palette (R-29, R-25)
-- **Tarmac Base (`#08090b`) & Graphite Surfaces (`#0b0d10`, `#13161b`)**: Dark neutral ground keeps high-density lap charts, track maps, and constructor liveries legible without halation.
-- **Chalk Primary Text (`#eef0f2`, 17.44:1 on tarmac)**: High-contrast off-white prevents pure-white glare across dense numeric timing tables.
-- **Slate Secondary Text (`#a7adb6` / `#8b939f` / `#848d9a`, >= 5.8:1 on all dark cards)**: Meets WCAG AA 4.5:1 for 11px-14px column headers, timestamps, and unit labels.
-- **Kerb Red Accent (`#e10600` surface fill / `#ff6152` text accent, 6.72:1 on tarmac)**: Single brand accent reserved for primary actions, active route markers, and focus rings.
-- **Semantic Motorsport Signals**: FIA flag states (green `#22c55e`, yellow `#eab308`, red `#ef4444`), purple fastest-sector markers (`#c084fc`), and official Pirelli compound badges (`S` red, `M` yellow, `H` chalk, `I` green, `W` blue) carry real domain state rather than decoration.
+## 3. Typography
+- **Primary & Display:** `Titillium Web`, sans-serif.
+- **Numeric Precision:** `font-variant-numeric: tabular-nums` (`tabular-nums`) required on all standings, lap times, sector splits, intervals, countdowns, and statistics.
+- **Hierarchy:** Tight uppercase tracking (`tracking-wider` / `tracking-widest`) strictly on functional column headers and section dividers; normal contrast and readable scale on body/data rows.
 
-## Typography (R-06)
-- **Titillium Web (`--font-sans`)**: Geometric humanist typeface with wide open counters suited to high-speed numeric scanning; `font-variant-numeric: tabular-nums` is enforced globally on `body` so lap times, intervals, speeds, and countdowns never jitter.
-- **Italic Display Headings**: Heavy italic display titles echo motorsport timing graphics while body copy, controls, and timing tables remain upright for effortless reading.
-
-## Identity Motif & Composition (R-05, R-20, R-31)
-- **Skewed Red Kerb Mark (`-skew-x-12 bg-red-600`)**: One repeated geometric mark in the wordmark, Pit Wall header, and active navigation rail that anchors the brand without stock icons or glowing orbs.
-- **FIA Start Lights (Landing Hero)**: Five sequential red pods that extinguish together once on arrival, giving the entry page one purposeful motorsport moment before staying calm.
-- **Decision-First Screens**: Each route centers on the primary analytical question (next race & title fight on Dashboard, live gap/stint tower + FIA weather & clock on Live Timing, synchronized distance traces on Telemetry, round-by-round podium math on Simulator).
-- **View Transitions & Route Choreography (`MOTION 2`)**:
-  - Lateral sibling switches (Sidebar tabs) use staggered optical cross-fades (`140ms` exit / `200ms` enter) without vertical bounce or scale transforms that break `position: fixed` overlays.
-  - Hierarchical drill-downs (`/` -> `/races` -> `/race/:year/:round`, `/drivers` -> `/driver/:id`, `/teams` -> `/team/:id`) use directional `nav-forward` / `nav-back` horizontal glides (`300ms`).
-  - Persistent chrome (`Sidebar`, `MobileHeader`, `SiteFooter`) is isolated with `view-transition-name` and the backdrop-blur snapshot workaround so navigation chrome never flickers.
-  - Lazy route chunks preload on link hover/focus so transitions complete without skeleton flashes, and all motion collapses to `0s` under `prefers-reduced-motion: reduce`.
-- **Restraint Rules**:
-  - Why dark mode fixed: Telemetry overlays (10 simultaneous constructor line colors + purple/green/yellow mini-sector codes) require a dark ground to maintain 3:1 series contrast.
-  - Why cards and tables: Tables hold comparative timing rows; bordered graphite panels group synchronized chart controls with their canvas.
-  - Why real numbers only: Stint history shows official Pirelli compound sequences, lap counts, and new/used flags rather than invented wear percentages.
+## 4. Surfaces, Geometry & Anti-Slop Rules
+- **Sharp Broadcast Geometry:** Use `rounded-none`, `rounded-xs`, or `rounded-sm` on panels, buttons, inputs, tables, and modals. Reserve `rounded-full` strictly for circular Pirelli tyre compound badges and real live feed status dots.
+- **No Card-itis:** Never nest rounded cards inside rounded cards. Separate rows and metrics with `border-white/10` / `divide-white/[0.07]` hairlines instead of floating inner boxes.
+- **Matte Surfaces Only:** Do not use `backdrop-blur` on static content panels, sidebars, or drawers; do not apply ambient `box-shadow` glow halos, radial background fog, `pit-grid-bg`, or decorative 1px/2px gradient stripes.
+- **No Telemetry Theater:** Forbidden decorative labels (`CH-01`, `Pit Wall Console`, `Telemetry Link Interrupted`, `Pit Wall Telemetry Standby`, or empty micro-badges). Every badge or indicator must represent real data or interactive control state.
+- **Signature Mark:** Skewed kerb-red bar (`-skew-x-12 bg-red-600`) paired cleanly with primary headings and the `Analyziz` wordmark without drop-shadow glow.
+- **Motion & View Transitions:** Respect `prefers-reduced-motion: reduce`; keep persistent sidebar and top solid kerb-red route progress pulse clean and understated.

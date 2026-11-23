@@ -20,10 +20,9 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   if (compact) {
     return (
       <div
-        className={`flex items-center gap-3 px-4 py-3.5 text-sm text-neutral-400 italic bg-neutral-950/40 rounded-lg border border-white/[0.05] ${className}`}
+        className={`flex items-center gap-3 px-4 py-3 text-sm text-neutral-400 bg-[#0b0d10] rounded-xs border border-white/10 ${className}`}
         role="status"
       >
-        <span className="h-3.5 w-1 -skew-x-12 bg-red-600/70 shrink-0" aria-hidden="true" />
         {Icon && <Icon className="w-4 h-4 shrink-0 text-neutral-400" aria-hidden="true" />}
         <span>{title}</span>
       </div>
@@ -32,23 +31,19 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center w-full px-6 py-12 sm:py-14 text-center rounded-xl border border-white/[0.06] bg-neutral-950/45 ${className}`}
+      className={`flex flex-col items-center justify-center w-full px-6 py-10 sm:py-12 text-center rounded-xs border border-white/10 bg-[#0b0d10] ${className}`}
       role="status"
     >
-      <div className="mb-3 inline-flex items-center gap-2 rounded-sm bg-white/[0.04] border border-white/10 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-neutral-400">
-        <span className="h-2 w-1 -skew-x-12 bg-red-600" aria-hidden="true" />
-        <span>Pit Wall Telemetry Standby</span>
-      </div>
       {Icon && (
-        <div className="mb-4 flex items-center justify-center w-14 h-14 rounded-xl bg-neutral-900/90 border border-white/10 shadow-inner">
-          <Icon className="w-6 h-6 text-red-400" aria-hidden="true" />
+        <div className="mb-3 flex items-center justify-center w-10 h-10 rounded-xs bg-neutral-900 border border-white/10">
+          <Icon className="w-5 h-5 text-red-500" aria-hidden="true" />
         </div>
       )}
       <h3 className="text-base sm:text-lg font-black uppercase italic tracking-tight text-chalk">
         {title}
       </h3>
       {description && (
-        <p className="mt-2 max-w-md text-xs sm:text-sm text-neutral-400 leading-relaxed">
+        <p className="mt-1.5 max-w-md text-xs sm:text-sm text-neutral-400 leading-relaxed">
           {description}
         </p>
       )}

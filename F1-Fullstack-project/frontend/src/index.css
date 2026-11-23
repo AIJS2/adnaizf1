@@ -451,28 +451,29 @@ select[aria-label="Sprint Winner"] {
   padding-right: 2.5rem;
 }
 
+/* Clean border focus rings for Simulator selectors without neon glow */
 select[aria-label="Grand Prix"]:focus {
-  box-shadow: 0 0 0 4px rgba(230, 57, 70, 0.15), 0 0 20px rgba(230, 57, 70, 0.2);
+  border-color: rgba(230, 57, 70, 0.75);
 }
 
 select[aria-label="P1 Winner"]:focus {
-  box-shadow: 0 0 0 4px rgba(254, 215, 71, 0.15), 0 0 20px rgba(254, 215, 71, 0.2);
+  border-color: rgba(254, 215, 71, 0.75);
 }
 
 select[aria-label="P2 Runner-up"]:focus {
-  box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.15), 0 0 20px rgba(148, 163, 184, 0.2);
+  border-color: rgba(148, 163, 184, 0.75);
 }
 
 select[aria-label="P3 Podium"]:focus {
-  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.15), 0 0 20px rgba(251, 191, 36, 0.2);
+  border-color: rgba(251, 191, 36, 0.75);
 }
 
 select[aria-label="Fastest Lap"]:focus {
-  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.15), 0 0 20px rgba(168, 85, 247, 0.2);
+  border-color: rgba(168, 85, 247, 0.75);
 }
 
 select[aria-label="Sprint Winner"]:focus {
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.15), 0 0 20px rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.75);
 }
 
 /*
@@ -580,22 +581,12 @@ select[aria-label="Sprint Winner"]:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter:
-    drop-shadow(0 1px 0 rgba(0, 0, 0, 0.85))
-    drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7))
-    drop-shadow(0 4px 0 rgba(0, 0, 0, 0.55))
-    drop-shadow(0 10px 18px rgba(0, 0, 0, 0.65))
-    drop-shadow(0 0 16px var(--track3d-glow, rgba(230, 57, 70, 0.4)));
-  transition: filter 0.5s ease;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+  transition: filter 0.3s ease;
 }
 
 .track3d--interactive:hover .track3d__art {
-  filter:
-    drop-shadow(0 1px 0 rgba(0, 0, 0, 0.85))
-    drop-shadow(0 3px 0 rgba(0, 0, 0, 0.65))
-    drop-shadow(0 7px 0 rgba(0, 0, 0, 0.45))
-    drop-shadow(0 16px 26px rgba(0, 0, 0, 0.7))
-    drop-shadow(0 0 26px var(--track3d-glow, rgba(230, 57, 70, 0.5)));
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
 }
 
 /* Flat mode is for maps that need pixel-accurate hover hit-testing or a
@@ -612,51 +603,10 @@ select[aria-label="Sprint Winner"]:focus {
   transition: none;
 }
 
-.track3d--flat .track3d__scan {
-  display: none;
-}
-
-.track3d__floor {
-  position: absolute;
-  z-index: 0;
-  left: 18%;
-  right: 18%;
-  bottom: 9%;
-  height: 16%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, var(--track3d-glow, rgba(230, 57, 70, 0.4)) 0%, transparent 72%);
-  filter: blur(16px);
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-.track3d__halo {
-  position: absolute;
-  z-index: 0;
-  inset: 12%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, var(--track3d-glow, rgba(230, 57, 70, 0.4)) 0%, transparent 68%);
-  filter: blur(34px);
-  opacity: 0.35;
-  pointer-events: none;
-}
-
+.track3d__floor,
+.track3d__halo,
 .track3d__scan {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  border-radius: inherit;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.05) 0px,
-    rgba(255, 255, 255, 0.05) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-  mask-image: linear-gradient(to bottom, transparent, black 35%, black 65%, transparent);
-  opacity: 0.35;
-  mix-blend-mode: overlay;
-  pointer-events: none;
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -666,44 +616,30 @@ select[aria-label="Sprint Winner"]:focus {
     transform: none;
     transition: none;
   }
-  .track3d__scan { display: none; }
 }
 
 .footer-stripe {
-  background-image: linear-gradient(90deg, transparent, rgba(225, 6, 0, 0.7), transparent);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* ==========================================================================
-   Pit Wall Broadcast Console Primitives (Bento Panels, Shimmer, Readouts)
+   Broadcast Timing Console Primitives (Matte Panels, Hairlines, Skeletons)
    ========================================================================== */
 .pit-panel {
-  background: linear-gradient(
-    180deg,
-    rgba(18, 22, 31, 0.84) 0%,
-    rgba(11, 13, 19, 0.94) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 20px 44px -24px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(14px);
+  background-color: #0b0d10;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .pit-panel-interactive {
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.28s ease;
+    border-color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 @media (hover: hover) {
   .pit-panel-interactive:hover {
-    transform: translateY(-2px);
-    border-color: rgba(225, 6, 0, 0.38);
-    box-shadow:
-      0 24px 48px -22px rgba(0, 0, 0, 0.95),
-      0 0 24px -10px rgba(225, 6, 0, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.22);
+    background-color: #101318;
   }
 }
 
@@ -721,10 +657,7 @@ select[aria-label="Sprint Winner"]:focus {
 }
 
 .pit-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 28px 28px;
+  background-image: none;
 }
 
 @keyframes pitShimmerSweep {
@@ -739,11 +672,9 @@ select[aria-label="Sprint Winner"]:focus {
 .pit-shimmer {
   background: linear-gradient(
     110deg,
-    rgba(19, 22, 27, 0.75) 25%,
-    rgba(38, 44, 54, 0.55) 45%,
-    rgba(225, 6, 0, 0.09) 50%,
-    rgba(38, 44, 54, 0.55) 55%,
-    rgba(19, 22, 27, 0.75) 75%
+    rgba(19, 22, 27, 0.85) 25%,
+    rgba(36, 41, 50, 0.65) 50%,
+    rgba(19, 22, 27, 0.85) 75%
   );
   background-size: 250% 100%;
   animation: pitShimmerSweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;

@@ -862,7 +862,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 md:pt-24 px-4 bg-tarmac/80 backdrop-blur-md animate-route-in overscroll-contain"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 md:pt-24 px-4 bg-tarmac/85 animate-route-in overscroll-contain"
       onClick={() => setIsOpen(false)}
     >
       <div
@@ -870,12 +870,12 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="w-full max-w-2xl bg-neutral-950 border border-neutral-800 rounded-lg shadow-2xl shadow-black/60 overflow-hidden flex flex-col max-h-[80vh] overscroll-contain animate-slide-in-bottom"
+        className="w-full max-w-2xl bg-[#0b0d10] border border-white/15 rounded-xs overflow-hidden flex flex-col max-h-[80vh] overscroll-contain animate-slide-in-bottom"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Input Bar: the red underline is the focus indicator. */}
-        <div className="relative flex items-center px-4 py-3.5 border-b border-neutral-800 focus-within:border-red-600 transition-colors duration-150">
+        <div className="relative flex items-center px-4 py-3.5 border-b border-white/10 focus-within:border-red-600 transition-colors duration-150">
           <Search className="text-red-500 mr-3 shrink-0" size={20} aria-hidden="true" />
           <input
             ref={inputRef}
@@ -901,27 +901,27 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="h-9 w-9 inline-flex items-center justify-center text-neutral-300 hover:text-white rounded-md transition-colors mr-2 shrink-0"
+              className="h-9 w-9 inline-flex items-center justify-center text-neutral-300 hover:text-white rounded-xs transition-colors mr-2 shrink-0"
             >
               <X size={16} aria-hidden="true" />
             </button>
           )}
-          <span className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono font-bold bg-neutral-800 text-neutral-400 rounded-sm border border-neutral-700">
+          <span className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono font-bold bg-neutral-900 text-neutral-400 rounded-xs border border-white/10">
             ESC
           </span>
         </div>
 
-        {/* Filter Category Pills */}
-        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-neutral-800/80 bg-neutral-900/50 overflow-x-auto text-xs scrollbar-none">
+        {/* Filter Category Tabs */}
+        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-white/10 bg-neutral-950 overflow-x-auto text-xs scrollbar-none">
           {CATEGORIES.map(cat => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
               aria-pressed={selectedCategory === cat}
-              className={`px-3 py-1 rounded-full font-medium transition-ui duration-150 shrink-0 ${selectedCategory === cat
-                ? 'bg-red-600 text-white shadow-xs shadow-red-600/30 font-semibold'
-                : 'bg-neutral-800/70 text-neutral-400 hover:text-white hover:bg-neutral-700/60'
+              className={`px-3 py-1 rounded-xs font-medium transition-colors duration-150 shrink-0 ${selectedCategory === cat
+                ? 'bg-red-600 text-white font-semibold'
+                : 'bg-neutral-900 text-neutral-400 hover:text-white border border-white/10'
                 }`}
             >
               {cat}
@@ -938,7 +938,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
           id="command-palette-results"
           role="listbox"
           aria-label="Search suggestions"
-          className="flex-1 overflow-y-auto p-2 space-y-1 divide-y divide-neutral-800/20 max-h-[50vh] scrollbar-thin scrollbar-thumb-neutral-700"
+          className="flex-1 overflow-y-auto p-1.5 space-y-0.5 max-h-[50vh] scrollbar-thin scrollbar-thumb-neutral-700"
         >
           {filteredItems.length === 0 ? (
             <div className="py-12 text-center text-neutral-500">
@@ -966,15 +966,15 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                     setSelectedIndex(idx);
                     if (item.link) preloadRouteChunk(item.link);
                   }}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-ui duration-150 group ${isSelected
-                    ? 'bg-neutral-800/90 text-white shadow-md border border-neutral-700/70'
-                    : 'hover:bg-neutral-800/50 text-neutral-300 border border-transparent'
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xs cursor-pointer transition-colors duration-150 group ${isSelected
+                    ? 'bg-[#13161b] text-white border border-white/15 border-l-2 border-l-red-600'
+                    : 'hover:bg-[#101318] text-neutral-300 border border-transparent'
                     }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {/* Item Avatar / Icon with team accent */}
                     <div
-                      className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border relative overflow-hidden"
+                      className="w-9 h-9 rounded-xs flex items-center justify-center shrink-0 border relative overflow-hidden"
                       style={{
                         borderColor: item.team ? `${accentColor}55` : '#374151',
                         backgroundColor: isSelected ? '#18181b' : '#111827'
@@ -1015,13 +1015,13 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                           {item.title}
                         </span>
                         {item.code && (
-                          <span className="px-1.5 py-0.2 text-[11px] font-mono font-bold bg-neutral-800 text-neutral-300 rounded-sm border border-neutral-700">
+                          <span className="px-1.5 py-0.2 text-[11px] font-mono font-bold bg-neutral-900 text-neutral-300 rounded-xs border border-white/10">
                             {item.code}
                           </span>
                         )}
                         {item.number !== undefined && (
                           <span
-                            className="px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-sm"
+                            className="px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-xs"
                             style={{
                               backgroundColor: `${accentColor}25`,
                               color: accentColor,
@@ -1038,7 +1038,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                     </div>
                   </div>
 
-                  {/* Right side category badge / arrow */}
+                  {/* Right side category label / arrow */}
                   <div className="flex items-center gap-2.5 shrink-0 ml-3">
                     {item.type === 'Teams' && item.team && (
                       <TeamCarImage
@@ -1047,10 +1047,10 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                         imgClassName="h-5 w-full object-contain opacity-90"
                       />
                     )}
-                    <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-neutral-800/90 text-neutral-400 border border-neutral-700/50">
+                    <span className="px-2 py-0.5 text-[11px] font-medium rounded-xs bg-neutral-900 text-neutral-400 border border-white/10">
                       {item.type}
                     </span>
-                    <div className={`p-1 rounded-md transition-transform ${isSelected ? 'text-red-500 translate-x-0.5' : 'text-neutral-600'}`}>
+                    <div className={`p-1 ${isSelected ? 'text-red-500' : 'text-neutral-600'}`}>
                       <CornerDownLeft size={14} />
                     </div>
                   </div>
@@ -1061,25 +1061,22 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
         </div>
 
         {/* Footer Shortcut Bar */}
-        <div className="px-4 py-2.5 bg-neutral-950/80 border-t border-neutral-800 text-neutral-400 text-[11px] flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-neutral-950 border-t border-white/10 text-neutral-400 text-[11px] flex items-center justify-between">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-neutral-800 border border-neutral-700 rounded-sm text-neutral-300 font-mono text-[11px]">↑</kbd>
-              <kbd className="px-1.5 py-0.5 bg-neutral-800 border border-neutral-700 rounded-sm text-neutral-300 font-mono text-[11px]">↓</kbd>
+              <kbd className="px-1.5 py-0.5 bg-neutral-900 border border-white/10 rounded-xs text-neutral-300 font-mono text-[11px]">↑</kbd>
+              <kbd className="px-1.5 py-0.5 bg-neutral-900 border border-white/10 rounded-xs text-neutral-300 font-mono text-[11px]">↓</kbd>
               <span>to navigate</span>
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-neutral-800 border border-neutral-700 rounded-sm text-neutral-300 font-mono text-[11px]">↵</kbd>
+              <kbd className="px-1.5 py-0.5 bg-neutral-900 border border-white/10 rounded-xs text-neutral-300 font-mono text-[11px]">↵</kbd>
               <span>to select</span>
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-neutral-800 border border-neutral-700 rounded-sm text-neutral-300 font-mono text-[11px]">ESC</kbd>
+              <kbd className="px-1.5 py-0.5 bg-neutral-900 border border-white/10 rounded-xs text-neutral-300 font-mono text-[11px]">ESC</kbd>
               <span>to close</span>
             </span>
           </div>
-          <span className="text-neutral-500 hidden md:inline">
-            F1 Data Hub Quick Finder
-          </span>
         </div>
       </div>
     </div>

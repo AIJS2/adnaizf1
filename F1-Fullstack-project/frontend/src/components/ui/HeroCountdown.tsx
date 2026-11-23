@@ -46,39 +46,35 @@ const HeroCountdown: React.FC<HeroCountdownProps> = ({ targetDate, phase = 'futu
 
   if (phase === 'live' || timeLeft.isLive) {
     return (
-      <div className="inline-flex items-center gap-3 bg-emerald-500/12 border border-emerald-500/40 text-emerald-300 font-black italic px-4 py-2.5 rounded-lg text-sm shadow-[0_0_24px_-6px_rgba(16,185,129,0.4)]">
-        <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-        </span>
+      <div className="inline-flex items-center gap-2.5 bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-black italic px-4 py-2 rounded-xs text-sm">
+        <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
         SESSION IS LIVE ON TRACK
       </div>
     );
   }
 
   const units = [
-    { val: timeLeft.days, label: 'DAYS', accent: 'bg-red-600' },
-    { val: timeLeft.hours, label: 'HRS', accent: 'bg-red-600/80' },
-    { val: timeLeft.minutes, label: 'MIN', accent: 'bg-red-600/65' },
-    { val: timeLeft.seconds, label: 'SEC', accent: 'bg-cyan-400/80' },
+    { val: timeLeft.days, label: 'DAYS' },
+    { val: timeLeft.hours, label: 'HRS' },
+    { val: timeLeft.minutes, label: 'MIN' },
+    { val: timeLeft.seconds, label: 'SEC' },
   ];
 
   return (
     <div
-      className="flex items-stretch gap-1.5 sm:gap-2.5"
+      className="inline-flex items-stretch border border-white/10 bg-[#0b0d10] rounded-xs divide-x divide-white/10"
       role="timer"
       aria-label="Time until the session starts"
     >
       {units.map((item) => (
         <div
           key={item.label}
-          className="relative overflow-hidden pit-panel hover:border-red-500/40 rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 text-center min-w-[60px] sm:min-w-[74px] transition-colors"
+          className="px-3 py-2.5 sm:px-4 sm:py-3 text-center min-w-[60px] sm:min-w-[72px]"
         >
-          <div className={`absolute top-0 left-0 right-0 h-[2px] ${item.accent}`} aria-hidden="true" />
           <div className="font-mono font-black text-2xl sm:text-3xl text-white leading-none sm:leading-tight tabular-nums telemetry-readout tracking-tight">
             {String(item.val).padStart(2, '0')}
           </div>
-          <div className="text-[10px] font-mono tracking-[0.18em] text-neutral-400 font-bold mt-1.5 uppercase">
+          <div className="text-[10px] font-mono tracking-[0.18em] text-neutral-400 font-bold mt-1 uppercase">
             {item.label}
           </div>
         </div>

@@ -19,22 +19,22 @@ const PageFallback: React.FC = () => (
     <div className="flex items-center justify-between pb-4 border-b border-white/10">
       <div className="flex items-center gap-3">
         <span className="h-6 w-2 -skew-x-12 bg-red-600" aria-hidden="true" />
-        <div className="h-8 pit-shimmer border border-white/10 rounded-md w-56" />
+        <div className="h-8 pit-shimmer border border-white/10 rounded-xs w-56" />
       </div>
-      <div className="h-8 pit-shimmer border border-white/10 rounded-md w-36" />
+      <div className="h-8 pit-shimmer border border-white/10 rounded-xs w-36" />
     </div>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-white/10 divide-y sm:divide-y-0 sm:divide-x divide-white/10 bg-[#0b0d10]">
       {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-24 pit-panel pit-shimmer rounded-xl p-4 flex flex-col justify-between">
+        <div key={i} className="h-24 pit-shimmer p-4 flex flex-col justify-between">
           <div className="h-2.5 w-20 bg-white/10 rounded-xs" />
           <div className="h-6 w-28 bg-white/15 rounded-xs" />
         </div>
       ))}
     </div>
-    <div className="h-72 sm:h-96 pit-panel pit-shimmer rounded-2xl w-full" />
+    <div className="h-72 sm:h-96 pit-panel pit-shimmer rounded-xs w-full" />
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="h-80 pit-panel pit-shimmer rounded-xl w-full" />
-      <div className="h-80 pit-panel pit-shimmer rounded-xl w-full" />
+      <div className="h-80 pit-panel pit-shimmer rounded-xs w-full" />
+      <div className="h-80 pit-panel pit-shimmer rounded-xs w-full" />
     </div>
   </div>
 );
@@ -54,7 +54,7 @@ const TopRacingLine: React.FC<{ pulseKey: number }> = ({ pulseKey }) => {
     >
       <div
         key={pulseKey}
-        className="h-full w-full bg-linear-to-r from-transparent via-red-600 to-cyan-400 shadow-[0_0_12px_rgba(225,6,0,0.85)] animate-top-pulse"
+        className="h-full w-full bg-red-600 animate-top-pulse"
       />
     </div>
   );
@@ -91,7 +91,7 @@ const Layout: React.FC = () => {
       <TopRacingLine pulseKey={pulseKey} />
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-md focus:bg-red-600 focus:px-4 focus:py-2 focus:font-bold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xs focus:bg-red-600 focus:px-4 focus:py-2 focus:font-bold focus:text-white"
       >
         Skip to Content
       </a>

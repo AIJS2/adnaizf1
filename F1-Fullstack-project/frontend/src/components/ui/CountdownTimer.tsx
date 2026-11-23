@@ -48,11 +48,8 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
 
   if (!Object.keys(timeLeft).length) {
     return (
-      <span className="inline-flex items-center gap-2.5 rounded-lg bg-emerald-500/12 border border-emerald-500/35 px-3.5 py-1.5 text-base sm:text-lg font-black italic text-emerald-400">
-        <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-        </span>
+      <span className="inline-flex items-center gap-2 rounded-xs bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 text-base sm:text-lg font-black italic text-emerald-400">
+        <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
         RACE IS LIVE!
       </span>
     );
@@ -68,13 +65,7 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
     >
       {timeKeys.map((interval, index) => (
         <React.Fragment key={interval}>
-          <div className="relative overflow-hidden rounded-lg bg-neutral-900/85 border border-white/10 px-2.5 py-2 flex flex-col items-center min-w-12 sm:min-w-14 shadow-inner">
-            <span
-              className={`absolute inset-x-0 top-0 h-[2px] ${
-                interval === 'DETIK' ? 'bg-cyan-400/80' : 'bg-red-600/80'
-              }`}
-              aria-hidden="true"
-            />
+          <div className="rounded-xs bg-[#0b0d10] border border-white/10 px-2.5 py-2 flex flex-col items-center min-w-12 sm:min-w-14">
             <span className="text-2xl sm:text-3xl font-mono font-black text-chalk leading-none tabular-nums telemetry-readout">
               {String(timeLeft[interval] ?? 0).padStart(2, '0')}
             </span>
@@ -87,7 +78,7 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
           </div>
           {index < timeKeys.length - 1 && (
             <span
-              className="text-lg sm:text-xl font-mono font-bold leading-none text-red-500/70 select-none"
+              className="text-lg sm:text-xl font-mono font-bold leading-none text-neutral-500 select-none"
               aria-hidden="true"
             >
               :

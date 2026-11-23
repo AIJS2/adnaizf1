@@ -30,11 +30,9 @@ export default function TyreStrategy({ timingData }: TyreStrategyProps) {
   return (
     <section
       aria-label="Tyre Stint Strategy"
-      className="pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden flex flex-col"
+      className="bg-[#0b0d10] border border-white/10 rounded-xs p-4 sm:p-5 flex flex-col"
     >
-      <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-
-      <div className="flex items-center justify-between gap-2 mb-4">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2">
           <Disc size={14} className="text-red-500" aria-hidden="true" />
           Tyre Stint History
@@ -43,14 +41,14 @@ export default function TyreStrategy({ timingData }: TyreStrategyProps) {
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
-            className="rounded-sm border border-white/15 bg-neutral-900 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-300 hover:border-red-500/50 hover:text-white transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+            className="rounded-xs border border-white/15 bg-neutral-900 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-300 hover:border-white/30 hover:text-white transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
           >
             {showAll ? 'Top 8' : `All ${rows.length}`}
           </button>
         )}
       </div>
 
-      <div className="space-y-2.5">
+      <div className="divide-y divide-white/[0.07] border-t border-white/10">
         {visibleDrivers.length > 0 ? (
           visibleDrivers.map((driver) => {
             const stints = resolveStints(driver);
@@ -64,7 +62,7 @@ export default function TyreStrategy({ timingData }: TyreStrategyProps) {
               <div
                 key={driver.driver}
                 data-testid={`stint-history-${driver.driver}`}
-                className="rounded-lg border border-white/10 bg-tarmac/90 px-3 py-2 flex flex-col gap-1.5"
+                className="py-2.5 flex flex-col gap-1.5"
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
                   <div className="flex items-center gap-2 min-w-0">

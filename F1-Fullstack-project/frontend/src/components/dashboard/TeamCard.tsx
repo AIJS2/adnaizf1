@@ -44,21 +44,21 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
     >
       <Link
         to={`/team/${teamId}`}
-        className={`block group rounded-xl border p-4 relative overflow-hidden cursor-pointer h-full transition-colors ${
+        className={`block group rounded-xs border p-4 relative overflow-hidden cursor-pointer h-full transition-colors ${
           isChampion
             ? 'border-yellow-400/50 bg-yellow-500/8 hover:border-yellow-400/80'
-            : 'border-white/10 bg-neutral-950/75 hover:border-white/25 hover:bg-neutral-900/80'
+            : 'border-white/10 bg-[#08090b] hover:border-white/25 hover:bg-[#101318]'
         }`}
       >
         <div
-          className="absolute top-0 left-0 bottom-0 w-1"
+          className="absolute top-0 left-0 bottom-0 w-[3px]"
           style={{ backgroundColor: color }}
           aria-hidden="true"
         />
 
-        <div className="flex justify-between items-center gap-2 mb-2.5 pl-1.5">
+        <div className="flex justify-between items-center gap-2 mb-2 pl-1.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span className={`font-mono text-[11px] font-black px-1.5 py-0.5 rounded-sm border shrink-0 telemetry-readout ${
+            <span className={`font-mono text-[11px] font-black px-1.5 py-0.5 rounded-xs border shrink-0 telemetry-readout ${
               isChampion
                 ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
                 : 'text-neutral-300 bg-neutral-900 border-white/10'
@@ -69,11 +69,11 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
               {team.name}
             </span>
             {isChampion ? (
-              <span className="inline-flex items-center gap-1 bg-yellow-500/20 text-yellow-300 border border-yellow-400/50 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-sm uppercase tracking-wider shrink-0">
+              <span className="inline-flex items-center gap-1 bg-yellow-500/20 text-yellow-300 border border-yellow-400/50 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-xs uppercase tracking-wider shrink-0">
                 <Trophy size={9} aria-hidden="true" /> WCC
               </span>
             ) : isEliminated ? (
-              <span className="bg-neutral-900 text-neutral-400 border border-neutral-800 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm uppercase shrink-0">
+              <span className="bg-neutral-900 text-neutral-400 border border-neutral-800 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-xs uppercase shrink-0">
                 OUT
               </span>
             ) : null}
@@ -89,18 +89,11 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
           )}
         </div>
 
-        <div className="my-2.5 ml-1.5 rounded-lg bg-[#08090b]/80 border border-white/10 px-2.5 py-1.5 relative overflow-hidden">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-30"
-            style={{ backgroundImage: `radial-gradient(circle at 50% 60%, ${color}33, transparent 72%)` }}
-          />
-          <TeamCarImage
-            teamName={team.name}
-            className="relative z-10"
-            imgClassName="max-h-11 mx-auto motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
-          />
-        </div>
+        <TeamCarImage
+          teamName={team.name}
+          className="my-2 pl-1.5"
+          imgClassName="max-h-11 mx-auto"
+        />
 
         <div className="flex items-baseline justify-between gap-2 pl-1.5">
           <div className="flex items-baseline gap-2">
@@ -113,16 +106,16 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
           </div>
 
           {lastRacePoints > 0 && (
-            <div className="flex items-center gap-0.5 text-emerald-400 font-bold text-[11px] bg-emerald-500/10 px-1.5 py-0.5 rounded-sm border border-emerald-500/25 font-mono telemetry-readout shrink-0">
+            <div className="flex items-center gap-0.5 text-emerald-400 font-bold text-[11px] bg-emerald-500/10 px-1.5 py-0.5 rounded-xs border border-emerald-500/25 font-mono telemetry-readout shrink-0">
               <ArrowUp size={11} strokeWidth={3} aria-hidden="true" />
               <span>+{formatPoints(lastRacePoints)}</span>
             </div>
           )}
         </div>
 
-        <div className="mt-2.5 ml-1.5 bg-neutral-900 rounded-full h-1.5 overflow-hidden border border-white/5">
+        <div className="mt-2.5 ml-1.5 bg-white/10 rounded-none h-1 overflow-hidden">
           <div
-            className="h-full rounded-full transition-[width] duration-500"
+            className="h-full transition-[width] duration-500"
             style={{ width: `${pct}%`, backgroundColor: color }}
           />
         </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Trophy, ChevronRight, Crown } from 'lucide-react';
+import { ChevronRight, Crown } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
 import { getDriverBio } from '../../data/driverBio';
@@ -32,13 +32,10 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
   const leaderPoints = drivers.length > 0 ? roundPoints(drivers[0].points) : 0;
 
   return (
-    <div className="pit-panel rounded-xl p-5 sm:p-6 h-full flex flex-col relative overflow-hidden">
-      <div className="h-0.5 w-full bg-red-600/80 absolute top-0 left-0 right-0" aria-hidden="true" />
-      <div className="flex justify-between items-center mb-4 border-b border-white/10 pb-3.5 relative z-10">
+    <div className="pit-panel rounded-xs p-5 sm:p-6 h-full flex flex-col">
+      <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-red-600/10 border border-red-500/25 flex items-center justify-center text-red-500 shrink-0">
-            <Trophy size={15} aria-hidden="true" />
-          </div>
+          <span className="inline-block w-1 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
           <div>
             <span className="pit-kicker text-neutral-400">WDC Top 7</span>
             <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">Driver Standings</h3>
@@ -49,7 +46,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
         </Link>
       </div>
 
-      <div className="space-y-1.5 grow relative z-10">
+      <div className="divide-y divide-white/[0.07] grow">
         {drivers.map((driver, index) => {
           const logo = teamLogos[driver.team];
           const teamColor = getDriverColor(driver.name, driver.team);
@@ -62,11 +59,11 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
 
           const isChampion = Boolean(championName && championName === driver.name);
 
-          const bgClass = isChampion
-            ? 'bg-yellow-500/10 border-yellow-400/45 hover:bg-yellow-500/15 hover:border-yellow-400/70'
+          const rowBg = isChampion
+            ? 'bg-amber-500/[0.08] hover:bg-amber-500/[0.12]'
             : index === 0
-              ? 'bg-neutral-900/90 border-white/15 hover:border-white/25'
-              : 'border-white/5 bg-neutral-950/60 hover:border-white/15 hover:bg-neutral-900/70';
+              ? 'bg-white/[0.04] hover:bg-white/[0.07]'
+              : 'hover:bg-white/[0.04]';
 
           return (
             <motion.div
@@ -81,7 +78,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
             >
               <Link
                 to={`/driver/${driverId}`}
-                className={`flex items-center justify-between gap-2 text-sm py-2.5 px-3 rounded-lg border transition-ui group cursor-pointer ${bgClass}`}
+                className={`flex items-center justify-between gap-2 text-sm py-2.5 px-2 transition-colors group cursor-pointer ${rowBg}`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className={`font-mono font-black text-xs w-5 text-center telemetry-readout shrink-0 ${
@@ -89,7 +86,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                   }`}>
                     {index + 1}
                   </span>
-                  <span className="w-1 h-5 rounded-full shrink-0" style={{ backgroundColor: teamColor }} aria-hidden="true" />
+                  <span className="w-[3px] h-5 shrink-0" style={{ backgroundColor: teamColor }} aria-hidden="true" />
                   <DriverPortrait
                     codeOrName={driver.name}
                     name={driver.name}
@@ -105,7 +102,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                       {bio?.countryCode && (
                         <CountryFlag
                           code={bio.countryCode}
-                          className="w-3.5 h-2.5 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
+                          className="w-3.5 h-2.5 rounded-xs object-cover ring-1 ring-white/15 shrink-0"
                         />
                       )}
                       {logo && (
@@ -123,15 +120,15 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                     </span>
                   </div>
                   {isChampion ? (
-                    <span className="hidden sm:inline-flex items-center gap-1 bg-yellow-500/20 text-yellow-300 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-sm border border-yellow-400/45 uppercase tracking-wider shrink-0">
+                    <span className="hidden sm:inline-flex items-center gap-1 bg-yellow-500/20 text-yellow-300 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-xs border border-yellow-400/45 uppercase tracking-wider shrink-0">
                       <Crown size={9} aria-hidden="true" /> WDC
                     </span>
                   ) : isLeader ? (
-                    <span className="hidden sm:inline-block bg-yellow-500/15 text-yellow-300 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-sm border border-yellow-500/35 uppercase shrink-0">
+                    <span className="hidden sm:inline-block bg-yellow-500/15 text-yellow-300 text-[9px] font-mono font-black px-1.5 py-0.5 rounded-xs border border-yellow-500/35 uppercase shrink-0">
                       P1
                     </span>
                   ) : eliminatedNames?.has(driver.name) ? (
-                    <span className="hidden sm:inline-block bg-neutral-900 text-neutral-400 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-sm border border-neutral-800 uppercase shrink-0">
+                    <span className="hidden sm:inline-block bg-neutral-900 text-neutral-400 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-xs border border-neutral-800 uppercase shrink-0">
                       OUT
                     </span>
                   ) : null}
@@ -139,7 +136,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0 font-mono telemetry-readout">
                   {!isLeader && gapToLeader > 0 && (
-                    <span className="hidden md:inline-block text-[10px] font-bold text-neutral-400 bg-neutral-950 border border-white/10 px-1.5 py-0.5 rounded-sm">
+                    <span className="hidden md:inline-block text-[11px] font-bold text-neutral-400 tabular-nums">
                       -{formatPoints(gapToLeader)}
                     </span>
                   )}

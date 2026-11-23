@@ -40,11 +40,10 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
         delay: shouldReduceMotion ? 0 : index * 0.05,
         ease: [0.2, 0.8, 0.2, 1],
       }}
-      className="h-full"
     >
       <Link
         to={`/team/${teamId}`}
-        className={`block group rounded-xs border p-4 relative overflow-hidden cursor-pointer h-full transition-colors ${
+        className={`block group rounded-xs border p-3 relative overflow-hidden cursor-pointer transition-colors ${
           isChampion
             ? 'border-yellow-400/50 bg-yellow-500/8 hover:border-yellow-400/80'
             : 'border-white/10 bg-[#08090b] hover:border-white/25 hover:bg-[#101318]'
@@ -56,7 +55,7 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
           aria-hidden="true"
         />
 
-        <div className="flex justify-between items-center gap-2 mb-2 pl-1.5">
+        <div className="flex justify-between items-center gap-2 mb-1.5 pl-1.5">
           <div className="flex items-center gap-2 min-w-0">
             <span className={`font-mono text-[11px] font-black px-1.5 py-0.5 rounded-xs border shrink-0 telemetry-readout ${
               isChampion
@@ -91,13 +90,13 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
 
         <TeamCarImage
           teamName={team.name}
-          className="my-2 pl-1.5"
-          imgClassName="max-h-11 mx-auto"
+          className="my-1.5 pl-1.5"
+          imgClassName="max-h-9 mx-auto"
         />
 
         <div className="flex items-baseline justify-between gap-2 pl-1.5">
           <div className="flex items-baseline gap-2">
-            <p className="text-2xl sm:text-3xl font-black italic text-white tracking-tight font-mono telemetry-readout leading-none">
+            <p className="text-xl sm:text-2xl font-black italic text-white tracking-tight font-mono telemetry-readout leading-none">
               {formatPoints(pointsNum)} <span className="text-[11px] font-bold text-neutral-400 not-italic">PTS</span>
             </p>
             <span className="text-[11px] font-bold text-neutral-400 font-mono telemetry-readout">
@@ -113,7 +112,7 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, index, maxPoints, isChampion,
           )}
         </div>
 
-        <div className="mt-2.5 ml-1.5 bg-white/10 rounded-none h-1 overflow-hidden">
+        <div className="mt-2 ml-1.5 bg-white/10 rounded-none h-1 overflow-hidden">
           <div
             className="h-full transition-[width] duration-500"
             style={{ width: `${pct}%`, backgroundColor: color }}

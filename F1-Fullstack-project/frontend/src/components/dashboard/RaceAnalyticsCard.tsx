@@ -12,7 +12,7 @@ interface RaceAnalyticsCardProps {
 }
 
 const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) => (
-  <div className="pit-panel rounded-xs p-5 sm:p-6 h-full flex flex-col">
+  <div className="pit-panel rounded-xs p-5 sm:p-6 flex flex-col">
     <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3.5">
       <div className="flex items-center gap-2.5">
         <span className="inline-block w-1 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
@@ -26,7 +26,7 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
       </Link>
     </div>
 
-    <div className="divide-y divide-white/[0.07] grow">
+    <div className="divide-y divide-white/[0.07]">
       {races.map((race, index) => {
         const isFinished = race.status === 'Finished';
         const isUpcoming = race.status === 'Upcoming';

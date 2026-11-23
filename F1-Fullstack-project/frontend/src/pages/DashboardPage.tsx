@@ -307,21 +307,21 @@ function DashboardPage() {
           animate="visible"
           custom={0}
           variants={sectionVariants}
-          className="pit-panel rounded-xs px-4 sm:px-5 py-3.5 relative overflow-hidden"
+          className="pit-panel rounded-xs px-4 sm:px-5 py-3 relative overflow-hidden"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5 shrink-0">
                 <span className="inline-block w-1.5 h-5 bg-red-600 -skew-x-12" aria-hidden="true" />
-                <span className="text-sm sm:text-base font-black uppercase tracking-tight text-white font-display">
+                <span className="text-sm sm:text-base font-black uppercase tracking-tight text-white font-display whitespace-nowrap">
                   {activeSeasonYear} FIA F1 Season
                 </span>
               </div>
 
-              <span className="hidden sm:inline-block h-4 w-px bg-white/10" aria-hidden="true" />
+              <span className="hidden xl:inline-block h-4 w-px bg-white/10" aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-neutral-300 telemetry-readout">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <Calendar size={13} className="text-neutral-400" aria-hidden="true" />
                   {completedRoundsCount > 0 ? (
                     <>
@@ -338,12 +338,12 @@ function DashboardPage() {
                     <span className="text-neutral-600" aria-hidden="true">·</span>
                     <Link
                       to={`/race/${activeSeasonYear}/${lastRace.round}`}
-                      className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white transition-colors whitespace-nowrap"
                     >
                       <span className="text-neutral-400 uppercase text-[10px] tracking-wider">Last GP:</span>
                       <span className="font-bold text-white">{lastRace.winner || lastRace.name}</span>
                       {lastRace.winner && (
-                        <span className="text-neutral-400 hidden md:inline">({lastRace.name})</span>
+                        <span className="text-neutral-400 hidden 2xl:inline">({lastRace.name})</span>
                       )}
                     </Link>
                   </>
@@ -351,33 +351,33 @@ function DashboardPage() {
               </div>
             </div>
 
-            <nav aria-label="Quick Actions" className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <nav aria-label="Quick Actions" className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
               <Link
                 to="/live"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xs bg-red-600/15 hover:bg-red-600/25 border border-red-500/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-red-600/15 hover:bg-red-600/25 border border-red-500/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                <Activity size={13} className="text-red-400" aria-hidden="true" />
+                <Activity size={13} className="text-red-400 shrink-0" aria-hidden="true" />
                 Live Timing
               </Link>
               <Link
                 to="/stats"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                <Crown size={13} className="text-neutral-400" aria-hidden="true" />
+                <Crown size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
                 Standings
               </Link>
               <Link
                 to="/simulator"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                <Calculator size={13} className="text-neutral-400" aria-hidden="true" />
+                <Calculator size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
                 Simulator
               </Link>
               <Link
                 to="/races"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                <Gauge size={13} className="text-neutral-400" aria-hidden="true" />
+                <Gauge size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
                 Calendar
               </Link>
             </nav>
@@ -887,7 +887,7 @@ function DashboardPage() {
           animate="visible"
           custom={3}
           variants={sectionVariants}
-          className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch"
+          className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12 gap-5 sm:gap-6 items-start"
         >
           {/* Column 1: Driver Standings Tower (4 cols) */}
           <div className="xl:col-span-4 flex flex-col">

@@ -23,7 +23,7 @@ import { CountryFlag } from '../components/ui/CountryFlag';
 import HeroCountdown from '../components/ui/HeroCountdown';
 import TeamCard, { TeamStanding } from '../components/dashboard/TeamCard';
 import DriverStandingsList from '../components/dashboard/DriverStandingsList';
-import RaceAnalyticsCard from '../components/dashboard/RaceAnalyticsCard';
+import RaceAnalyticsCard, { RaceSummary } from '../components/dashboard/RaceAnalyticsCard';
 import { CircuitVectorView, CircuitVectorMode } from '../components/ui/CircuitVectorView';
 import { getCircuitGeometry } from '../data/circuitPaths';
 import { roundPoints, safeMax, toNumber } from '../utils/data';
@@ -250,6 +250,58 @@ function DashboardPage() {
       : lastRace
         ? Number(lastRace.round) || finishedRaces.length
         : 0;
+
+  const SCHEDULE_WINDOW_SIZE = 8;
+  const scheduleWindowRaces: RaceSummary[] = (() => {
+    if (!seasonRacesRaw || seasonRacesRaw.length === 0) {
+      return raceAnalytics;
+    }
+    const byRound = new Map<number, RaceSummary>();
+    for (const item of raceAnalytics) {
+      const rnd = Number(item.round);
+      if (Number.isFinite(rnd)) byRound.set(rnd, item);
+    }
+    const merged: RaceSummary[] = seasonRacesRaw
+      .map((r) => {
+        const rnd = Number(r.round);
+        const existing = Number.isFinite(rnd) ? byRound.get(rnd) : undefined;
+        if (existing) {
+          return {
+            ...existing,
+            location: existing.location || r.location || r.country || r.circuit || '',
+            winner:
+              existing.winner && existing.winner !== 'Data not available'
+                ? existing.winner
+                : r.winner && r.winner !== 'Data not available'
+                  ? r.winner
+                  : null,
+          };
+        }
+        const normalizedStatus = isFinishedRaceStatus(r.status)
+          ? 'Finished'
+          : r.status?.trim().toLowerCase() === 'ongoing'
+            ? 'Ongoing'
+            : 'Upcoming';
+        return {
+          round: r.round,
+          name: r.name,
+          date: r.date,
+          location: r.location || r.country || r.circuit || '',
+          status: normalizedStatus,
+          winner: r.winner && r.winner !== 'Data not available' ? r.winner : null,
+        };
+      })
+      .sort((a, b) => Number(a.round) - Number(b.round));
+
+    if (merged.length <= SCHEDULE_WINDOW_SIZE) return merged;
+    const anchorIdx = merged.findIndex(
+      (r) => r.status === 'Ongoing' || r.status === 'Upcoming',
+    );
+    const resolvedAnchor = anchorIdx >= 0 ? anchorIdx : merged.length - 1;
+    const maxStart = merged.length - SCHEDULE_WINDOW_SIZE;
+    const start = Math.max(0, Math.min(maxStart, resolvedAnchor - 4));
+    return merged.slice(start, start + SCHEDULE_WINDOW_SIZE);
+  })();
 
   return (
     <div className="bg-neutral-950 min-h-screen text-white font-sans selection:bg-red-600">
@@ -559,9 +611,13 @@ function DashboardPage() {
           </div>
 
           {/* Column 3: Recent Races Podium Feed (4 cols) */}
-          <div className="lg:col-span-2 xl:col-span-4 self-start">
+          <div
+            className={`lg:col-span-2 xl:col-span-4 ${
+              scheduleWindowRaces.length >= 7 ? 'flex flex-col' : 'self-start'
+            }`}
+          >
             <RaceAnalyticsCard
-              races={raceAnalytics}
+              races={scheduleWindowRaces}
               year={activeSeasonYear}
             />
           </div>

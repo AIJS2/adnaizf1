@@ -19,13 +19,12 @@ import {
   Minus,
   RefreshCw,
   Flag,
-  FlaskConical,
   Activity,
-  Crosshair,
   Users,
   Timer,
   CalendarDays,
   Crown,
+  AlertTriangle,
 } from 'lucide-react';
 import { fetchAllRaces, fetchChampionship } from '../services/api';
 import type { ChampionshipPayload, RacesPayload } from '../services/api';
@@ -435,17 +434,17 @@ const SimulatorPage = () => {
 
   if (error) {
     return (
-      <div className="bg-neutral-950 min-h-screen text-white font-sans flex items-center justify-center px-4">
-        <div className="text-center max-w-md">
-          <div className="text-red-500 mb-4 flex justify-center"><Activity size={48} aria-hidden="true" /></div>
-          <h1 className="text-3xl font-black mb-2">Failed to load Championship</h1>
-          <p className="text-neutral-300 mb-6">{error?.message}</p>
+      <div className="bg-tarmac min-h-screen text-chalk font-sans flex items-center justify-center px-4">
+        <div className="pit-panel rounded-xs border-l-2 border-l-red-600 p-6 sm:p-8 text-center max-w-md w-full">
+          <div className="text-red-500 mb-4 flex justify-center"><Activity size={40} aria-hidden="true" /></div>
+          <h1 className="text-2xl sm:text-3xl font-black italic uppercase tracking-tight mb-2 pr-1">Failed to load Championship</h1>
+          <p className="text-neutral-300 text-sm mb-6">{error?.message}</p>
           <button
             type="button"
             onClick={() => {
               void refetch();
             }}
-            className="min-h-11 px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-md font-bold transition-colors"
+            className="min-h-11 px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black uppercase tracking-wider text-xs transition-colors"
           >
             Try Again
           </button>
@@ -455,29 +454,28 @@ const SimulatorPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-tarmac text-white font-sans relative" onKeyDown={onKeyDown}>
-      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 relative z-10 space-y-6">
+    <div className="min-h-screen bg-tarmac text-chalk font-sans" onKeyDown={onKeyDown}>
+      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 space-y-6">
         {/* TOP UNIFIED SIMULATOR COMMAND RIBBON + PROJECTED PODIUM DECK */}
-        <header className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+        <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6">
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-center">
             <div className="xl:col-span-6">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="pit-kicker text-emerald-400">CH-06 // WHAT-IF CHAMPIONSHIP CALCULATOR</span>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="pit-kicker text-red-400">WDC &amp; WCC SCENARIO ENGINE</span>
                 {hasPicks ? (
-                  <span className="bg-red-500/20 text-red-300 border border-red-500/50 px-2.5 py-0.5 rounded-sm text-[10px] font-mono font-black uppercase tracking-wider flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 bg-red-400 rounded-full" aria-hidden="true" />
+                  <span className="bg-red-600/20 text-red-300 border border-red-500/40 px-2.5 py-0.5 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 bg-red-500 rounded-none" aria-hidden="true" />
                     Simulated
                   </span>
                 ) : (
-                  <span className="bg-neutral-900 border border-white/10 text-neutral-300 px-2.5 py-0.5 rounded-sm text-[10px] font-mono font-black uppercase tracking-wider">
+                  <span className="bg-[#08090b] border border-white/15 text-neutral-300 px-2.5 py-0.5 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider">
                     Current
                   </span>
                 )}
               </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight flex items-center gap-3 italic text-chalk font-display uppercase">
-                <Calculator className="text-red-500 shrink-0" size={36} aria-hidden="true" />
-                <span>Championship Simulator</span>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight flex items-center gap-3 italic text-chalk font-display uppercase pr-1.5">
+                <Calculator className="text-red-500 shrink-0" size={34} aria-hidden="true" />
+                <span className="pr-1.5">Championship <span className="text-red-500">Simulator</span></span>
               </h1>
               <p className="text-neutral-300 mt-2 text-xs sm:text-sm font-medium max-w-2xl leading-relaxed">
                 Test what-if scenarios on the remaining rounds{remainingRaces.length > 0 && <> (R{remainingRaces[0].round}-R{remainingRaces[remainingRaces.length - 1].round})</>}. Pick a Grand Prix, set the podium and Sprint winner, and watch the championship standings recalculate in real time.
@@ -485,16 +483,16 @@ const SimulatorPage = () => {
             </div>
 
             {/* Promoted Projected Podium + Title Gap + Biggest Swing in Top Ribbon */}
-            <div className="xl:col-span-6 bg-neutral-950/85 border border-white/10 rounded-xl p-4">
-              <div className="mb-2.5 flex items-center justify-between gap-3">
+            <div className="xl:col-span-6 bg-[#08090b] border border-white/10 rounded-xs p-3.5 sm:p-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
                   Projected Podium
                 </span>
-                <div className="flex items-center gap-3 text-[11px] font-mono">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums">
                   <span className="text-neutral-400">
-                    Title gap: <strong className="text-white"><AnimatedNumber value={titleGap ?? 0} suffix=" PTS" /></strong>
+                    Title gap: <strong className="text-chalk"><AnimatedNumber value={titleGap ?? 0} suffix=" PTS" /></strong>
                   </span>
-                  <span className="text-neutral-600">|</span>
+                  <span className="text-neutral-600" aria-hidden="true">|</span>
                   <span className="text-neutral-400">
                     Biggest swing:{' '}
                     {biggestSwing ? (
@@ -506,32 +504,39 @@ const SimulatorPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 border border-white/10 rounded-xs divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] bg-[#0b0d10]">
                 {projectedPodium.map((d, i) => {
-                  const podiumTone =
+                  const posColor =
                     i === 0
-                      ? 'border-yellow-500/40 bg-yellow-500/5'
+                      ? 'text-amber-400'
                       : i === 1
-                        ? 'border-slate-400/30 bg-slate-400/5'
-                        : 'border-amber-700/40 bg-amber-700/5';
+                        ? 'text-neutral-300'
+                        : 'text-amber-600';
                   return (
                     <motion.div
                       key={driverKey(d)}
                       layout
-                      className={`relative overflow-hidden rounded-lg border ${podiumTone} p-2.5`}
+                      className="border-t-2 p-2.5 sm:p-3 flex flex-col justify-between"
+                      style={{ borderTopColor: getDriverColor(d.name, d.team) }}
                     >
-                      <span className="absolute right-2 top-2 text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
-                        P{i + 1}
-                      </span>
-                      <span className="block h-1 w-8 rounded-full" style={{ backgroundColor: getDriverColor(d.name, d.team) }} />
-                      <div className="mt-1.5 leading-tight pr-1.5 text-xs sm:text-sm font-black uppercase italic text-white">
-                        {d.name}
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-[10px] font-mono font-black uppercase tracking-widest tabular-nums ${posColor}`}>
+                            P{i + 1}
+                          </span>
+                          <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-500 truncate">
+                            {d.abbreviation || ''}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 leading-tight pr-2 text-xs sm:text-sm font-black uppercase italic text-chalk">
+                          {d.name}
+                        </div>
+                        <div className="mt-0.5 truncate text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                          {d.team}
+                        </div>
                       </div>
-                      <div className="truncate text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        {d.team}
-                      </div>
-                      <div className="mt-1.5 flex items-baseline gap-1">
-                        <AnimatedNumber value={d.points || 0} className="text-lg sm:text-xl font-black italic tracking-tighter text-white telemetry-readout pr-0.5" />
+                      <div className="mt-2 flex items-baseline gap-1 tabular-nums">
+                        <AnimatedNumber value={d.points || 0} className="text-lg sm:text-xl font-black font-mono italic tracking-tighter text-chalk telemetry-readout pr-1" />
                         <span className="text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400">pts</span>
                       </div>
                     </motion.div>
@@ -546,21 +551,20 @@ const SimulatorPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Column 1 (3 cols on 2xl, 4 on lg): Strategy Command Console */}
           <div className="lg:col-span-4 2xl:col-span-3">
-            <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-              <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-              <h2 className="text-xl font-black mb-5 flex items-center gap-2 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-white">
-                <FlaskConical className="text-red-500" size={20} aria-hidden="true" />
-                Strategy Command
+            <section className="pit-panel rounded-xs p-5 sm:p-6">
+              <h2 className="text-lg sm:text-xl font-black mb-5 flex items-center gap-2.5 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-chalk pr-1.5">
+                <span className="inline-block w-1.5 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
+                <span>Strategy Command</span>
               </h2>
 
-              <div className="space-y-4 relative z-10">
+              <div className="space-y-4">
                 <div className="flex flex-wrap gap-1.5">
                   <span className="w-full text-[10px] font-mono uppercase font-black text-neutral-400 tracking-widest mb-0.5">Quick Scenarios</span>
                   <button
                     type="button"
                     onClick={applyStandingOrder}
                     disabled={originalDrivers.length < 3}
-                    className="min-h-8 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/30 text-yellow-300 rounded-md transition-ui disabled:opacity-40"
+                    className="h-8 px-2.5 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] border border-white/15 hover:border-amber-400/50 text-amber-300 rounded-xs transition-colors disabled:opacity-40"
                   >
                     Current Order
                   </button>
@@ -568,7 +572,7 @@ const SimulatorPage = () => {
                     type="button"
                     onClick={applyChaos}
                     disabled={originalDrivers.length < 3}
-                    className="min-h-8 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 rounded-md transition-ui disabled:opacity-40"
+                    className="h-8 px-2.5 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] border border-white/15 hover:border-red-500/50 text-red-300 rounded-xs transition-colors disabled:opacity-40"
                   >
                     Podium Chaos
                   </button>
@@ -576,24 +580,24 @@ const SimulatorPage = () => {
                     type="button"
                     onClick={clearPodium}
                     disabled={!p1 && !p2 && !p3}
-                    className="min-h-8 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider bg-neutral-800/60 hover:bg-neutral-700/60 border border-white/10 text-neutral-300 rounded-md transition-ui disabled:opacity-40"
+                    className="h-8 px-2.5 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] border border-white/15 text-neutral-300 rounded-xs transition-colors disabled:opacity-40"
                   >
                     Clear Podium
                   </button>
                 </div>
 
                 {hasConflict && (
-                  <div role="alert" className="flex items-start gap-2 bg-orange-500/10 border border-orange-500/40 text-orange-300 text-xs font-bold px-3 py-2 rounded-md">
-                    <Crosshair size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <div role="alert" className="flex items-start gap-2 bg-[#08090b] border border-white/10 border-l-2 border-l-amber-400 text-amber-300 text-xs font-bold px-3 py-2.5 rounded-xs">
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-400" aria-hidden="true" />
                     <span>A driver cannot hold two podium spots: adjust the duplicate selection ({conflicts.join(', ')}).</span>
                   </div>
                 )}
 
-                <div className="relative group">
-                  <label htmlFor="sim-grand-prix" className="block text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between">
-                    <span className="flex items-center gap-1"><CalendarDays size={12} className="text-red-400" aria-hidden="true" /> Grand Prix</span>
+                <div>
+                  <label htmlFor="sim-grand-prix" className="text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><CalendarDays size={12} className="text-red-400 shrink-0" aria-hidden="true" /> Grand Prix</span>
                     {selectedRace && (
-                      <span className={selectedRace.is_sprint ? 'text-orange-400' : 'text-neutral-400'}>
+                      <span className={selectedRace.is_sprint ? 'text-amber-300' : 'text-neutral-400'}>
                         {selectedRace.is_sprint ? 'SPRINT WEEKEND' : 'CONVENTIONAL'}
                       </span>
                     )}
@@ -604,7 +608,7 @@ const SimulatorPage = () => {
                     value={selectedRound}
                     onChange={(e) => setSelectedRound(e.target.value === '' ? '' : Number(e.target.value))}
                     disabled={remainingRaces.length === 0}
-                    className="w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/50 rounded-lg p-3 text-xs sm:text-sm text-white font-bold focus:outline-hidden focus:border-red-400 transition-ui appearance-none disabled:opacity-50"
+                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none disabled:opacity-45 tabular-nums"
                   >
                     {remainingRaces.length === 0 && <option value="">{loading ? 'Loading calendar...' : 'No remaining rounds'}</option>}
                     {remainingRaces.map((r) => (
@@ -615,17 +619,17 @@ const SimulatorPage = () => {
                   </select>
                 </div>
 
-                <div className="relative group">
-                  <label htmlFor="sim-p1-winner" className="block text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between">
-                    <span className="flex items-center gap-1"><Trophy size={12} className="text-yellow-400" aria-hidden="true" /> P1 Winner</span>
-                    <span className="text-yellow-400">+25 PTS</span>
+                <div>
+                  <label htmlFor="sim-p1-winner" className="text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><Trophy size={12} className="text-amber-400 shrink-0" aria-hidden="true" /> P1 Winner</span>
+                    <span className="text-amber-300 tabular-nums">+25 PTS</span>
                   </label>
                   <select
                     id="sim-p1-winner"
                     aria-label="P1 Winner"
                     value={p1}
                     onChange={(e) => setP1(e.target.value)}
-                    className="relative w-full bg-neutral-950/90 border border-white/10 hover:border-yellow-500/50 rounded-lg p-3 text-xs sm:text-sm text-white font-bold focus:outline-hidden focus:border-yellow-400 transition-ui appearance-none"
+                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none"
                   >
                     <option value="">-- Select P1 --</option>
                     {originalDrivers.map((d) => (
@@ -636,17 +640,17 @@ const SimulatorPage = () => {
                   </select>
                 </div>
 
-                <div className="relative group">
-                  <label htmlFor="sim-p2-runnerup" className="block text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between">
-                    <span className="flex items-center gap-1"><Crosshair size={12} className="text-slate-300" aria-hidden="true" /> P2 Runner-up</span>
-                    <span className="text-slate-300">+18 PTS</span>
+                <div>
+                  <label htmlFor="sim-p2-runnerup" className="text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><span className="inline-block w-1.5 h-3 bg-neutral-300 shrink-0" aria-hidden="true" /> P2 Runner-up</span>
+                    <span className="text-neutral-300 tabular-nums">+18 PTS</span>
                   </label>
                   <select
                     id="sim-p2-runnerup"
                     aria-label="P2 Runner-up"
                     value={p2}
                     onChange={(e) => setP2(e.target.value)}
-                    className="relative w-full bg-neutral-950/90 border border-white/10 hover:border-slate-300/50 rounded-lg p-3 text-xs sm:text-sm text-white font-bold focus:outline-hidden focus:border-slate-300 transition-ui appearance-none"
+                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none"
                   >
                     <option value="">-- Select P2 --</option>
                     {originalDrivers.map((d) => (
@@ -657,17 +661,17 @@ const SimulatorPage = () => {
                   </select>
                 </div>
 
-                <div className="relative group">
-                  <label htmlFor="sim-p3-podium" className="block text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between">
-                    <span className="flex items-center gap-1"><Activity size={12} className="text-amber-400" aria-hidden="true" /> P3 Podium</span>
-                    <span className="text-amber-400">+15 PTS</span>
+                <div>
+                  <label htmlFor="sim-p3-podium" className="text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><Activity size={12} className="text-amber-500 shrink-0" aria-hidden="true" /> P3 Podium</span>
+                    <span className="text-amber-500 tabular-nums">+15 PTS</span>
                   </label>
                   <select
                     id="sim-p3-podium"
                     aria-label="P3 Podium"
                     value={p3}
                     onChange={(e) => setP3(e.target.value)}
-                    className="relative w-full bg-neutral-950/90 border border-white/10 hover:border-amber-500/50 rounded-lg p-3 text-xs sm:text-sm text-white font-bold focus:outline-hidden focus:border-amber-500 transition-ui appearance-none"
+                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none"
                   >
                     <option value="">-- Select P3 --</option>
                     {originalDrivers.map((d) => (
@@ -678,10 +682,10 @@ const SimulatorPage = () => {
                   </select>
                 </div>
 
-                <div className="relative group">
-                  <label htmlFor="sim-sprint-winner" className="block text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between">
-                    <span className="flex items-center gap-1"><Timer size={12} className={isSprintWeekend ? 'text-cyan-400' : 'text-neutral-500'} aria-hidden="true" /> Sprint Winner</span>
-                    {isSprintWeekend ? <span className="text-cyan-400">+8 PTS</span> : <span className="text-neutral-500">NO SPRINT</span>}
+                <div>
+                  <label htmlFor="sim-sprint-winner" className="text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><Timer size={12} className={isSprintWeekend ? 'text-cyan-400 shrink-0' : 'text-neutral-500 shrink-0'} aria-hidden="true" /> Sprint Winner</span>
+                    {isSprintWeekend ? <span className="text-cyan-300 tabular-nums">+8 PTS</span> : <span className="text-neutral-500">NO SPRINT</span>}
                   </label>
                   <select
                     id="sim-sprint-winner"
@@ -689,7 +693,7 @@ const SimulatorPage = () => {
                     value={sprintWinner}
                     onChange={(e) => setSprintWinner(e.target.value)}
                     disabled={!isSprintWeekend}
-                    className="relative w-full bg-neutral-950/90 border border-white/10 hover:border-cyan-500/50 rounded-lg p-3 text-xs sm:text-sm text-white font-bold focus:outline-hidden focus:border-cyan-500 transition-ui appearance-none disabled:opacity-50"
+                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none disabled:opacity-45"
                   >
                     <option value="">-- Select Sprint Winner --</option>
                     {originalDrivers.map((d) => (
@@ -699,7 +703,7 @@ const SimulatorPage = () => {
                     ))}
                   </select>
                   {!isSprintWeekend && (
-                    <p className="mt-1.5 text-[10px] text-neutral-400 font-bold uppercase tracking-widest">
+                    <p className="mt-1.5 text-[10px] text-neutral-400 font-mono font-bold uppercase tracking-wider">
                       This Grand Prix has no Sprint session: sprint points do not apply.
                     </p>
                   )}
@@ -721,7 +725,7 @@ const SimulatorPage = () => {
                         return (
                           <div
                             key={`pick-${s.slot}`}
-                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-neutral-950/90 border border-white/10 text-[11px] font-mono text-chalk"
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xs bg-[#08090b] border border-white/15 text-[11px] font-mono text-chalk"
                           >
                             <DriverPortrait
                               codeOrName={drv.abbreviation || drv.name}
@@ -729,10 +733,10 @@ const SimulatorPage = () => {
                               teamColor={drvColor}
                               variant="avatar"
                               decorative
-                              className="w-6 h-6 shrink-0 ring-1 ring-white/15"
+                              className="w-6 h-6 shrink-0"
                             />
                             <span className="font-black text-neutral-400">{s.slot}</span>
-                            <span className="font-bold text-white">{drv.name?.split(' ').pop() || drv.name}</span>
+                            <span className="font-bold text-chalk">{drv.name?.split(' ').pop() || drv.name}</span>
                           </div>
                         );
                       })}
@@ -742,7 +746,7 @@ const SimulatorPage = () => {
                 <div className="pt-3 border-t border-white/10">
                   <div className="flex items-center justify-between mb-2.5 text-[10px] font-mono font-black uppercase tracking-widest">
                     <span className="text-neutral-400">Scenario Impact</span>
-                    <span className={hasPicks ? 'text-purple-300' : 'text-neutral-500'}>
+                    <span className={hasPicks ? 'text-chalk tabular-nums' : 'text-neutral-500'}>
                       {hasPicks ? <AnimatedNumber value={appliedPoints} prefix="+" suffix=" pts awarded" /> : 'No picks yet'}
                     </span>
                   </div>
@@ -753,7 +757,7 @@ const SimulatorPage = () => {
                       onClick={runSimulation}
                       disabled={hasConflict || loading}
                       title="Recalculate the standings (or press Enter)"
-                      className="flex-1 bg-linear-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-black py-3 rounded-lg transition-ui flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs border border-red-400/30 disabled:opacity-50"
+                      className="flex-1 h-10 bg-red-600 hover:bg-red-500 text-white font-mono font-black rounded-xs transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs disabled:opacity-50"
                     >
                       <Calculator size={15} aria-hidden="true" /> Compute
                     </button>
@@ -761,7 +765,7 @@ const SimulatorPage = () => {
                       type="button"
                       onClick={reset}
                       disabled={!hasPicks && drivers.length === originalDrivers.length}
-                      className="px-4 bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-3 rounded-lg transition-ui flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs border border-white/10 disabled:opacity-40"
+                      className="h-10 px-4 bg-[#08090b] hover:bg-white/[0.06] text-chalk font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs border border-white/15 disabled:opacity-40"
                     >
                       <RefreshCw size={14} aria-hidden="true" /> Reset
                     </button>
@@ -773,29 +777,28 @@ const SimulatorPage = () => {
 
           {/* Column 2 (5 cols on 2xl, 8 on lg): Predicted Standings Tower */}
           <div className="lg:col-span-8 2xl:col-span-5">
-            <section className="pit-panel rounded-2xl p-5 sm:p-6 flex flex-col h-full relative overflow-hidden">
-              <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+            <section className="pit-panel rounded-xs p-4 sm:p-6 flex flex-col h-full">
               <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-4 mb-5 gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-xl font-black flex items-center gap-2.5 italic uppercase tracking-tight text-white">
-                    <Activity className="text-red-500" size={22} aria-hidden="true" />
-                    Predicted Standings
+                  <h2 className="text-lg sm:text-xl font-black flex items-center gap-2.5 italic uppercase tracking-tight text-chalk pr-1.5">
+                    <span className="inline-block w-1.5 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
+                    <span>Predicted Standings</span>
                   </h2>
                   {selectedRace && (
-                    <span className="bg-neutral-900 border border-white/10 text-neutral-300 px-2.5 py-0.5 rounded-sm text-[10px] font-mono font-black">
+                    <span className="bg-[#08090b] border border-white/15 text-neutral-300 px-2.5 py-0.5 rounded-xs text-[10px] font-mono font-black tabular-nums">
                       R{selectedRace.round} {selectedRace.name}
                     </span>
                   )}
                 </div>
 
-                <div role="tablist" aria-label="Standings view" className="flex bg-neutral-950 border border-white/10 rounded-lg p-1">
+                <div role="tablist" aria-label="Standings view" className="flex bg-[#08090b] border border-white/15 rounded-xs p-0.5">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={viewMode === 'drivers'}
                     onClick={() => setViewMode('drivers')}
-                    className={`min-h-8 px-3 py-1 text-xs font-mono font-bold rounded-md transition-ui flex items-center justify-center gap-1.5 ${
-                      viewMode === 'drivers' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white'
+                    className={`min-h-8 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
+                      viewMode === 'drivers' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk'
                     }`}
                   >
                     <Flag size={13} aria-hidden="true" /> Drivers
@@ -805,8 +808,8 @@ const SimulatorPage = () => {
                     role="tab"
                     aria-selected={viewMode === 'constructors'}
                     onClick={() => setViewMode('constructors')}
-                    className={`min-h-8 px-3 py-1 text-xs font-mono font-bold rounded-md transition-ui flex items-center justify-center gap-1.5 ${
-                      viewMode === 'constructors' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white'
+                    className={`min-h-8 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
+                      viewMode === 'constructors' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk'
                     }`}
                   >
                     <Users size={13} aria-hidden="true" /> Constructors
@@ -815,21 +818,21 @@ const SimulatorPage = () => {
               </div>
 
               {loading ? (
-                <div className="space-y-3 motion-safe:animate-pulse flex-1">
+                <div className="space-y-2 motion-safe:animate-pulse flex-1">
                   {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <div key={i} className="h-16 bg-neutral-800/50 rounded-lg w-full border border-white/5" />
+                    <div key={i} className="h-14 bg-[#08090b] rounded-xs w-full border border-white/10" />
                   ))}
                 </div>
               ) : drivers.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center py-16">
-                  <Activity size={48} className="text-neutral-600 mb-4" aria-hidden="true" />
+                  <Activity size={40} className="text-neutral-600 mb-3" aria-hidden="true" />
                   <h3 className="text-xl font-black text-neutral-300 mb-2">No standings data yet</h3>
                   <p className="text-sm text-neutral-400 max-w-sm">Standings will appear here once championship results are available.</p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2.5 flex-1" role="region" aria-live="polite" aria-label="Simulated championship standings">
+                <div className="flex flex-col gap-3 flex-1" role="region" aria-live="polite" aria-label="Simulated championship standings">
                   {viewMode === 'drivers' && (
-                    <motion.div layout className="flex flex-col gap-2.5">
+                    <motion.div layout className="border border-white/10 rounded-xs overflow-hidden divide-y divide-white/[0.07] bg-[#08090b]">
                       {drivers.slice(0, 10).map((d) => {
                         const original = originalDrivers.find((o) => driverKey(o) === driverKey(d));
                         const posChange = (original?.position || 0) - (d.position || 0);
@@ -841,23 +844,22 @@ const SimulatorPage = () => {
                           <motion.div
                             layout
                             key={driverKey(d)}
-                            initial={{ opacity: 0, y: 10 }}
+                            initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ layout: { type: 'spring', stiffness: 420, damping: 38 }, duration: 0.25 }}
-                            className={`group relative bg-neutral-950/85 border ${
-                              ptsGained > 0 ? 'border-red-500/40 bg-red-950/30' : 'border-white/10 hover:border-white/20'
-                            } rounded-xl p-3 flex items-center gap-3.5 transition-colors overflow-hidden`}
+                            transition={{ layout: { type: 'spring', stiffness: 420, damping: 38 }, duration: 0.2 }}
+                            style={{ borderLeftColor: teamColor }}
+                            className={`border-l-2 px-2.5 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3 transition-colors ${
+                              ptsGained > 0 ? 'bg-emerald-500/[0.06] hover:bg-emerald-500/[0.09]' : 'hover:bg-white/[0.03]'
+                            }`}
                           >
-                            <div className="absolute left-0 top-0 bottom-0 w-1.5" style={{ backgroundColor: teamColor }} />
-
-                            <div className="flex items-center gap-2 w-14 ml-2 shrink-0">
-                              <span className="text-xl font-black font-mono italic text-white telemetry-readout">{d.position}</span>
+                            <div className="flex items-center gap-1 sm:gap-2 w-10 sm:w-14 shrink-0 tabular-nums">
+                              <span className="text-lg sm:text-xl font-black font-mono italic text-chalk telemetry-readout pr-1">{d.position}</span>
                               {posChange > 0 ? (
-                                <span className="text-green-400 font-bold text-[10px] flex items-center bg-green-500/20 px-1 py-0.5 rounded-sm border border-green-500/40">
+                                <span className="text-emerald-400 font-mono font-bold text-[10px] flex items-center gap-0.5 bg-emerald-500/15 px-1 py-0.5 rounded-xs border border-emerald-500/35">
                                   <ArrowUp size={10} strokeWidth={3} aria-hidden="true" /> {posChange}
                                 </span>
                               ) : posChange < 0 ? (
-                                <span className="text-red-400 font-bold text-[10px] flex items-center bg-red-500/20 px-1 py-0.5 rounded-sm border border-red-500/40">
+                                <span className="text-red-400 font-mono font-bold text-[10px] flex items-center gap-0.5 bg-red-500/15 px-1 py-0.5 rounded-xs border border-red-500/35">
                                   <ArrowDown size={10} strokeWidth={3} aria-hidden="true" /> {Math.abs(posChange)}
                                 </span>
                               ) : (
@@ -870,29 +872,29 @@ const SimulatorPage = () => {
                               name={d.name}
                               teamColor={teamColor}
                               variant="avatar"
-                              className="w-9 h-9 shrink-0 ring-1 ring-white/15"
+                              className="hidden sm:flex w-9 h-9 shrink-0"
                             />
 
                             <div className="flex-1 min-w-0">
-                              <h3 className="text-sm sm:text-base font-black uppercase italic text-white flex items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-black uppercase italic text-chalk flex items-center gap-2 min-w-0">
                                 <span className="truncate pr-1.5">{d.name}</span>
                                 {teamLogo && <img src={teamLogo} alt={d.team} width={16} height={16} className={`h-3.5 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(d.team)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
                                 <span className="truncate">{d.team}</span>
-                                {d.wins ? <span className="text-yellow-400">· {d.wins}W</span> : null}
-                                {d.podiums ? <span className="text-neutral-400">· {d.podiums}P</span> : null}
+                                {d.wins ? <span className="text-amber-400 shrink-0 tabular-nums">· {d.wins}W</span> : null}
+                                {d.podiums ? <span className="text-neutral-400 shrink-0 tabular-nums">· {d.podiums}P</span> : null}
                               </div>
                             </div>
 
-                            <div className="text-right flex items-center gap-2.5 shrink-0">
+                            <div className="text-right flex items-center gap-2 sm:gap-2.5 shrink-0 tabular-nums">
                               {ptsGained > 0 && (
-                                <span className="inline-block bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-sm text-xs font-mono font-black">
+                                <span className="inline-block bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 px-1.5 sm:px-2 py-0.5 rounded-xs text-xs font-mono font-black">
                                   +{ptsGained}
                                 </span>
                               )}
-                              <div className="min-w-16 text-right">
-                                <span className="text-2xl font-black font-mono italic tracking-tighter text-white telemetry-readout pr-0.5">
+                              <div className="min-w-12 sm:min-w-16 text-right">
+                                <span className="text-xl sm:text-2xl font-black font-mono italic tracking-tighter text-chalk telemetry-readout pr-1">
                                   <AnimatedNumber value={d.points || 0} />
                                 </span>
                                 <span className="block text-[9px] text-neutral-400 font-mono font-black tracking-widest uppercase -mt-1">PTS</span>
@@ -905,7 +907,7 @@ const SimulatorPage = () => {
                   )}
 
                   {viewMode === 'constructors' && (
-                    <motion.div layout className="flex flex-col gap-2.5">
+                    <motion.div layout className="border border-white/10 rounded-xs overflow-hidden divide-y divide-white/[0.07] bg-[#08090b]">
                       {simulatedConstructors.map((team) => {
                         const original = originalConstructors.find((o) => o.id === team.id);
                         const posChange = (original?.position || 0) - (team.position || 0);
@@ -917,23 +919,22 @@ const SimulatorPage = () => {
                           <motion.div
                             layout
                             key={team.id}
-                            initial={{ opacity: 0, y: 10 }}
+                            initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ layout: { type: 'spring', stiffness: 420, damping: 38 }, duration: 0.25 }}
-                            className={`group relative bg-neutral-950/85 border ${
-                              ptsGained > 0 ? 'border-red-500/40 bg-red-950/30' : 'border-white/10 hover:border-white/20'
-                            } rounded-xl p-3 flex items-center gap-3.5 transition-colors overflow-hidden`}
+                            transition={{ layout: { type: 'spring', stiffness: 420, damping: 38 }, duration: 0.2 }}
+                            style={{ borderLeftColor: teamColor }}
+                            className={`border-l-2 px-2.5 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3 transition-colors ${
+                              ptsGained > 0 ? 'bg-emerald-500/[0.06] hover:bg-emerald-500/[0.09]' : 'hover:bg-white/[0.03]'
+                            }`}
                           >
-                            <div className="absolute left-0 top-0 bottom-0 w-1.5" style={{ backgroundColor: teamColor }} />
-
-                            <div className="flex items-center gap-2 w-14 ml-2 shrink-0">
-                              <span className="text-xl font-black font-mono italic text-white telemetry-readout pr-0.5">{team.position}</span>
+                            <div className="flex items-center gap-1 sm:gap-2 w-10 sm:w-14 shrink-0 tabular-nums">
+                              <span className="text-lg sm:text-xl font-black font-mono italic text-chalk telemetry-readout pr-1">{team.position}</span>
                               {posChange > 0 ? (
-                                <span className="text-green-400 font-bold text-[10px] flex items-center bg-green-500/20 px-1 py-0.5 rounded-sm border border-green-500/40">
+                                <span className="text-emerald-400 font-mono font-bold text-[10px] flex items-center gap-0.5 bg-emerald-500/15 px-1 py-0.5 rounded-xs border border-emerald-500/35">
                                   <ArrowUp size={10} strokeWidth={3} aria-hidden="true" /> {posChange}
                                 </span>
                               ) : posChange < 0 ? (
-                                <span className="text-red-400 font-bold text-[10px] flex items-center bg-red-500/20 px-1 py-0.5 rounded-sm border border-red-500/40">
+                                <span className="text-red-400 font-mono font-bold text-[10px] flex items-center gap-0.5 bg-red-500/15 px-1 py-0.5 rounded-xs border border-red-500/35">
                                   <ArrowDown size={10} strokeWidth={3} aria-hidden="true" /> {Math.abs(posChange)}
                                 </span>
                               ) : (
@@ -942,14 +943,14 @@ const SimulatorPage = () => {
                             </div>
 
                             <div className="flex-1 min-w-0">
-                              <h3 className="text-sm sm:text-base font-black uppercase italic text-white flex items-center gap-2 min-w-0">
+                              <h3 className="text-sm sm:text-base font-black uppercase italic text-chalk flex items-center gap-2 min-w-0">
                                 <span className="truncate pr-1.5">{team.name}</span>
                                 {logo && <img src={logo} alt={team.name} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(team.name)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
                                 <span className="truncate">{team.driverLastNames.join(' / ')}</span>
-                                {team.wins > 0 ? <span className="text-yellow-400 shrink-0">· {team.wins}W</span> : null}
-                                {team.podiums > 0 ? <span className="text-neutral-400 shrink-0">· {team.podiums}P</span> : null}
+                                {team.wins > 0 ? <span className="text-amber-400 shrink-0 tabular-nums">· {team.wins}W</span> : null}
+                                {team.podiums > 0 ? <span className="text-neutral-400 shrink-0 tabular-nums">· {team.podiums}P</span> : null}
                               </div>
                             </div>
 
@@ -959,14 +960,14 @@ const SimulatorPage = () => {
                               imgClassName="h-6 w-full object-contain"
                             />
 
-                            <div className="text-right flex items-center gap-2.5 shrink-0">
+                            <div className="text-right flex items-center gap-2 sm:gap-2.5 shrink-0 tabular-nums">
                               {ptsGained > 0 && (
-                                <span className="inline-block bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-sm text-xs font-mono font-black">
+                                <span className="inline-block bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 px-1.5 sm:px-2 py-0.5 rounded-xs text-xs font-mono font-black">
                                   +{formatPoints(ptsGained)}
                                 </span>
                               )}
-                              <div className="min-w-16 text-right">
-                                <span className="text-2xl font-black font-mono italic tracking-tighter text-white telemetry-readout pr-0.5">
+                              <div className="min-w-12 sm:min-w-16 text-right">
+                                <span className="text-xl sm:text-2xl font-black font-mono italic tracking-tighter text-chalk telemetry-readout pr-1">
                                   <AnimatedNumber value={team.points || 0} />
                                 </span>
                                 <span className="block text-[9px] text-neutral-400 font-mono font-black tracking-widest uppercase -mt-1">PTS</span>
@@ -989,22 +990,22 @@ const SimulatorPage = () => {
           </div>
 
           {/* Column 3 (4 cols on 2xl, 12 on lg): Mathematical Title Fight Contention & Run-In Calendar */}
-          <div className="lg:col-span-12 2xl:col-span-4 space-y-6">
-            <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-              <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-              <h2 className="text-xl font-black mb-4 flex items-center gap-2 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-white">
-                <Crown className="text-yellow-400" size={20} aria-hidden="true" />
-                Title Fight
+          <div className="lg:col-span-12 2xl:col-span-4 grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-1 gap-6 items-start">
+            <section className="pit-panel rounded-xs p-5 sm:p-6">
+              <h2 className="text-lg sm:text-xl font-black mb-4 flex items-center gap-2.5 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-chalk pr-1.5">
+                <span className="inline-block w-1.5 h-5 bg-amber-400 -skew-x-12 shrink-0" aria-hidden="true" />
+                <Crown className="text-amber-400 shrink-0" size={18} aria-hidden="true" />
+                <span>Title Fight</span>
               </h2>
 
               {maxPointsInfo ? (
-                <div className="space-y-4 relative z-10">
-                  <div className="flex items-center justify-between bg-neutral-950/85 border border-white/10 rounded-xl px-4 py-3">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3 bg-[#08090b] border border-white/10 rounded-xs px-4 py-3">
                     <div>
                       <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">Max Possible Points</span>
-                      <span className="text-2xl font-black font-mono italic text-white telemetry-readout">+{maxPointsInfo.available}</span>
+                      <span className="text-2xl font-black font-mono italic text-chalk telemetry-readout tabular-nums pr-1.5">+{maxPointsInfo.available}</span>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right tabular-nums">
                       <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">{remainingRaces.length} rounds left</span>
                       <span className="text-xs font-bold text-neutral-300">
                         {maxPointsInfo.sprintRounds > 0
@@ -1014,26 +1015,26 @@ const SimulatorPage = () => {
                     </div>
                   </div>
 
-                  <p className="text-xs font-bold text-neutral-300 leading-relaxed">
+                  <p className="text-xs font-bold text-neutral-300 leading-relaxed tabular-nums">
                     {maxPointsInfo.clinched ? (
                       <>{maxPointsInfo.leaderName} has clinched the title: even a maximum-score rival cannot catch {maxPointsInfo.leaderPoints} PTS.</>
                     ) : (
-                      <>Title fight mathematically open: <span className="text-white">{maxPointsInfo.inContention} drivers</span> can still win. Leader <span className="text-white">{maxPointsInfo.leaderName}</span> is +{maxPointsInfo.gapToSecond} ahead with {maxPointsInfo.available} pts on the table.</>
+                      <>Title fight mathematically open: <span className="text-chalk">{maxPointsInfo.inContention} drivers</span> can still win. Leader <span className="text-chalk">{maxPointsInfo.leaderName}</span> is +{maxPointsInfo.gapToSecond} ahead with {maxPointsInfo.available} pts on the table.</>
                     )}
                   </p>
 
-                  <div className="space-y-2">
+                  <div className="border border-white/10 rounded-xs divide-y divide-white/[0.07] bg-[#08090b]">
                     {maxPointsInfo.contenders.map((c, i) => {
                       const progress = maxPointsInfo.leaderPoints > 0 ? (c.maxPossible / maxPointsInfo.leaderPoints) * 100 : 0;
                       return (
-                        <div key={c.id} className="flex items-center gap-3 bg-neutral-950/80 border border-white/10 rounded-lg px-3 py-2">
-                          <span className="w-4 text-center text-xs font-mono font-black text-neutral-400">{i + 1}</span>
-                          <span className="w-1 h-6 rounded-full" style={{ backgroundColor: getDriverColor(c.name, c.team) }} />
+                        <div key={c.id} className="flex items-center gap-3 px-3 py-2">
+                          <span className="w-4 text-center text-xs font-mono font-black text-neutral-400 tabular-nums shrink-0">{i + 1}</span>
+                          <span className="w-[3px] h-6 rounded-none shrink-0" style={{ backgroundColor: getDriverColor(c.name, c.team) }} />
                           <div className="flex-1 min-w-0">
-                            <span className="block text-xs font-black uppercase italic truncate pr-1 text-white">{c.name}</span>
-                            <div className="mt-1 h-1 bg-neutral-800 rounded-full overflow-hidden">
+                            <span className="block text-xs font-black uppercase italic truncate pr-1.5 text-chalk">{c.name}</span>
+                            <div className="mt-1.5 h-1 bg-neutral-800 rounded-none overflow-hidden">
                               <div
-                                className="h-full rounded-full transition-[width] duration-500 ease-out"
+                                className="h-full rounded-none transition-[width] duration-500 ease-out"
                                 style={{
                                   width: `${Math.min(progress, 100)}%`,
                                   backgroundColor: c.eliminated ? '#525252' : getDriverColor(c.name, c.team),
@@ -1041,16 +1042,16 @@ const SimulatorPage = () => {
                               />
                             </div>
                           </div>
-                          <div className="text-right">
-                            <AnimatedNumber value={c.points} className="block text-xs font-black font-mono text-white telemetry-readout" />
+                          <div className="text-right tabular-nums shrink-0">
+                            <AnimatedNumber value={c.points} className="block text-xs font-black font-mono text-chalk telemetry-readout" />
                             <span className="block text-[10px] font-mono font-bold text-neutral-400 uppercase">max {c.maxPossible}</span>
                           </div>
                           <span
                             title={c.eliminated ? 'Eliminated from title contention' : 'Still mathematically in title contention'}
-                            className={`text-[10px] font-mono font-black uppercase tracking-widest px-2 py-0.5 rounded-sm border ${
+                            className={`text-[10px] font-mono font-black uppercase tracking-widest px-2 py-0.5 rounded-xs border shrink-0 ${
                               c.eliminated
                                 ? 'text-neutral-400 border-neutral-700 bg-neutral-900'
-                                : 'text-green-400 border-green-500/40 bg-green-500/10'
+                                : 'text-emerald-400 border-emerald-500/35 bg-emerald-500/15'
                             }`}
                           >
                             {c.eliminated ? 'OUT' : 'IN'}
@@ -1061,45 +1062,46 @@ const SimulatorPage = () => {
                   </div>
                 </div>
               ) : (
-                <p className="text-neutral-400 text-xs font-bold tracking-normal relative z-10">Waiting for standings &amp; calendar...</p>
+                <p className="text-neutral-400 text-xs font-bold tracking-normal">Waiting for standings &amp; calendar...</p>
               )}
             </section>
 
             {remainingRaces.length > 0 && (
-              <section className="pit-panel rounded-2xl p-5 relative overflow-hidden">
-                <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-xs font-mono font-black uppercase tracking-widest text-neutral-200">
-                    <CalendarDays size={14} className="text-red-500" aria-hidden="true" /> Run-in
-                  </span>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+              <section className="pit-panel rounded-xs p-5 sm:p-6">
+                <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+                  <h2 className="text-lg sm:text-xl font-black flex items-center gap-2.5 uppercase tracking-tight italic text-chalk pr-1.5">
+                    <span className="inline-block w-1.5 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
+                    <span>Run-in</span>
+                  </h2>
+                  <span className="font-mono text-[10px] font-black uppercase tracking-widest text-neutral-400 tabular-nums flex items-center gap-1.5">
+                    <CalendarDays size={12} className="text-red-400 shrink-0" aria-hidden="true" />
                     {remainingRaces.length} rounds left
                   </span>
                 </div>
-                <ol className="flex flex-col gap-1.5 max-h-[320px] overflow-y-auto pr-1">
+                <ol className="border border-white/10 rounded-xs divide-y divide-white/[0.07] bg-[#08090b] max-h-[340px] overflow-y-auto">
                   {remainingRaces.map((r) => {
                     const isSelectedRound = Number(r.round) === selectedRound;
                     return (
                       <li
                         key={`runin-${r.round}`}
-                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
+                        className={`flex items-center gap-2.5 px-3 py-2 border-l-2 transition-colors ${
                           isSelectedRound
-                            ? 'border-red-500/40 bg-red-500/10'
-                            : 'border-white/10 bg-neutral-950/60'
+                            ? 'border-l-red-600 bg-white/[0.05]'
+                            : 'border-l-transparent hover:bg-white/[0.03]'
                         }`}
                       >
-                        <span className={`w-7 shrink-0 font-mono text-[10px] font-black ${isSelectedRound ? 'text-red-400' : 'text-neutral-400'}`}>
+                        <span className={`w-7 shrink-0 font-mono text-[10px] font-black tabular-nums ${isSelectedRound ? 'text-red-400' : 'text-neutral-400'}`}>
                           R{r.round}
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-neutral-200">
+                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-chalk">
                           {r.name}
                         </span>
                         {r.is_sprint && (
-                          <span className="shrink-0 rounded-xs border border-orange-500/40 bg-orange-500/10 px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-wider text-orange-300">
+                          <span className="shrink-0 rounded-xs border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-wider text-amber-300">
                             Sprint
                           </span>
                         )}
-                        <span className="shrink-0 font-mono text-[10px] font-bold text-neutral-400">
+                        <span className="shrink-0 font-mono text-[10px] font-bold text-neutral-400 tabular-nums">
                           {formatRaceDay(r.date, { month: 'short', day: 'numeric' })}
                         </span>
                       </li>

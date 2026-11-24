@@ -666,7 +666,7 @@ export default function TeamRadioSection({
               onClick={() => handleSessionChange('previous')}
               className={`min-h-8 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${
                 sessionFilter === 'previous'
-                  ? 'bg-neutral-800 text-white'
+                  ? 'bg-red-600 text-white'
                   : 'text-neutral-400 hover:text-white'
               }`}
             >

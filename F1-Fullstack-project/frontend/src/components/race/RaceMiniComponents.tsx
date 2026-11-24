@@ -32,25 +32,41 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
 
   return (
     <div
-      className="pit-panel rounded-xs border-l-2 p-4 sm:p-5 h-full hover:border-white/25 transition-colors group relative overflow-hidden flex flex-col justify-between"
+      className="pit-panel rounded-xs border-l-2 px-4 py-3.5 sm:px-5 sm:py-4 h-full hover:border-white/25 transition-colors group relative overflow-hidden"
       style={{ borderLeftColor: accentColor }}
     >
-      <div className="flex items-center justify-between gap-2 text-neutral-400">
-        <span className="text-[10px] font-mono font-black uppercase tracking-[0.18em]">
-          {title}
-        </span>
-        <span className="text-neutral-400 group-hover:text-red-400 transition-colors shrink-0">
-          {icon}
-        </span>
-      </div>
-
       {data && data.full_name ? (
-        <div className="mt-3 space-y-2.5">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0 flex-1">
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute right-1.5 sm:right-2.5 bottom-0 w-[106px] h-[106px] sm:w-[118px] sm:h-[118px] flex items-end justify-end"
+          >
+            <DriverPortrait
+              codeOrName={data.full_name}
+              name={data.full_name}
+              teamColor={accentColor}
+              variant="cutout"
+              pose="headshot"
+              decorative
+              className="w-full h-full"
+              imgClassName="w-full h-full object-contain object-bottom"
+            />
+          </div>
+
+          <div className="relative z-10 pr-24 sm:pr-28 flex flex-col justify-between h-full min-h-[108px] gap-2">
+            <div className="flex items-center gap-1.5 text-neutral-400">
+              <span className="shrink-0" style={{ color: accentColor }}>
+                {icon}
+              </span>
+              <span className="text-[10px] font-mono font-black uppercase tracking-[0.18em]">
+                {title}
+              </span>
+            </div>
+
+            <div className="min-w-0">
               <Link
                 to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`}
-                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-snug hover:text-red-400 transition-colors block truncate"
+                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-tight hover:text-red-400 transition-colors block truncate font-display"
               >
                 {data.full_name}
               </Link>
@@ -84,47 +100,40 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
               )}
             </div>
 
-            <div className="relative w-16 h-20 sm:w-20 sm:h-24 shrink-0 overflow-hidden flex items-end justify-center rounded-xs bg-[#08090b] border border-white/10">
-              <DriverPortrait
-                codeOrName={data.full_name}
-                name={data.full_name}
-                teamColor={accentColor}
-                variant="cutout"
-                className="relative z-10 w-full h-full"
-                imgClassName="w-full h-full object-contain object-top"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-5 z-20 bg-linear-to-t from-[#08090b]/90 to-transparent"
-              />
-            </div>
-          </div>
-
-          {(primaryReadout || data.lap_number) && (
-            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-              {title === 'Fastest Lap' && data.lap_number ? (
-                <>
-                  <span className="font-mono text-[11px] font-black uppercase tracking-wider text-purple-300 bg-purple-500/15 border border-purple-500/35 px-2 py-0.5 rounded-xs telemetry-readout">
+            {(primaryReadout || data.lap_number) && (
+              <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+                {primaryReadout && (
+                  <span
+                    className={`font-mono text-sm sm:text-base font-black tabular-nums telemetry-readout ${
+                      title === 'Fastest Lap' ? 'text-purple-300' : 'text-white'
+                    }`}
+                  >
+                    {primaryReadout}
+                  </span>
+                )}
+                {title === 'Fastest Lap' && data.lap_number && (
+                  <span className="font-mono text-[10px] font-black uppercase tracking-wider text-purple-300 bg-purple-500/15 border border-purple-500/35 px-1.5 py-0.5 rounded-xs telemetry-readout">
                     Lap {data.lap_number}
                   </span>
-                  {primaryReadout && (
-                    <span className="font-mono text-sm sm:text-base font-black text-white telemetry-readout">
-                      {primaryReadout}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="font-mono text-sm sm:text-base font-black text-neutral-200 telemetry-readout">
-                  {primaryReadout}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+              </div>
+            )}
+          </div>
+        </>
       ) : (
-        <p className="mt-4 text-neutral-400 text-xs font-mono">
-          {fallbackText || 'Race not run yet.'}
-        </p>
+        <div className="flex flex-col justify-between h-full">
+          <div className="flex items-center gap-1.5 text-neutral-400">
+            <span className="shrink-0" style={{ color: accentColor }}>
+              {icon}
+            </span>
+            <span className="text-[10px] font-mono font-black uppercase tracking-[0.18em]">
+              {title}
+            </span>
+          </div>
+          <p className="mt-3 text-neutral-400 text-xs font-mono">
+            {fallbackText || 'Race not run yet.'}
+          </p>
+        </div>
       )}
     </div>
   );

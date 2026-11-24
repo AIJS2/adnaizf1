@@ -83,10 +83,7 @@ export function DriverPortrait({
     return (
       <div
         aria-hidden="true"
-        className={`flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#0b0d10]/85 select-none ${className}`}
-        style={{
-          backgroundImage: `radial-gradient(circle at 50% 35%, ${teamColor}26, transparent 70%)`,
-        }}
+        className={`flex flex-col items-center justify-center rounded-xs border border-white/10 bg-[#08090b] select-none ${className}`}
       >
         <span
           className="text-3xl sm:text-4xl font-black italic tracking-tighter"

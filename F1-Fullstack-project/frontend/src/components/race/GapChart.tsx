@@ -35,7 +35,7 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
           icon={LineChartIcon}
           title={EMPTY_TABLE_MESSAGES.charts.title}
           description="Gap-to-leader data is generated once lap times have been recorded for this session."
-          className="min-h-[400px] rounded-lg border border-neutral-800 bg-neutral-900/30"
+          className="min-h-[360px] rounded-xs border border-white/10 bg-[#08090b]"
         />
       </div>
     );
@@ -71,10 +71,10 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
             type="button"
             aria-pressed={zoomFront}
             onClick={() => setZoomFront(!zoomFront)}
-            className={`min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 border ${
+            className={`h-9 px-3 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors flex items-center gap-2 border cursor-pointer ${
               zoomFront
-                ? 'bg-orange-900/40 text-orange-300 border-orange-500/30'
-                : 'bg-neutral-800 text-neutral-300 border-neutral-700'
+                ? 'bg-red-600 text-white border-red-500'
+                : 'bg-[#08090b] text-neutral-200 border-white/15 hover:border-white/30 hover:text-white'
             }`}
             title="Cap the gap at +30s to focus on the battle for the podium"
           >
@@ -90,25 +90,25 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
               </>
             )}
           </button>
-          <div className="w-px h-6 bg-neutral-800 mx-1 hidden sm:block" aria-hidden="true" />
+          <div className="w-px h-6 bg-white/10 mx-1 hidden sm:block" aria-hidden="true" />
           <button
             type="button"
             onClick={selectTop5}
-            className="min-h-9 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-200 transition-colors"
+            className="h-9 px-3 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 hover:border-white/30 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors cursor-pointer"
           >
             Top 5
           </button>
           <button
             type="button"
             onClick={selectAll}
-            className="min-h-9 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-200 transition-colors"
+            className="h-9 px-3 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 hover:border-white/30 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors cursor-pointer"
           >
             All Drivers
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-6 max-h-32 overflow-y-auto p-2 bg-neutral-950/60 rounded-md border border-neutral-800">
+      <div className="flex flex-wrap gap-1.5 mb-6 max-h-32 overflow-y-auto p-2.5 bg-[#08090b] rounded-xs border border-white/10">
         {activeKeys.map((drv) => {
           const isSelected = selectedDrivers.includes(drv);
           const meta = driverMeta[drv];
@@ -119,10 +119,10 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
               type="button"
               aria-pressed={isSelected}
               onClick={() => toggleDriver(drv)}
-              className={`min-h-9 px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${
+              className={`h-8 px-2.5 rounded-xs text-xs font-mono font-bold transition-colors flex items-center gap-1.5 border cursor-pointer ${
                 isSelected
-                  ? 'bg-neutral-900 text-white border-neutral-600 shadow-sm'
-                  : 'bg-neutral-950/60 text-neutral-300 border-neutral-800 hover:text-white hover:border-neutral-600'
+                  ? 'bg-neutral-800 text-white border-white/30'
+                  : 'bg-[#0b0d10] text-neutral-400 border-white/10 hover:text-white hover:border-white/25'
               }`}
             >
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
@@ -155,7 +155,7 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
               axisLine={false}
             />
             <RechartsTooltip
-              contentStyle={{ backgroundColor: 'rgba(15,15,15,0.95)', border: '1px solid #333', borderRadius: '12px', color: '#fff' }}
+              contentStyle={{ backgroundColor: '#0b0d10', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '2px', color: '#eef0f2' }}
               labelFormatter={(lbl) => `Lap ${lbl}`}
               formatter={(val, seriesName) => [`+${val}s`, String(seriesName ?? '')]}
             />

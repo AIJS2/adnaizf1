@@ -31,13 +31,10 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
   const bio = data?.full_name ? getDriverBio(data.full_name) : null;
 
   return (
-    <div className="pit-panel rounded-xl p-4 sm:p-5 h-full hover:border-white/25 transition-colors group relative overflow-hidden flex flex-col justify-between">
-      <div
-        className="absolute top-0 left-0 right-0 h-0.5"
-        style={{ backgroundColor: accentColor }}
-        aria-hidden="true"
-      />
-
+    <div
+      className="pit-panel rounded-xs border-l-2 p-4 sm:p-5 h-full hover:border-white/25 transition-colors group relative overflow-hidden flex flex-col justify-between"
+      style={{ borderLeftColor: accentColor }}
+    >
       <div className="flex items-center justify-between gap-2 text-neutral-400">
         <span className="text-[10px] font-mono font-black uppercase tracking-[0.18em]">
           {title}
@@ -87,23 +84,18 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
               )}
             </div>
 
-            <div
-              className="relative w-16 h-20 sm:w-20 sm:h-24 shrink-0 overflow-hidden flex items-end justify-center rounded-lg"
-              style={{
-                backgroundImage: `radial-gradient(circle at 50% 45%, ${accentColor}33, transparent 72%)`,
-              }}
-            >
+            <div className="relative w-16 h-20 sm:w-20 sm:h-24 shrink-0 overflow-hidden flex items-end justify-center rounded-xs bg-[#08090b] border border-white/10">
               <DriverPortrait
                 codeOrName={data.full_name}
                 name={data.full_name}
                 teamColor={accentColor}
                 variant="cutout"
                 className="relative z-10 w-full h-full"
-                imgClassName="w-full h-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+                imgClassName="w-full h-full object-contain object-top"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-5 z-20 bg-linear-to-t from-[#0b0d10]/90 to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-5 z-20 bg-linear-to-t from-[#08090b]/90 to-transparent"
               />
             </div>
           </div>
@@ -112,7 +104,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
             <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
               {title === 'Fastest Lap' && data.lap_number ? (
                 <>
-                  <span className="font-mono text-[11px] font-black uppercase tracking-wider text-purple-300 bg-purple-500/15 border border-purple-500/35 px-2 py-0.5 rounded-sm telemetry-readout">
+                  <span className="font-mono text-[11px] font-black uppercase tracking-wider text-purple-300 bg-purple-500/15 border border-purple-500/35 px-2 py-0.5 rounded-xs telemetry-readout">
                     Lap {data.lap_number}
                   </span>
                   {primaryReadout && (

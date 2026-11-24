@@ -43,41 +43,31 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
       </h3>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div className="bg-neutral-900/50 border border-neutral-800 rounded-md p-4 flex flex-col items-center justify-center text-center shadow-lg">
-          <span className="text-neutral-400 text-xs uppercase font-bold mb-1">Max Track Temp</span>
-          <span className="text-2xl font-black text-orange-500">{maxTrackTemp.toFixed(1)}°C</span>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden mb-6">
+        <div className="bg-[#08090b] p-4 flex flex-col items-center justify-center text-center">
+          <span className="text-neutral-400 text-[11px] font-mono uppercase font-bold tracking-wider mb-1">Max Track Temp</span>
+          <span className="text-2xl font-mono font-black text-orange-500 tabular-nums">{maxTrackTemp.toFixed(1)}°C</span>
         </div>
-        <div className="bg-neutral-900/50 border border-neutral-800 rounded-md p-4 flex flex-col items-center justify-center text-center shadow-lg">
-          <span className="text-neutral-400 text-xs uppercase font-bold mb-1">Max Air Temp</span>
-          <span className="text-2xl font-black text-green-500">{maxAirTemp.toFixed(1)}°C</span>
+        <div className="bg-[#08090b] p-4 flex flex-col items-center justify-center text-center">
+          <span className="text-neutral-400 text-[11px] font-mono uppercase font-bold tracking-wider mb-1">Max Air Temp</span>
+          <span className="text-2xl font-mono font-black text-green-500 tabular-nums">{maxAirTemp.toFixed(1)}°C</span>
         </div>
-        <div className="bg-neutral-900/50 border border-neutral-800 rounded-md p-4 flex flex-col items-center justify-center text-center shadow-lg">
-          <span className="text-neutral-400 text-xs uppercase font-bold mb-1">Avg Humidity</span>
-          <span className="text-2xl font-black text-[#00AEEF]">{avgHumidity}%</span>
+        <div className="bg-[#08090b] p-4 flex flex-col items-center justify-center text-center">
+          <span className="text-neutral-400 text-[11px] font-mono uppercase font-bold tracking-wider mb-1">Avg Humidity</span>
+          <span className="text-2xl font-mono font-black text-[#00AEEF] tabular-nums">{avgHumidity}%</span>
         </div>
-        <div
-          className={`border rounded-md p-4 flex flex-col items-center justify-center text-center shadow-lg ${
-            hasRain ? 'bg-blue-900/20 border-blue-800/50' : 'bg-neutral-900/50 border-neutral-800'
-          }`}
-        >
-          <span className="text-neutral-400 text-xs uppercase font-bold mb-1">Rainfall Status</span>
-          <span className={`text-2xl font-black ${hasRain ? 'text-blue-400' : 'text-neutral-500'}`}>
+        <div className={`p-4 flex flex-col items-center justify-center text-center ${hasRain ? 'bg-blue-950/30' : 'bg-[#08090b]'}`}>
+          <span className="text-neutral-400 text-[11px] font-mono uppercase font-bold tracking-wider mb-1">Rainfall Status</span>
+          <span className={`text-2xl font-mono font-black ${hasRain ? 'text-blue-400' : 'text-neutral-400'}`}>
             {hasRain ? 'RAIN DETECTED' : 'CLEAR'}
           </span>
         </div>
       </div>
 
       {/* Chart */}
-      <div className="h-[380px] bg-neutral-900/20 rounded-md p-4 border border-neutral-800/50">
+      <div className="h-[380px] bg-[#08090b] rounded-xs p-4 border border-white/10">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={weatherData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
-            <defs>
-              <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="3" result="blur" />
-                <feComposite in="SourceGraphic" in2="blur" operator="over" />
-              </filter>
-            </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" vertical={false} />
             <XAxis
               dataKey="time_offset"
@@ -131,12 +121,10 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
 
             <RechartsTooltip
               contentStyle={{
-                backgroundColor: 'rgba(10,10,10,0.95)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '12px',
-                color: '#fff',
-                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                backgroundColor: '#0b0d10',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: '2px',
+                color: '#eef0f2',
               }}
               itemStyle={{ fontWeight: 'bold' }}
               labelFormatter={(lbl) => `Time Offset: ${lbl} mins`}
@@ -157,7 +145,6 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
               strokeWidth={3}
               dot={false}
               activeDot={{ r: 6, strokeWidth: 0, fill: '#ff7300' }}
-              filter="url(#glow)"
             />
             <Line
               yAxisId="left"
@@ -168,7 +155,6 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
               strokeWidth={3}
               dot={false}
               activeDot={{ r: 6, strokeWidth: 0, fill: '#387908' }}
-              filter="url(#glow)"
             />
             <Line
               yAxisId="right"

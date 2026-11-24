@@ -81,15 +81,13 @@ export function TrackMap({
   return (
     <section
       data-testid="circuit-layout-card"
-      className={`pit-panel relative mb-8 overflow-hidden rounded-2xl p-5 sm:p-6 ${className ?? ''}`}
+      className={`pit-panel relative mb-8 overflow-hidden rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 ${className ?? ''}`}
     >
-      <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-
       {/* 1. Header Bar: Flag + Circuit Name + Country & Segmented Mode Pills */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 mb-4">
         {/* Left: Country flag and circuit identity */}
         <div className="flex items-center gap-3">
-          <div className="shrink-0 overflow-hidden rounded-md border border-white/10">
+          <div className="shrink-0 overflow-hidden rounded-xs border border-white/10">
             <CountryFlag code={countryCode} alt={country ?? ''} className="w-9 sm:w-11 h-auto" />
           </div>
           <div>
@@ -108,7 +106,7 @@ export function TrackMap({
             <div
               role="tablist"
               aria-label="Circuit Map View Modes"
-              className="inline-flex items-center p-1 rounded-lg bg-neutral-950 border border-white/10"
+              className="inline-flex h-9 items-center p-0.5 rounded-xs bg-[#08090b] border border-white/15"
             >
               {MODES.map((mode) => {
                 const isActive = activeMode === mode;
@@ -121,10 +119,10 @@ export function TrackMap({
                     title={mode === 'Aero' ? '2026 Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                     onClick={() => setActiveMode(mode)}
                     data-testid={`circuit-tab-${mode.toLowerCase()}`}
-                    className={`inline-flex min-h-9 items-center justify-center px-3 sm:px-4 py-1.5 rounded-md text-xs font-mono font-black uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                    className={`inline-flex h-full items-center justify-center px-3 sm:px-3.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
                       isActive
-                        ? 'bg-red-600 text-white border border-red-500'
-                        : 'text-neutral-300 border border-transparent hover:text-white hover:bg-neutral-900'
+                        ? 'bg-red-600 text-white'
+                        : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
                     }`}
                   >
                     {mode}
@@ -136,13 +134,13 @@ export function TrackMap({
 
           {/* Environmental weather / laps pills */}
           {laps != null && laps > 0 && (
-            <span className="hidden md:inline-flex min-h-9 items-center gap-1 px-3 py-1 rounded-md text-xs font-mono font-bold bg-red-950/40 text-red-300 border border-red-800/45 telemetry-readout tabular-nums">
+            <span className="hidden md:inline-flex h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold bg-[#08090b] text-red-300 border border-red-500/35 telemetry-readout tabular-nums">
               <Flag size={11} className="text-red-500" aria-hidden="true" />
               <span>{laps} LAPS</span>
             </span>
           )}
           {(trackTemp != null || airTemp != null) && (
-            <span className="hidden md:inline-flex min-h-9 items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono font-bold bg-neutral-950 text-neutral-300 border border-white/10 telemetry-readout tabular-nums">
+            <span className="hidden md:inline-flex h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold bg-[#08090b] text-neutral-300 border border-white/15 telemetry-readout tabular-nums">
               <Thermometer size={12} className="text-amber-500" aria-hidden="true" />
               {trackTemp != null && <span>Track {Math.round(trackTemp)}°C</span>}
               {trackTemp != null && airTemp != null && <span className="text-neutral-600">·</span>}
@@ -155,7 +153,7 @@ export function TrackMap({
       {/* 2. Center Stage: Pit Wall Vector Circuit Map */}
       <div
         data-testid="circuit-map-stage"
-        className="relative my-2 w-full h-[320px] sm:h-[380px] md:h-[440px] flex items-center justify-center overflow-hidden rounded-xl bg-neutral-950 border border-white/10"
+        className="relative my-2 w-full h-[320px] sm:h-[380px] md:h-[440px] flex items-center justify-center overflow-hidden rounded-xs bg-[#08090b] border border-white/10"
       >
         <CircuitVectorView
           circuitLookup={raceInfo}
@@ -166,8 +164,8 @@ export function TrackMap({
       </div>
 
       {/* 3. Bottom Stat Bar (Three columns, matching Pit Wall readout grid) */}
-      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 mt-3 border-t border-white/10">
-        <div>
+      <div className="relative z-10 mt-4 grid grid-cols-1 sm:grid-cols-3 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
+        <div className="bg-[#08090b] px-4 py-3">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400 block">
             Average Speed
           </span>
@@ -175,7 +173,7 @@ export function TrackMap({
             {avgSpeed}
           </span>
         </div>
-        <div>
+        <div className="bg-[#08090b] px-4 py-3">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400 block">
             Circuit Length
           </span>
@@ -183,7 +181,7 @@ export function TrackMap({
             {spec.length}
           </span>
         </div>
-        <div>
+        <div className="bg-[#08090b] px-4 py-3">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400 block">
             Lap Record
           </span>

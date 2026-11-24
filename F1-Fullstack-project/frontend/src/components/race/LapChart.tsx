@@ -34,7 +34,7 @@ const LapChartComponent: React.FC<LapChartProps> = ({ lapChart, results }) => {
           icon={LineChartIcon}
           title={EMPTY_TABLE_MESSAGES.charts.title}
           description="Position data is recorded lap by lap and becomes available once the race has run."
-          className="min-h-[400px] rounded-lg border border-neutral-800 bg-neutral-900/30"
+          className="min-h-[360px] rounded-xs border border-white/10 bg-[#08090b]"
         />
       </div>
     );
@@ -70,28 +70,28 @@ const LapChartComponent: React.FC<LapChartProps> = ({ lapChart, results }) => {
           <button
             type="button"
             onClick={selectTop10}
-            className="min-h-9 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-200 transition-colors"
+            className="h-9 px-3 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 hover:border-white/30 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors cursor-pointer"
           >
             Top 10
           </button>
           <button
             type="button"
             onClick={selectAll}
-            className="min-h-9 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg text-neutral-200 transition-colors"
+            className="h-9 px-3 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 hover:border-white/30 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors cursor-pointer"
           >
             All
           </button>
           <button
             type="button"
             onClick={clearAll}
-            className="min-h-9 px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 border border-red-500/30 text-xs font-bold rounded-lg text-red-300 transition-colors"
+            className="h-9 px-3 rounded-xs bg-red-950/40 hover:bg-red-900/40 border border-red-500/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-300 transition-colors cursor-pointer"
           >
             Clear
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-6 max-h-32 overflow-y-auto p-2 bg-neutral-950/60 rounded-md border border-neutral-800">
+      <div className="flex flex-wrap gap-1.5 mb-6 max-h-32 overflow-y-auto p-2.5 bg-[#08090b] rounded-xs border border-white/10">
         {activeKeys.map((drv) => {
           const isSelected = selectedDrivers.includes(drv);
           const meta = driverMeta[drv];
@@ -102,10 +102,11 @@ const LapChartComponent: React.FC<LapChartProps> = ({ lapChart, results }) => {
               type="button"
               aria-pressed={isSelected}
               onClick={() => toggleDriver(drv)}
-              className={`min-h-9 px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${isSelected
-                ? 'bg-neutral-900 text-white border-neutral-600 shadow-sm'
-                : 'bg-neutral-950/60 text-neutral-300 border-neutral-800 hover:text-white hover:border-neutral-600'
-                }`}
+              className={`h-8 px-2.5 rounded-xs text-xs font-mono font-bold transition-colors flex items-center gap-1.5 border cursor-pointer ${
+                isSelected
+                  ? 'bg-neutral-800 text-white border-white/30'
+                  : 'bg-[#0b0d10] text-neutral-400 border-white/10 hover:text-white hover:border-white/25'
+              }`}
             >
               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
               {drv}
@@ -137,7 +138,7 @@ const LapChartComponent: React.FC<LapChartProps> = ({ lapChart, results }) => {
               axisLine={false}
             />
             <RechartsTooltip
-              contentStyle={{ backgroundColor: 'rgba(15,15,15,0.95)', border: '1px solid #333', borderRadius: '12px', color: '#fff' }}
+              contentStyle={{ backgroundColor: '#0b0d10', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '2px', color: '#eef0f2' }}
               labelFormatter={(lbl) => `Lap ${lbl}`}
               formatter={(val, seriesName) => [`P${val}`, String(seriesName ?? '')]}
             />

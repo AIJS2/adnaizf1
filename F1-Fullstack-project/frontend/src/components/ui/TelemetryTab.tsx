@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { API_URL } from '../../config';
 import { 
-  Activity, RefreshCw, AlertTriangle, Zap, 
+  RefreshCw, AlertTriangle, Zap, 
   Radio, Flag, ChevronLeft, ChevronRight, Crosshair
 } from 'lucide-react';
 import { teamColors, teamLogos, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
@@ -48,10 +48,8 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
   const visibleLaps = getVisibleLaps();
 
   return (
-    <div className="bg-linear-to-b from-neutral-900 to-neutral-950 border border-neutral-800 rounded-lg p-4 flex flex-col items-center relative overflow-hidden shadow-2xl w-full md:w-72 shrink-0">
-      <div className="absolute top-0 w-3/4 h-1 bg-linear-to-r from-transparent via-red-600 to-transparent"></div>
-      
-      <div className="text-[11px] text-neutral-500 font-bold uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+    <div className="bg-[#08090b] border border-white/10 rounded-xs p-4 flex flex-col items-center relative w-full md:w-72 shrink-0">
+      <div className="text-[11px] text-neutral-400 font-mono font-bold uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
         <Crosshair size={12} className="text-red-500" /> Lap Selector
       </div>
       
@@ -61,14 +59,14 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
           aria-label="Previous lap"
           disabled={!currentLap || currentLap <= 1}
           onClick={() => { if(currentLap && currentLap > 1) setLap((currentLap - 1).toString()) }}
-          className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-neutral-800/80 disabled:opacity-30 transition-colors"
+          className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-white hover:bg-neutral-800/80 disabled:opacity-30 transition-colors cursor-pointer"
         >
           <ChevronLeft size={22} />
         </button>
         
         <div className="flex-1 flex justify-center items-center gap-2">
           {!currentLap ? (
-            <div className="text-2xl font-black tracking-widest text-chalk">
+            <div className="text-2xl font-black tracking-widest text-chalk font-mono">
               FASTEST
             </div>
           ) : (
@@ -82,14 +80,14 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
                     aria-label={`Select lap ${l}`}
                     aria-pressed={isActive}
                     onClick={() => handleLapClick(l)}
-                    className={`flex flex-col items-center justify-end px-1.5 py-1 rounded-sm transition-ui duration-200 ${
-                      isActive ? 'scale-110 mx-1' : 'opacity-60 hover:opacity-100'
+                    className={`flex flex-col items-center justify-end px-1.5 py-1 rounded-xs transition-colors cursor-pointer ${
+                      isActive ? 'opacity-100' : 'opacity-55 hover:opacity-100'
                     }`}
                   >
                     <span className={`text-[11px] mb-1.5 font-mono tabular-nums ${isActive ? 'text-red-400 font-black' : 'text-neutral-400 font-bold'}`}>
                       {l}
                     </span>
-                    <span className={`w-1 rounded-full transition-[height,background-color] ${isActive ? 'h-8 bg-red-500' : 'h-3 bg-neutral-600'}`} />
+                    <span className={`w-1 rounded-none transition-[height,background-color] ${isActive ? 'h-8 bg-red-500' : 'h-3 bg-neutral-600'}`} />
                   </button>
                 );
               })}
@@ -104,18 +102,18 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
              const next = currentLap ? currentLap + 1 : 1;
              setLap(next.toString());
           }}
-          className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors"
+          className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer"
         >
           <ChevronRight size={22} />
         </button>
       </div>
 
-      <div className="flex bg-neutral-950 border border-neutral-800 rounded-lg overflow-hidden p-1 w-full max-w-[200px]">
+      <div className="flex bg-[#0b0d10] border border-white/15 rounded-xs overflow-hidden p-0.5 w-full max-w-[200px]">
         <button 
           type="button"
           aria-pressed={!currentLap}
           onClick={setFastest}
-          className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-ui ${!currentLap ? 'bg-neutral-800 text-white shadow-md' : 'text-neutral-500 hover:text-white hover:bg-neutral-900'}`}
+          className={`flex-1 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${!currentLap ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'}`}
         >
           FASTEST
         </button>
@@ -123,7 +121,7 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
           type="button"
           aria-pressed={Boolean(currentLap)}
           onClick={() => { if(!currentLap) setLap('1') }}
-          className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-ui ${currentLap ? 'bg-neutral-800 text-white shadow-md' : 'text-neutral-500 hover:text-white hover:bg-neutral-900'}`}
+          className={`flex-1 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${currentLap ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'}`}
         >
           MANUAL
         </button>
@@ -358,11 +356,14 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
     <div className="p-6">
       <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 bg-red-600/10 border border-red-500/20 text-red-500 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-2">
-            <Activity size={14} /> Telemetry Pro
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="inline-block w-1.5 h-4 bg-red-600 -skew-x-12 rounded-[1px]" aria-hidden="true" />
+            <span className="text-[10px] font-mono font-black uppercase tracking-[0.2em] text-neutral-400">
+              Multi-Driver Lap Telemetry
+            </span>
           </div>
           <h2 className="text-3xl md:text-4xl font-black tracking-tight text-white flex items-center gap-3">
-            Lap Telemetry <span className=" text-chalk">Analysis</span>
+            Lap Telemetry <span className="text-chalk">Analysis</span>
           </h2>
           <p className="text-neutral-400 mt-2 text-sm">
             Synchronized throttle, braking, corner speed, and delta time comparison for up to {MAX_COMPARISON_DRIVERS} drivers.
@@ -370,17 +371,15 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
         </div>
       </div>
 
-      <section className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl mb-8 flex flex-col xl:flex-row gap-6 items-stretch">
+      <section className="bg-[#0b0d10] border border-white/10 rounded-xs p-4 sm:p-5 mb-6 flex flex-col xl:flex-row gap-4 items-stretch">
         
         {/* Drivers Box */}
-        <div className="flex-1 min-w-0 bg-linear-to-b from-neutral-900 to-neutral-950 border border-neutral-800 rounded-lg p-4 relative overflow-hidden shadow-2xl flex flex-col">
-          <div className="absolute top-0 w-3/4 left-0 h-1 bg-linear-to-r from-transparent via-blue-600 to-transparent"></div>
-          
-          <div className="text-[11px] text-neutral-500 font-bold uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
-            <Radio size={12} className="text-blue-500" /> Select Drivers (Max {MAX_COMPARISON_DRIVERS})
+        <div className="flex-1 min-w-0 bg-[#08090b] border border-white/10 rounded-xs p-4 flex flex-col">
+          <div className="text-[11px] text-neutral-400 font-mono font-bold uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+            <Radio size={12} className="text-red-500" /> Select Drivers (Max {MAX_COMPARISON_DRIVERS})
           </div>
 
-          <div className="flex-1 flex flex-wrap gap-2 overflow-y-auto content-start">
+          <div className="flex-1 flex flex-wrap gap-1.5 overflow-y-auto content-start">
             {availableDrivers.map(d => {
               const isSelected = selectedDrivers.includes(d.abbreviation);
               const isDisabled = !isSelected && selectedDrivers.length >= MAX_COMPARISON_DRIVERS;
@@ -392,19 +391,19 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                   aria-pressed={isSelected}
                   onClick={() => toggleDriver(d.abbreviation)}
                   disabled={isDisabled}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-ui flex items-center gap-1.5 border ${
+                  className={`h-8 px-2.5 rounded-xs text-xs font-mono font-bold transition-colors flex items-center gap-1.5 border ${
                     isSelected 
-                      ? 'bg-neutral-800 text-white border-neutral-500 shadow-md' 
+                      ? 'bg-neutral-800 text-white border-white/30' 
                       : isDisabled
-                        ? 'bg-transparent text-neutral-500 border-neutral-800/50 opacity-40 cursor-not-allowed'
-                        : 'bg-neutral-950/60 text-neutral-300 border-neutral-800 hover:text-white hover:bg-neutral-900'
+                        ? 'bg-transparent text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
+                        : 'bg-[#0b0d10] text-neutral-300 border-white/10 hover:text-white hover:border-white/25 cursor-pointer'
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
                   {d.abbreviation}
                   {isDidNotStart(d.status) && (
                     <span
-                      className="ml-0.5 px-1 py-px rounded-sm text-[11px] leading-none font-black bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                      className="ml-0.5 px-1 py-px rounded-xs text-[11px] leading-none font-black bg-amber-500/20 text-amber-400 border border-amber-500/40"
                       title="Did not start - no telemetry available for this driver"
                     >
                       DNS
@@ -416,14 +415,14 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           </div>
 
           {limitNotice && (
-            <div role="status" className="mt-3 p-2 rounded-lg bg-amber-950/30 border border-amber-500/30 text-xs font-bold text-amber-300">
+            <div role="status" className="mt-3 p-2 rounded-xs bg-amber-950/30 border border-amber-500/30 text-xs font-bold text-amber-300">
               {limitNotice}
             </div>
           )}
 
           {/* Selection hint: warn when a selected driver has no telemetry (DNS). */}
           {selectedDrivers.length > 0 && !telemetryData && (
-            <div className="mt-3 p-2 rounded-lg bg-amber-950/30 border border-amber-500/30 flex items-start gap-2 text-xs font-bold text-amber-400">
+            <div className="mt-3 p-2 rounded-xs bg-amber-950/30 border border-amber-500/30 flex items-start gap-2 text-xs font-bold text-amber-400">
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <span className="block">{selectedDrivers.length} driver(s) selected: click <b>Run Analysis</b> to load telemetry.</span>
@@ -444,7 +443,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
             type="button"
             onClick={fetchTelemetry}
             disabled={loading || selectedDrivers.length === 0}
-            className="w-full xl:w-auto bg-linear-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-bold px-8 rounded-lg transition-ui shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 disabled:opacity-50 text-sm h-[48px] xl:h-full xl:min-h-[140px]"
+            className="w-full xl:w-auto bg-red-600 hover:bg-red-500 text-white font-mono font-black uppercase tracking-wider px-6 rounded-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer text-xs h-11 xl:h-full xl:min-h-[140px]"
           >
             <div className="flex xl:flex-col items-center gap-2">
               {loading ? <RefreshCw className="animate-spin" size={24} /> : <Zap size={24} />}
@@ -455,7 +454,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       </section>
 
       {error && (
-        <div className="bg-red-950/40 border border-red-500/50 text-red-400 p-5 rounded-lg mb-8 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-red-950/30 border border-red-500/40 text-red-400 p-5 rounded-xs mb-8 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <AlertTriangle size={24} className="shrink-0" />
             <span className="font-semibold text-sm">{error}</span>
@@ -463,7 +462,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           <button
             type="button"
             onClick={fetchTelemetry}
-            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-md text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-ui"
+            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xs text-xs font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw size={14} /> Retry
           </button>
@@ -471,7 +470,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       )}
 
       {warning && warning.length > 0 && !error && telemetryData && telemetryData.drivers.length > 0 && (
-        <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 rounded-lg p-4 mb-6 flex items-start gap-3">
+        <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 rounded-xs p-4 mb-6 flex items-start gap-3">
           <AlertTriangle size={20} className="shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-bold">No telemetry data:</p>
@@ -485,7 +484,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       )}
 
       {loading && !telemetryData && (
-        <div className="bg-neutral-900/40 border border-neutral-800 rounded-lg p-16 flex flex-col items-center justify-center min-h-[40vh] mb-8">
+        <div className="bg-[#08090b] border border-white/10 rounded-xs p-16 flex flex-col items-center justify-center min-h-[40vh] mb-8">
           <RefreshCw className="animate-spin text-red-500 mb-4" size={44} />
           <h3 className="text-xl font-bold text-white">Extracting Multi-Driver Telemetry…</h3>
           <p className="text-xs text-neutral-500 mt-2">Aligning GPS distance & channels for {selectedDrivers.length} drivers</p>
@@ -496,7 +495,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           instead of rendering an empty card with nothing to read. When instead
           every requested driver failed, list each one with its own reason. */}
       {telemetryData && telemetryData.drivers.length === 0 && (
-        <div className="bg-neutral-900/40 border border-neutral-800 rounded-lg p-10 mb-8 text-center">
+        <div className="bg-[#08090b] border border-white/10 rounded-xs p-10 mb-8 text-center">
           <Radio className="mx-auto text-neutral-600 mb-3" size={32} />
           <p className="text-sm font-semibold text-neutral-300">
             {emptyStateMessage ??
@@ -523,25 +522,25 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       )}
 
       {telemetryData && telemetryData.drivers.length > 0 && (
-        <div className={`space-y-8 transition-opacity duration-300 ${loading ? 'opacity-40 pointer-events-none blur-[2px]' : 'opacity-100'}`}>
+        <div className={`space-y-8 transition-opacity duration-300 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
           <div className="flex justify-between items-center">
             {loading && (
-              <div className="flex items-center gap-2 text-red-500 font-bold bg-red-500/10 px-4 py-2 rounded-full motion-safe:animate-pulse">
-                <RefreshCw className="animate-spin" size={16} /> Fetching {selectedDrivers.length} Drivers Telemetry…
+              <div className="flex items-center gap-2 text-red-400 font-mono font-bold text-xs bg-red-600/15 border border-red-500/30 px-3 py-1.5 rounded-xs motion-safe:animate-pulse">
+                <RefreshCw className="animate-spin" size={14} /> Fetching {selectedDrivers.length} Drivers Telemetry…
               </div>
             )}
             <div className="flex-1 flex justify-end">
               <button 
                 type="button"
                 onClick={handleExportPNG}
-                className="bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-bold py-2 px-4 rounded-md transition-ui shadow-md hover:shadow-lg border border-neutral-700 flex items-center gap-2"
+                className="h-9 bg-[#08090b] hover:bg-neutral-900 text-white text-xs font-mono font-bold uppercase tracking-wider px-4 rounded-xs transition-colors border border-white/15 hover:border-white/30 flex items-center gap-2 cursor-pointer"
               >
                 Export Social Card (PNG)
               </button>
             </div>
           </div>
 
-          <div id="telemetry-card" className="space-y-8 p-6 bg-neutral-950/90 rounded-lg">
+          <div id="telemetry-card" className="space-y-8 p-5 sm:p-6 bg-[#08090b] border border-white/10 rounded-xs">
 
             
             {/* Track Domination Map */}
@@ -562,11 +561,8 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                 const logo = teamLogos[info.team];
                 
                 return (
-                  <div key={drv} className="bg-linear-to-br from-neutral-900 to-neutral-950 border border-neutral-800 rounded-lg p-5 shadow-xl relative overflow-hidden group" style={{ borderTopWidth: '4px', borderTopColor: teamCol }}>
-                    <div className="absolute -right-4 -bottom-6 text-7xl font-black opacity-5 pointer-events-none font-mono" style={{ color: teamCol }}>
-                      {drv}
-                    </div>
-                    <div className="flex justify-between items-start mb-4">
+                  <div key={drv} className="bg-[#0b0d10] border border-white/10 border-l-2 rounded-xs p-4 relative overflow-hidden" style={{ borderLeftColor: teamCol }}>
+                    <div className="flex justify-between items-start mb-3">
                       <div>
                         <h3 className="text-2xl font-black text-white">{drv}</h3>
                         <p className="text-xs text-neutral-400 font-bold">{info.name}</p>
@@ -577,27 +573,27 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                           alt={info.team}
                           width={30}
                           height={24}
-                          className={`h-6 w-auto object-contain drop-shadow-md ${getTeamLogoToneClass(info.team)}`}
+                          className={`h-6 w-auto object-contain ${getTeamLogoToneClass(info.team)}`}
                         />
                       )}
                     </div>
                     
-                    <div className="space-y-3 relative z-10">
-                      <div className="bg-neutral-900/80 p-3 rounded-md border border-neutral-800/50">
-                        <div className="text-[11px] text-neutral-500 font-bold uppercase mb-1 flex items-center gap-1"><Flag size={12}/> Lap Time</div>
+                    <div className="border border-white/10 rounded-xs overflow-hidden divide-y divide-white/10 bg-[#08090b]">
+                      <div className="p-3">
+                        <div className="text-[11px] font-mono text-neutral-500 font-bold uppercase mb-1 flex items-center gap-1"><Flag size={12}/> Lap Time</div>
                         <div className="font-mono text-lg font-bold text-white tabular-nums">{info.lap_time || 'N/A'}</div>
-                        <div className="text-[11px] font-bold mt-1 uppercase" style={{color: info.compound === 'SOFT' ? '#FF3333' : info.compound === 'MEDIUM' ? '#EAEA00' : info.compound === 'HARD' ? '#FFFFFF' : info.compound === 'INTERMEDIATE' ? '#22C55E' : info.compound === 'WET' ? '#3B82F6' : '#888888'}}>
+                        <div className="text-[11px] font-mono font-bold mt-1 uppercase" style={{color: info.compound === 'SOFT' ? '#FF3333' : info.compound === 'MEDIUM' ? '#EAEA00' : info.compound === 'HARD' ? '#FFFFFF' : info.compound === 'INTERMEDIATE' ? '#22C55E' : info.compound === 'WET' ? '#3B82F6' : '#888888'}}>
                           {info.compound} TYRE
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="bg-neutral-900/80 p-2 rounded-md border border-neutral-800/50">
-                          <div className="text-[11px] text-neutral-500 font-bold uppercase mb-1">Top Speed</div>
+                      <div className="grid grid-cols-2 divide-x divide-white/10">
+                        <div className="p-2.5">
+                          <div className="text-[11px] font-mono text-neutral-500 font-bold uppercase mb-1">Top Speed</div>
                           <div className="font-mono text-sm font-bold text-white tabular-nums">{info.max_speed} <span className="text-[11px] text-neutral-500">km/h</span></div>
                         </div>
-                        <div className="bg-neutral-900/80 p-2 rounded-md border border-neutral-800/50">
-                          <div className="text-[11px] text-neutral-500 font-bold uppercase mb-1">Avg Speed</div>
+                        <div className="p-2.5">
+                          <div className="text-[11px] font-mono text-neutral-500 font-bold uppercase mb-1">Avg Speed</div>
                           <div className="font-mono text-sm font-bold text-white tabular-nums">{info.avg_speed} <span className="text-[11px] text-neutral-500">km/h</span></div>
                         </div>
                       </div>

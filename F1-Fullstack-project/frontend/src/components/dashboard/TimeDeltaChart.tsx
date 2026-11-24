@@ -11,7 +11,7 @@ export interface TimeDeltaChartProps {
   activeDistance?: number | null;
 }
 
-const DELTA_ICON = <TrendingUp className="text-green-500" />;
+const DELTA_ICON = <TrendingUp size={18} className="text-red-500 shrink-0" aria-hidden="true" />;
 const AUTO_DOMAIN: [string, string] = ['auto', 'auto'];
 
 const TimeDeltaChart: React.FC<TimeDeltaChartProps> = ({

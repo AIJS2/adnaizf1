@@ -35,20 +35,22 @@ interface CustomTooltipProps {
 const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, driverStyles }) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-neutral-950/95 backdrop-blur-md border border-neutral-700 p-4 rounded-md shadow-2xl min-w-[200px]">
-        <p className="text-neutral-400 text-xs font-bold mb-3 border-b border-neutral-800 pb-2">Distance: {label}m</p>
+      <div className="bg-[#0b0d10] border border-white/15 p-3.5 rounded-xs shadow-xl min-w-[200px]">
+        <p className="text-neutral-400 text-xs font-mono font-bold mb-2.5 border-b border-white/10 pb-2 tabular-nums">
+          Distance: {label}m
+        </p>
         {payload.map((entry, index: number) => {
           const drv = entry.name;
           const style = driverStyles[drv] || { color: '#fff' };
           return (
-            <div key={index} className="flex justify-between items-center mb-1 text-sm font-mono">
+            <div key={index} className="flex justify-between items-center mb-1 text-sm font-mono tabular-nums">
               <span className="font-bold flex items-center gap-2">
                 <svg width="16" height="8" viewBox="0 0 16 8">
                   <line x1="0" y1="4" x2="16" y2="4" stroke={style.color} strokeWidth="3" strokeDasharray={style.strokeDasharray} />
                 </svg>
-                <span className="text-white">{drv}</span>
+                <span className="text-chalk">{drv}</span>
               </span>
-              <span className="text-neutral-300 font-bold ml-4">
+              <span className="text-neutral-200 font-bold ml-4 tabular-nums">
                 {Number(entry.value).toFixed(1)} {entry.dataKey.startsWith('speed') ? 'km/h' : entry.dataKey.startsWith('delta') ? 's' : '%'}
               </span>
             </div>
@@ -72,13 +74,13 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
   activeDistance
 }) => {
   return (
-    <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-xl font-bold text-white flex items-center gap-2">
+    <div className="pit-panel rounded-xs p-5 sm:p-6">
+      <div className="flex items-center justify-between mb-5">
+        <h3 className="text-base sm:text-lg font-black uppercase italic font-display tracking-tight text-chalk flex items-center gap-2 pr-1.5">
           {icon} {title}
         </h3>
         {activeDistance !== null && activeDistance !== undefined && (
-          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-md bg-red-950/50 text-red-400 border border-red-500/30 flex items-center gap-1.5 shadow-xs">
+          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-xs bg-[#08090b] text-chalk border border-white/15 border-l-2 border-l-red-600 flex items-center gap-1.5 tabular-nums">
             <span className="w-1.5 h-1.5 rounded-full bg-red-500" aria-hidden="true" />
             TRACK {activeDistance.toLocaleString()} m
           </span>
@@ -103,11 +105,11 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
               }
             }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
             <XAxis dataKey="distance" stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 11}} tickLine={false} axisLine={false} minTickGap={50} />
             <YAxis domain={domain} stroke="#8b939f" tick={{fill: '#8b939f', fontSize: 11}} tickLine={false} axisLine={false} width={40} />
             <RechartsTooltip content={<CustomTooltip driverStyles={driverStyles} />} />
-            <Legend verticalAlign="top" height={36} iconType="plainline" wrapperStyle={{ fontSize: '12px', fontWeight: 'bold' }} />
+            <Legend verticalAlign="top" height={36} iconType="plainline" wrapperStyle={{ fontSize: '12px', fontWeight: 700 }} />
             
             {drivers.map(drv => {
               const dataKey = dataKeys.replace('{drv}', drv);
@@ -129,11 +131,11 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({
                 />
               );
             })}
-            {dataKeys.startsWith('delta') && <ReferenceLine y={0} stroke="#444" strokeDasharray="3 3" />}
+            {dataKeys.startsWith('delta') && <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" strokeDasharray="3 3" />}
             {activeDistance !== null && activeDistance !== undefined && (
               <ReferenceLine
                 x={activeDistance}
-                stroke="#ef4444"
+                stroke="#e10600"
                 strokeWidth={1.5}
                 strokeDasharray="4 2"
               />

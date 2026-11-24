@@ -307,15 +307,15 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
 
   if (!telemetry || telemetry.length === 0 || !hasSpread) {
     return (
-      <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl mb-8">
-        <h3 className="text-xl font-bold mb-4 text-white flex items-center gap-2">
-          <Compass size={20} className="text-red-500" /> Track Domination Map
+      <div className="pit-panel rounded-xs p-5 sm:p-6 mb-6">
+        <h3 className="text-lg sm:text-xl font-black uppercase italic font-display tracking-tight text-chalk mb-4 flex items-center gap-2 pr-1.5">
+          <Compass size={18} className="text-red-500 shrink-0" aria-hidden="true" /> Track Domination Map
         </h3>
         <EmptyState
           icon={Compass}
           title={EMPTY_TABLE_MESSAGES.telemetry.title}
           description="The track map is drawn from X/Y telemetry, which is published after a session finishes."
-          className="min-h-[300px] rounded-lg border border-neutral-800 bg-neutral-950"
+          className="min-h-[300px] rounded-xs border border-white/10 bg-[#08090b]"
         />
       </div>
     );
@@ -361,18 +361,18 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
   };
 
   return (
-    <div className="relative bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl mb-8">
+    <div className="relative pit-panel rounded-xs p-5 sm:p-6 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-        <h3 className="text-xl font-bold text-white flex items-center gap-2">
-          <Compass size={20} className="text-red-500" /> Track Domination Map
+        <h3 className="text-lg sm:text-xl font-black uppercase italic font-display tracking-tight text-chalk flex items-center gap-2 pr-1.5">
+          <Compass size={18} className="text-red-500 shrink-0" aria-hidden="true" /> Track Domination Map
         </h3>
         {corners.length > 0 && (
           <button
             type="button"
             onClick={() => setShowCorners((prev) => !prev)}
-            className={`inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors duration-200 border ${showCorners
-              ? 'bg-red-500/15 border-red-500/40 text-red-300 shadow-[0_0_12px_rgba(239,68,68,0.2)]'
-              : 'bg-neutral-800/80 border-neutral-700/60 text-neutral-300 hover:text-white'
+            className={`inline-flex h-9 items-center gap-2 px-3 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors border ${showCorners
+              ? 'bg-red-600 border-red-500 text-white'
+              : 'bg-[#08090b] border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30'
               }`}
             aria-pressed={showCorners}
             data-testid="toggle-turn-numbers"
@@ -383,7 +383,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
             }
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${showCorners ? 'bg-red-400' : 'bg-neutral-500'}`}
+              className={`w-1.5 h-1.5 rounded-full ${showCorners ? 'bg-white' : 'bg-neutral-500'}`}
               aria-hidden="true"
             />
             Turn Numbers {showCorners ? 'ON' : 'OFF'}
@@ -395,7 +395,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
       </p>
       <div
         data-testid="domination-map"
-        className="w-full h-[400px] bg-linear-to-br from-neutral-950 to-neutral-900 rounded-lg p-4 flex items-center justify-center overflow-hidden border border-neutral-800/50 relative"
+        className="w-full h-[400px] bg-[#08090b] rounded-xs p-4 flex items-center justify-center overflow-hidden border border-white/10 relative"
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       >
@@ -510,7 +510,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
         </Track3D>
       </div>
 
-      <div className="flex flex-wrap justify-center gap-3 sm:gap-4 mt-6">
+      <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 mt-5">
         {sortedDrivers.map((drv) => {
           const style = driverStyles[drv] || { color: '#ffffff', strokeDasharray: undefined };
           const info = driver_info[drv];
@@ -525,15 +525,14 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
               type="button"
               data-testid={`driver-pill-${drv}`}
               aria-pressed={isActive}
-              className={`min-h-10 flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 transition-all duration-200 ${isActive
-                ? 'bg-neutral-800/95 scale-105 shadow-lg'
+              className={`h-9 flex items-center gap-2.5 rounded-xs border px-3 transition-colors ${isActive
+                ? 'bg-[#13161b]'
                 : isZero
-                  ? 'bg-neutral-950/60 opacity-60 hover:opacity-95'
-                  : 'bg-neutral-900/80 hover:bg-neutral-800/80'
+                  ? 'bg-[#08090b] opacity-65 hover:opacity-100'
+                  : 'bg-[#08090b] hover:bg-[#13161b]'
                 }`}
               style={{
-                borderColor: isActive ? style.color : isZero ? '#333338' : teamColor,
-                boxShadow: isActive ? `0 0 20px ${style.color}40` : 'none',
+                borderColor: isActive ? style.color : isZero ? 'rgba(255,255,255,0.12)' : teamColor,
               }}
               onMouseEnter={(e) => handlePillAnchor(drv, e.currentTarget)}
               onMouseLeave={() => setHoveredDriver(null)}
@@ -560,17 +559,17 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
                 />
               </svg>
               <span className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-black text-white">{drv}</span>
+                <span className="text-xs sm:text-sm font-black text-chalk">{drv}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${isZero
-                    ? 'bg-neutral-800/80 text-neutral-300'
-                    : 'bg-neutral-950/90 text-neutral-200 border border-neutral-700/60'
+                  className={`px-1.5 py-0.5 rounded-xs text-[10px] font-mono font-bold tabular-nums ${isZero
+                    ? 'bg-[#13161b] text-neutral-400'
+                    : 'bg-[#13161b] text-neutral-200 border border-white/10'
                     }`}
                 >
                   {isZero ? '0%' : `${stat.percent}%`}
                 </span>
                 {info?.team && (
-                  <span className="hidden sm:inline text-[10px] text-neutral-300 font-medium">
+                  <span className="hidden sm:inline text-[10px] text-neutral-400 font-medium">
                     {info.team}
                   </span>
                 )}
@@ -582,7 +581,7 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
 
       <div
         data-testid="domination-explainer"
-        className="mt-6 pt-5 border-t border-neutral-800/80"
+        className="mt-6 pt-5 border-t border-white/10"
       >
         <h4 className="text-[11px] font-black text-neutral-400 uppercase tracking-[0.18em] mb-3">
           How to read this map
@@ -626,23 +625,23 @@ const TrackDominationMap: React.FC<TrackDominationMapProps> = ({
           className="pointer-events-none absolute left-0 top-0 z-50 will-change-transform"
         >
           <div
-            className="px-4 py-2.5 rounded-xl border-2 shadow-2xl backdrop-blur-md"
+            className="px-3.5 py-2.5 rounded-xs border border-l-2 shadow-xl bg-[#0b0d10]"
             style={{
-              backgroundColor: 'rgba(10, 10, 10, 0.98)',
-              borderColor: driverStyles[hoveredDriver]?.color || '#ffffff',
+              borderColor: 'rgba(255,255,255,0.15)',
+              borderLeftColor: driverStyles[hoveredDriver]?.color || '#ffffff',
             }}
           >
             <div className="flex items-center gap-2.5">
               <div
-                className="w-3 h-3 rounded-full shrink-0"
+                className="w-2.5 h-2.5 rounded-none shrink-0"
                 style={{ backgroundColor: driverStyles[hoveredDriver]?.color || '#ffffff' }}
               />
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-white leading-none">
+                  <span className="text-sm font-black text-chalk leading-none">
                     {hoveredDriver}
                   </span>
-                  <span className="text-xs font-mono font-black text-white/90">
+                  <span className="text-xs font-mono font-black text-neutral-200 tabular-nums">
                     {(dominationStats[hoveredDriver]?.percent ?? 0) === 0
                       ? '0% · No sectors dominated'
                       : `${dominationStats[hoveredDriver]?.percent}% track dominated`}

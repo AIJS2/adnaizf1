@@ -11,7 +11,7 @@ export interface ThrottleChartProps {
   activeDistance?: number | null;
 }
 
-const THROTTLE_ICON = <Zap className="text-orange-500" />;
+const THROTTLE_ICON = <Zap size={18} className="text-red-500 shrink-0" aria-hidden="true" />;
 const THROTTLE_DOMAIN: [number, number] = [0, 105];
 
 const ThrottleChart: React.FC<ThrottleChartProps> = ({

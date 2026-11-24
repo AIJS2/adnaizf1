@@ -11,7 +11,7 @@ export interface SpeedChartProps {
   activeDistance?: number | null;
 }
 
-const SPEED_ICON = <Gauge className="text-blue-500" />;
+const SPEED_ICON = <Gauge size={18} className="text-red-500 shrink-0" aria-hidden="true" />;
 const AUTO_DOMAIN: [string, string] = ['auto', 'auto'];
 
 const SpeedChart: React.FC<SpeedChartProps> = ({

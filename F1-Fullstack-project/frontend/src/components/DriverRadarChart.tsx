@@ -106,7 +106,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
 
   if (!profile1 || !profile2) {
     return (
-      <div className="bg-neutral-900/60 border border-neutral-800 rounded-lg p-6 h-full flex flex-col justify-center">
+      <div className="bg-[#08090b] border border-white/10 rounded-xs p-6 h-full flex flex-col justify-center">
         <EmptyState
           icon={RadarIcon}
           title="No driver comparison available"
@@ -121,25 +121,23 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
   const color2 = customColor2 || getDriverColor(profile2.name, profile2.team, color1 === getDriverColor(profile2.name, profile2.team));
 
   return (
-    <div className="bg-neutral-900/60 backdrop-blur-xl border border-neutral-800 rounded-lg p-6 shadow-2xl relative overflow-hidden group h-full flex flex-col">
-      <div className="absolute inset-0 bg-linear-to-br from-neutral-800/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
-
-      <div className="flex flex-col items-center justify-center mb-4 relative z-10">
-        <h3 className="text-xl font-black uppercase tracking-widest mb-1 text-chalk">
+    <div className="bg-[#08090b] border border-white/10 rounded-xs p-5 h-full flex flex-col">
+      <div className="flex flex-col items-center justify-center mb-4">
+        <h3 className="text-base sm:text-lg font-black uppercase italic font-display tracking-tight text-chalk pr-1.5">
           Driver Attributes Radar
         </h3>
-        <p className="text-xs text-neutral-500 text-center max-w-sm">
+        <p className="text-xs text-neutral-400 text-center max-w-sm mt-1">
           Calculated rating based on Pace, Racecraft, Consistency, Teammate Domination, and Overall Impact this season.
         </p>
       </div>
 
-      <div className="h-[380px] w-full shrink-0 relative z-10">
+      <div className="h-[380px] w-full shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart cx="50%" cy="50%" outerRadius="75%" data={chartData}>
-            <PolarGrid stroke="#333" strokeDasharray="3 3" />
+            <PolarGrid stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
             <PolarAngleAxis
               dataKey="subject"
-              tick={{ fill: '#aaa', fontSize: 11, fontWeight: 'bold' }}
+              tick={{ fill: '#a7adb6', fontSize: 11, fontWeight: 700 }}
             />
             <PolarRadiusAxis
               angle={90}
@@ -151,32 +149,32 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
               name={profile1.name}
               dataKey="A"
               stroke={color1}
-              strokeWidth={3}
+              strokeWidth={2.5}
               fill={color1}
-              fillOpacity={0.4}
+              fillOpacity={0.28}
             />
             <Radar
               name={profile2.name}
               dataKey="B"
               stroke={color2}
-              strokeWidth={3}
+              strokeWidth={2.5}
               fill={color2}
-              fillOpacity={0.4}
+              fillOpacity={0.28}
             />
             <RechartsTooltip
               contentStyle={{
-                backgroundColor: 'rgba(20, 20, 20, 0.95)',
-                borderColor: '#333',
-                borderRadius: '12px',
-                padding: '10px 14px',
-                boxShadow: '0 10px 25px rgba(0,0,0,0.5)'
+                backgroundColor: '#0b0d10',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: '2px',
+                padding: '10px 12px',
+                boxShadow: 'none',
               }}
-              itemStyle={{ fontSize: '13px', fontWeight: 'bold', paddingTop: '4px' }}
-              labelStyle={{ color: '#fff', fontWeight: 'black', textTransform: 'uppercase', fontSize: '11px', marginBottom: '4px' }}
+              itemStyle={{ fontSize: '12px', fontWeight: 700, paddingTop: '4px' }}
+              labelStyle={{ color: '#eef0f2', fontWeight: 900, textTransform: 'uppercase', fontSize: '11px', marginBottom: '4px' }}
             />
             <Legend
-              wrapperStyle={{ paddingTop: '20px', fontSize: '13px', fontWeight: 'bold' }}
-              iconType="circle"
+              wrapperStyle={{ paddingTop: '16px', fontSize: '12px', fontWeight: 700 }}
+              iconType="plainline"
             />
           </RadarChart>
         </ResponsiveContainer>
@@ -184,7 +182,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
 
       {/* Attribute edge strip: vertical rows stretch to absorb the height of
           the taller metrics column, so the radar card never leaves a hole. */}
-      <div className="relative z-10 mt-2 flex flex-1 flex-col gap-2">
+      <div className="mt-3 flex flex-1 flex-col divide-y divide-white/[0.07] border border-white/10 rounded-xs overflow-hidden bg-[#0b0d10]">
         {chartData.map((point) => {
           const aWins = point.A >= point.B;
           const edge = Math.abs(point.A - point.B);
@@ -194,7 +192,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
           return (
             <div
               key={point.subject}
-              className="flex min-h-[62px] flex-1 flex-col justify-center rounded-md border border-neutral-800/70 bg-neutral-950/50 px-3 py-2"
+              className="flex min-h-[56px] flex-1 flex-col justify-center px-3.5 py-2"
             >
               <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-widest">
                 <span className="truncate text-neutral-400">{point.subject}</span>
@@ -202,21 +200,21 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
                   <span style={{ color: color1 }}>{point.A}</span>
                   <span className="text-neutral-500"> / </span>
                   <span style={{ color: color2 }}>{point.B}</span>
-                  <span className={`ml-2 ${aWins ? 'text-emerald-400' : 'text-cyan-400'}`}>
+                  <span className="ml-2 font-bold" style={{ color: aWins ? color1 : color2 }}>
                     {edgeName} +{edge}
                   </span>
                 </span>
               </div>
               <div className="mt-1.5 space-y-1">
-                <div className="h-1.5 overflow-hidden rounded-full bg-neutral-800/80">
+                <div className="h-1.5 overflow-hidden rounded-none bg-[#13161b]">
                   <div
-                    className="h-full rounded-full transition-[width] duration-700"
+                    className="h-full rounded-none transition-[width] duration-500"
                     style={{ width: `${point.A}%`, backgroundColor: color1 }}
                   />
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-neutral-800/80">
+                <div className="h-1.5 overflow-hidden rounded-none bg-[#13161b]">
                   <div
-                    className="h-full rounded-full transition-[width] duration-700"
+                    className="h-full rounded-none transition-[width] duration-500"
                     style={{ width: `${point.B}%`, backgroundColor: color2 }}
                   />
                 </div>

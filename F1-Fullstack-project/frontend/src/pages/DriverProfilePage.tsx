@@ -270,13 +270,14 @@ const DriverProfilePage = () => {
   const dnfTotal = Number(profile.dnfs) || 0;
   const dnsTotal = Number(profile.dnss) || 0;
 
-  // Compact sidebar leaderboard: top 10 + current driver if P11+
+  // Leaderboard adapts to season length: Top 10 early/mocked, full grid once >= 12 rounds
   const allStandings: DriverProfile[] = [...(championship?.drivers ?? [])].sort((a, b) => {
     const pA = typeof a.position === 'number' && a.position > 0 ? a.position : Number.MAX_SAFE_INTEGER;
     const pB = typeof b.position === 'number' && b.position > 0 ? b.position : Number.MAX_SAFE_INTEGER;
     return pA - pB;
   });
-  const topStandings = allStandings.slice(0, 10);
+  const standingsLimit = progression.length >= 12 ? allStandings.length : 10;
+  const topStandings = allStandings.slice(0, standingsLimit);
   const currentInTop10 = topStandings.some(
     (d) =>
       (d.id && d.id === profile.id) ||
@@ -508,12 +509,10 @@ const DriverProfilePage = () => {
           </div>
         </section>
 
-        {/* Main 8 + 4 Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          {/* Left Main Column (8 cols) */}
-          <div className="xl:col-span-8 space-y-6">
-            {/* About Driver */}
-            <section className="pit-panel rounded-xs p-5 sm:p-6">
+        {/* Row 1: About Driver (8 cols) ↔ Team Car Card (4 cols) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+          <section className="xl:col-span-8 pit-panel rounded-xs p-5 sm:p-6 h-full flex flex-col justify-between">
+            <div>
               <div className="flex items-center gap-2.5 mb-4">
                 <User size={16} className="text-red-400" aria-hidden="true" />
                 <h2 className="text-lg sm:text-xl font-black tracking-tight text-chalk">
@@ -521,7 +520,7 @@ const DriverProfilePage = () => {
                 </h2>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden mb-5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
                 <div className="bg-[#08090b] px-4 py-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-400 mb-1">
                     {bio && (
@@ -549,31 +548,78 @@ const DriverProfilePage = () => {
                   <div className="text-sm font-bold text-chalk tabular-nums">{bio?.worldTitles ?? '-'}</div>
                 </div>
               </div>
+            </div>
 
-              <div className="space-y-2 text-sm text-neutral-300 leading-relaxed">
-                <p>
-                  {profile.name} drives for <strong className="text-chalk">{profile.team}</strong> in the{' '}
-                  {currentYear} Formula 1 season, {formatOrdinal(profile.position)} in the championship on{' '}
-                  <strong className="text-chalk">{formatPoints(profile.points)}</strong> points.
-                </p>
-                <p>
-                  In {progression.length} starts, {lastName || profile.name} has{' '}
-                  {profile.wins ?? 0} wins, {profile.podiums ?? 0} podiums, and{' '}
-                  {profile.poles ?? 0} poles, with a best finish of{' '}
-                  {profile.best_finish ? formatOrdinal(profile.best_finish) : '-'}.
-                </p>
-                <p className="text-neutral-400">
-                  {scoringRounds} of {progression.length} rounds have scored points
-                  {sprintParticipation > 0
-                    ? `, and ${sprintParticipation} sprint rounds have added to the total.`
-                    : '.'}
-                </p>
+            <div className="mt-5 space-y-2 text-sm text-neutral-300 leading-relaxed">
+              <p>
+                {profile.name} drives for <strong className="text-chalk">{profile.team}</strong> in the{' '}
+                {currentYear} Formula 1 season, {formatOrdinal(profile.position)} in the championship on{' '}
+                <strong className="text-chalk">{formatPoints(profile.points)}</strong> points.
+              </p>
+              <p>
+                In {progression.length} starts, {lastName || profile.name} has{' '}
+                {profile.wins ?? 0} wins, {profile.podiums ?? 0} podiums, and{' '}
+                {profile.poles ?? 0} poles, with a best finish of{' '}
+                {profile.best_finish ? formatOrdinal(profile.best_finish) : '-'}.
+              </p>
+              <p className="text-neutral-400">
+                {scoringRounds} of {progression.length} rounds have scored points
+                {sprintParticipation > 0
+                  ? `, and ${sprintParticipation} sprint rounds have added to the total.`
+                  : '.'}
+              </p>
+            </div>
+          </section>
+
+          <Link
+            to={`/team/${encodeURIComponent(teamSlug)}`}
+            viewTransition
+            onMouseEnter={() => preloadRouteChunk(`/team/${encodeURIComponent(teamSlug)}`)}
+            onClick={() => applyNavigationDirection(`/driver/${id}`, `/team/${encodeURIComponent(teamSlug)}`)}
+            className="xl:col-span-4 group pit-panel rounded-xs border-l-2 p-5 sm:p-6 h-full flex flex-col justify-between hover:border-white/25 transition-colors"
+            style={{ borderLeftColor: teamColor }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="pit-kicker text-neutral-400 block mb-1">TEAM</span>
+                <h2 className="text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors">
+                  {profile.team}
+                </h2>
               </div>
-            </section>
+              {teamLogo && (
+                <img
+                  src={teamLogo}
+                  alt=""
+                  width={40}
+                  height={32}
+                  loading="lazy"
+                  decoding="async"
+                  className={`h-8 w-auto object-contain opacity-90 ${getTeamLogoToneClass(profile.team)}`}
+                />
+              )}
+            </div>
 
+            <div className="my-3 flex-1 flex items-center justify-center rounded-xs bg-[#08090b] border border-white/10 px-4 py-3">
+              <TeamCarImage
+                teamName={profile.team}
+                imgClassName="max-h-24 mx-auto"
+              />
+            </div>
+
+            <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs font-mono font-bold uppercase tracking-wider text-neutral-300 group-hover:text-chalk">
+              <span>View team</span>
+              <ArrowUpRight size={14} className="text-neutral-400 group-hover:text-chalk transition-colors" aria-hidden="true" />
+            </div>
+          </Link>
+        </div>
+
+        {/* Main 8 + 4 Grid: Results + Chart (Left) ↔ Teammate H2H + Standings (Right) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+          {/* Left Column (8 cols): Results Table + Points Progression */}
+          <div className="xl:col-span-8 flex flex-col gap-6">
             {/* 2026 Results Table */}
             <section className="pit-panel rounded-xs overflow-hidden">
-              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+              <div className="px-5 h-13 border-b border-white/10 flex items-center justify-between">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
                   <Flag size={18} className="text-red-500" aria-hidden="true" />
                   {currentYear} results
@@ -586,13 +632,13 @@ const DriverProfilePage = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-[#08090b] text-neutral-400 text-[11px] font-mono font-black uppercase tracking-wider text-left border-b border-white/10">
-                    <tr>
-                      <th className="py-3 px-4 w-16 text-center">Round</th>
-                      <th className="py-3 px-4">Grand Prix</th>
-                      <th className="py-3 px-4 text-right">Grid</th>
-                      <th className="py-3 px-4 text-right">Finish</th>
-                      <th className="py-3 px-4 text-right">Sprint</th>
-                      <th className="py-3 px-4 text-right">Pts</th>
+                    <tr className="h-9">
+                      <th className="py-2 px-4 w-16 text-center">Round</th>
+                      <th className="py-2 px-4">Grand Prix</th>
+                      <th className="py-2 px-4 text-right">Grid</th>
+                      <th className="py-2 px-4 text-right">Finish</th>
+                      <th className="py-2 px-4 text-right">Sprint</th>
+                      <th className="py-2 px-4 text-right">Pts</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.07]">
@@ -611,10 +657,10 @@ const DriverProfilePage = () => {
 
                       return (
                         <tr key={row.round} className="hover:bg-[#13161b] transition-colors">
-                          <td className="py-3.5 px-4 text-center font-mono font-bold text-neutral-400 tabular-nums">
+                          <td className="py-2.5 px-4 text-center font-mono font-bold text-neutral-400 tabular-nums">
                             {row.round}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-2.5 px-4">
                             <Link
                               to={`/race/${currentYear}/${row.round}`}
                               className="inline-flex items-center gap-2.5 font-bold text-chalk hover:text-red-400 transition-colors"
@@ -634,20 +680,20 @@ const DriverProfilePage = () => {
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono text-neutral-300 tabular-nums">
+                          <td className="py-2.5 px-4 text-right font-mono text-neutral-300 tabular-nums">
                             {gridPos > 0 ? gridPos : '-'}
                           </td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-2.5 px-4 text-right">
                             <span
                               title={`Started ${gridPos > 0 ? `P${gridPos}` : 'Pitlane/DNS'} • ${row.status ?? ''}`}
                             >
                               {renderFinishBadge(row.position)}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono text-neutral-400 tabular-nums">
+                          <td className="py-2.5 px-4 text-right font-mono text-neutral-400 tabular-nums">
                             {sprintCell}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-black text-chalk tabular-nums">
+                          <td className="py-2.5 px-4 text-right font-mono font-black text-chalk tabular-nums">
                             {formatPoints(roundPts)}
                           </td>
                         </tr>
@@ -658,92 +704,9 @@ const DriverProfilePage = () => {
               </div>
             </section>
 
-            {/* Teammate Head-to-Head */}
-            {tm && (
-              <section className="pit-panel rounded-xs p-5 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                  <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
-                    <Users className="text-red-500" size={20} aria-hidden="true" />
-                    Teammate Head-to-Head Battle
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link
-                      to={`/driver/${encodeURIComponent(tm.id || tm.name.toLowerCase().replace(/\s+/g, '_'))}`}
-                      className="inline-flex items-center gap-2 text-xs font-mono font-bold text-neutral-300 hover:text-chalk transition-colors"
-                    >
-                      <DriverPortrait
-                        codeOrName={tm.abbreviation || tm.name}
-                        name={tm.name}
-                        teamColor={teamColor}
-                        variant="avatar"
-                        className="w-6 h-6 text-[10px]"
-                      />
-                      <span>
-                        vs {tm.name} (#{tm.driver_number})
-                      </span>
-                    </Link>
-                    <Link
-                      to={compareHref}
-                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 px-3 rounded-xs bg-[#08090b] hover:bg-white/[0.05] border border-white/15 hover:border-white/25 text-xs font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors"
-                    >
-                      <GitCompareArrows size={12} className="text-red-400" aria-hidden="true" />
-                      <span>Compare vs {tm.name.split(' ').pop()}</span>
-                      <ArrowUpRight size={12} className="text-neutral-400" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
-                  <div className="bg-[#08090b] p-4">
-                    <div className="flex justify-between items-center text-xs sm:text-sm font-bold mb-2">
-                      <span style={{ color: teamColor }}>
-                        {profile.name} ({tm.quali_h2h?.driver_ahead ?? 0})
-                      </span>
-                      <span className="text-neutral-400 uppercase text-[11px] font-mono tracking-wider">Qualifying</span>
-                      <span className="text-neutral-300">
-                        ({tm.quali_h2h?.teammate_ahead ?? 0}) {tm.name}
-                      </span>
-                    </div>
-                    <div className="w-full bg-[#13161b] rounded-none h-2 overflow-hidden flex">
-                      <div
-                        className="h-full transition-[width] duration-500"
-                        style={{ width: `${qualiH2HPct}%`, backgroundColor: teamColor }}
-                      />
-                      <div
-                        className="h-full bg-neutral-600 transition-[width] duration-500"
-                        style={{ width: `${100 - qualiH2HPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="bg-[#08090b] p-4">
-                    <div className="flex justify-between items-center text-xs sm:text-sm font-bold mb-2">
-                      <span style={{ color: teamColor }}>
-                        {profile.name} ({tm.race_h2h?.driver_ahead ?? 0})
-                      </span>
-                      <span className="text-neutral-400 uppercase text-[11px] font-mono tracking-wider">Race Finish</span>
-                      <span className="text-neutral-300">
-                        ({tm.race_h2h?.teammate_ahead ?? 0}) {tm.name}
-                      </span>
-                    </div>
-                    <div className="w-full bg-[#13161b] rounded-none h-2 overflow-hidden flex">
-                      <div
-                        className="h-full transition-[width] duration-500"
-                        style={{ width: `${raceH2HPct}%`, backgroundColor: teamColor }}
-                      />
-                      <div
-                        className="h-full bg-neutral-600 transition-[width] duration-500"
-                        style={{ width: `${100 - raceH2HPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </section>
-            )}
-
             {/* Points Progression Chart */}
-            <section className="pit-panel rounded-xs p-5 sm:p-6">
-              <div className="flex items-center justify-between mb-5">
+            <section className="pit-panel rounded-xs p-5 sm:p-6 flex-1 flex flex-col justify-between">
+              <div className="flex items-center justify-between">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
                   <TrendingUp className="text-amber-400" size={20} aria-hidden="true" />
                   Points Progression
@@ -751,7 +714,7 @@ const DriverProfilePage = () => {
                 <span className="text-xs text-neutral-400 font-mono">Cumulative PTS by Round</span>
               </div>
 
-              <div className="h-[300px] w-full min-w-0">
+              <div className="h-[260px] w-full min-w-0 mt-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={progression} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
                     <defs>
@@ -794,53 +757,97 @@ const DriverProfilePage = () => {
             </section>
           </div>
 
-          {/* Right Sidebar (4 cols) */}
-          <aside className="xl:col-span-4 space-y-6">
-            {/* Team Card with 2026 F1 Car Side Render */}
-            <Link
-              to={`/team/${encodeURIComponent(teamSlug)}`}
-              viewTransition
-              onMouseEnter={() => preloadRouteChunk(`/team/${encodeURIComponent(teamSlug)}`)}
-              onClick={() => applyNavigationDirection(`/driver/${id}`, `/team/${encodeURIComponent(teamSlug)}`)}
-              className="group block pit-panel rounded-xs border-l-2 p-5 hover:border-white/25 transition-colors"
-              style={{ borderLeftColor: teamColor }}
-            >
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div>
-                  <span className="pit-kicker text-neutral-400 block mb-1">TEAM</span>
-                  <h2 className="text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors">
-                    {profile.team}
+          {/* Right Sidebar (4 cols): Teammate H2H + Standings */}
+          <aside className="xl:col-span-4 flex flex-col gap-6">
+            {/* Teammate Head-to-Head */}
+            {tm && (
+              <section className="pit-panel rounded-xs p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-black tracking-tight flex items-center gap-2 text-chalk">
+                    <Users className="text-red-500 shrink-0" size={16} aria-hidden="true" />
+                    <span>Teammate Head-to-Head</span>
                   </h2>
+                  <Link
+                    to={compareHref}
+                    className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 rounded-xs bg-[#08090b] hover:bg-white/[0.05] border border-white/15 hover:border-white/25 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors"
+                  >
+                    <GitCompareArrows size={12} className="text-red-400" aria-hidden="true" />
+                    <span>Compare vs {tm.name.split(' ').pop()}</span>
+                    <ArrowUpRight size={11} className="text-neutral-400" aria-hidden="true" />
+                  </Link>
                 </div>
-                {teamLogo && (
-                  <img
-                    src={teamLogo}
-                    alt=""
-                    width={40}
-                    height={32}
-                    loading="lazy"
-                    decoding="async"
-                    className={`h-8 w-auto object-contain opacity-90 ${getTeamLogoToneClass(profile.team)}`}
+
+                <Link
+                  to={`/driver/${encodeURIComponent(tm.id || tm.name.toLowerCase().replace(/\s+/g, '_'))}`}
+                  className="inline-flex items-center gap-2 text-xs font-mono font-bold text-neutral-300 hover:text-chalk transition-colors mt-2.5"
+                >
+                  <DriverPortrait
+                    codeOrName={tm.abbreviation || tm.name}
+                    name={tm.name}
+                    teamColor={teamColor}
+                    variant="avatar"
+                    className="w-6 h-6 text-[10px]"
                   />
-                )}
-              </div>
+                  <span>
+                    vs {tm.name} (#{tm.driver_number})
+                  </span>
+                </Link>
 
-              <div className="rounded-xs bg-[#08090b] border border-white/10 px-3 py-3">
-                <TeamCarImage
-                  teamName={profile.team}
-                  imgClassName="max-h-24 mx-auto"
-                />
-              </div>
+                <div className="mt-4 grid grid-cols-1 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
+                  <div className="bg-[#08090b] p-3.5">
+                    <div className="flex justify-between items-center gap-2 text-xs font-bold mb-2 tabular-nums">
+                      <span className="truncate" style={{ color: teamColor }}>
+                        {lastName || profile.name} ({tm.quali_h2h?.driver_ahead ?? 0})
+                      </span>
+                      <span className="text-neutral-400 uppercase text-[10px] font-mono tracking-wider shrink-0">
+                        Qualifying
+                      </span>
+                      <span className="text-neutral-300 truncate text-right">
+                        ({tm.quali_h2h?.teammate_ahead ?? 0}) {tm.name.split(' ').pop()}
+                      </span>
+                    </div>
+                    <div className="w-full bg-[#13161b] rounded-none h-2 overflow-hidden flex">
+                      <div
+                        className="h-full transition-[width] duration-500"
+                        style={{ width: `${qualiH2HPct}%`, backgroundColor: teamColor }}
+                      />
+                      <div
+                        className="h-full bg-neutral-600 transition-[width] duration-500"
+                        style={{ width: `${100 - qualiH2HPct}%` }}
+                      />
+                    </div>
+                  </div>
 
-              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs font-mono font-bold uppercase tracking-wider text-neutral-300 group-hover:text-chalk">
-                <span>View team</span>
-                <ArrowUpRight size={14} className="text-neutral-400 group-hover:text-chalk transition-colors" aria-hidden="true" />
-              </div>
-            </Link>
+                  <div className="bg-[#08090b] p-3.5">
+                    <div className="flex justify-between items-center gap-2 text-xs font-bold mb-2 tabular-nums">
+                      <span className="truncate" style={{ color: teamColor }}>
+                        {lastName || profile.name} ({tm.race_h2h?.driver_ahead ?? 0})
+                      </span>
+                      <span className="text-neutral-400 uppercase text-[10px] font-mono tracking-wider shrink-0">
+                        Race Finish
+                      </span>
+                      <span className="text-neutral-300 truncate text-right">
+                        ({tm.race_h2h?.teammate_ahead ?? 0}) {tm.name.split(' ').pop()}
+                      </span>
+                    </div>
+                    <div className="w-full bg-[#13161b] rounded-none h-2 overflow-hidden flex">
+                      <div
+                        className="h-full transition-[width] duration-500"
+                        style={{ width: `${raceH2HPct}%`, backgroundColor: teamColor }}
+                      />
+                      <div
+                        className="h-full bg-neutral-600 transition-[width] duration-500"
+                        style={{ width: `${100 - raceH2HPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
 
             {/* Compact Standings Leaderboard */}
-            <section className="pit-panel rounded-xs overflow-hidden">
-              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+            <section className="pit-panel rounded-xs overflow-hidden flex-1 flex flex-col">
+              <div className="px-5 h-13 border-b border-white/10 flex items-center justify-between shrink-0">
                 <h2 className="text-base font-black tracking-tight flex items-center gap-2 text-chalk">
                   <BarChart2 size={16} className="text-neutral-400" aria-hidden="true" />
                   Standings
@@ -851,8 +858,8 @@ const DriverProfilePage = () => {
               </div>
 
               {topStandings.length > 0 ? (
-                <div>
-                  <div className="grid grid-cols-[24px_1fr_auto] gap-2 px-4 py-2 bg-[#08090b] text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 border-b border-white/10">
+                <div className="flex-1 flex flex-col">
+                  <div className="grid grid-cols-[24px_1fr_auto] gap-2 px-4 h-9 items-center bg-[#08090b] text-[11px] font-mono font-black uppercase tracking-wider text-neutral-400 border-b border-white/10 shrink-0">
                     <span>Pos</span>
                     <span>Driver</span>
                     <span className="text-right">Pts</span>
@@ -870,7 +877,7 @@ const DriverProfilePage = () => {
                         <Link
                           key={drSlug}
                           to={`/driver/${encodeURIComponent(drSlug)}`}
-                          className={`grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-2.5 transition-colors ${
+                          className={`grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-1.5 transition-colors ${
                             isActive
                               ? 'bg-white/[0.06]'
                               : 'hover:bg-[#13161b]'
@@ -879,9 +886,9 @@ const DriverProfilePage = () => {
                           <span className="text-xs font-mono font-bold text-neutral-400 tabular-nums">
                             {dr.position ?? idx + 1}
                           </span>
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 leading-tight">
                             <span
-                              className="w-[3px] h-6 rounded-none shrink-0"
+                              className="w-[3px] h-5 rounded-none shrink-0"
                               style={{ backgroundColor: drColor }}
                               aria-hidden="true"
                             />
@@ -890,13 +897,13 @@ const DriverProfilePage = () => {
                               name={dr.name}
                               teamColor={drColor}
                               variant="avatar"
-                              className="w-7 h-7 shrink-0 text-[10px]"
+                              className="w-6 h-6 shrink-0 text-[10px]"
                             />
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-chalk truncate">
+                              <div className="text-xs font-bold text-chalk truncate leading-tight">
                                 {drLast || dr.name}
                               </div>
-                              <div className="text-[11px] text-neutral-400 truncate">{dr.team}</div>
+                              <div className="text-[10px] text-neutral-400 truncate leading-tight">{dr.team}</div>
                             </div>
                           </div>
                           <span className="text-xs font-mono font-black text-chalk tabular-nums">
@@ -908,13 +915,13 @@ const DriverProfilePage = () => {
                   </div>
 
                   {currentOutsideTop10 && (
-                    <div className="border-t-2 border-white/15 grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-2.5 bg-white/[0.06]">
+                    <div className="border-t-2 border-white/15 grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-1.5 bg-white/[0.06]">
                       <span className="text-xs font-mono font-bold text-neutral-300 tabular-nums">
                         {currentOutsideTop10.position ?? profile.position}
                       </span>
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 leading-tight">
                         <span
-                          className="w-[3px] h-6 rounded-none shrink-0"
+                          className="w-[3px] h-5 rounded-none shrink-0"
                           style={{ backgroundColor: teamColor }}
                           aria-hidden="true"
                         />
@@ -923,13 +930,13 @@ const DriverProfilePage = () => {
                           name={profile.name}
                           teamColor={teamColor}
                           variant="avatar"
-                          className="w-7 h-7 shrink-0 text-[10px]"
+                          className="w-6 h-6 shrink-0 text-[10px]"
                         />
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-chalk truncate">
+                          <div className="text-xs font-bold text-chalk truncate leading-tight">
                             {lastName || profile.name}
                           </div>
-                          <div className="text-[11px] text-neutral-400 truncate">{profile.team}</div>
+                          <div className="text-[10px] text-neutral-400 truncate leading-tight">{profile.team}</div>
                         </div>
                       </div>
                       <span className="text-xs font-mono font-black text-chalk tabular-nums">

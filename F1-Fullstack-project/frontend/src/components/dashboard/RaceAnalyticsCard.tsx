@@ -17,7 +17,7 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
   const fillTowerHeight = races.length >= 7;
 
   return (
-    <div className={`pit-panel rounded-xs p-5 sm:p-6 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
+    <div className={`pit-panel rounded-xs p-4 sm:p-5 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
       <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
           <span className="inline-block w-1 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
@@ -50,7 +50,7 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
                   <span className="text-[11px] font-mono font-black bg-neutral-900 text-neutral-300 border border-white/10 px-1.5 py-0.5 rounded-xs uppercase shrink-0 telemetry-readout">
                     R{String(race.round).padStart(2, '0')}
                   </span>
-                  <p className="font-extrabold text-white text-[13px] uppercase tracking-tight group-hover:text-red-400 transition-colors truncate">
+                  <p className="font-extrabold text-white text-[13px] uppercase tracking-tight leading-snug group-hover:text-red-400 transition-colors">
                     {race.name}
                   </p>
                 </div>
@@ -91,7 +91,7 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
                 {hasWinner && (
                   <div className="flex items-center gap-1 text-xs font-bold text-yellow-400 shrink-0">
                     <Trophy size={12} className="text-yellow-400" aria-hidden="true" />
-                    <span className="truncate max-w-[140px]">{race.winner}</span>
+                    <span className="truncate max-w-[180px]">{race.winner}</span>
                   </div>
                 )}
               </div>

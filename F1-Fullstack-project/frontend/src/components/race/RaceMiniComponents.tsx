@@ -39,7 +39,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
         <>
           <div
             aria-hidden="true"
-            className="pointer-events-none select-none absolute right-1.5 sm:right-2.5 bottom-0 w-[106px] h-[106px] sm:w-[118px] sm:h-[118px] flex items-end justify-end"
+            className="pointer-events-none select-none absolute right-1.5 sm:right-2.5 bottom-0 w-20 h-20 sm:w-24 sm:h-24 flex items-end justify-end"
           >
             <DriverPortrait
               codeOrName={data.full_name}
@@ -53,7 +53,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
             />
           </div>
 
-          <div className="relative z-10 pr-24 sm:pr-28 flex flex-col justify-between h-full min-h-[108px] gap-2">
+          <div className="relative z-10 pr-20 sm:pr-24 flex flex-col justify-between h-full min-h-[108px] gap-2">
             <div className="flex items-center gap-1.5 text-neutral-400">
               <span className="shrink-0" style={{ color: accentColor }}>
                 {icon}
@@ -66,7 +66,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
             <div className="min-w-0">
               <Link
                 to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`}
-                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-tight hover:text-red-400 transition-colors block truncate pr-1.5 font-display"
+                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-tight hover:text-red-400 transition-colors block pr-2 font-display"
               >
                 {data.full_name}
               </Link>
@@ -93,7 +93,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
                           className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
                         />
                       )}
-                      <span className="truncate">{data.team_name}</span>
+                      <span className="leading-tight">{data.team_name}</span>
                     </Link>
                   )}
                 </div>

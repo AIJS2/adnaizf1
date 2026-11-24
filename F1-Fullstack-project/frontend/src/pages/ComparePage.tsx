@@ -174,7 +174,7 @@ const DriverSelector = ({
         style={{ borderLeftColor: accentColor, borderLeftWidth: '4px' }}
       >
         {selectedDriver ? (
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <DriverPortrait
               codeOrName={selectedDriver.abbreviation || selectedDriver.name}
               name={selectedDriver.name}
@@ -188,9 +188,9 @@ const DriverSelector = ({
                 #{selectedDriver.driverNumber}
               </span>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-white font-black text-sm uppercase italic truncate pr-1">
+                <span className="text-white font-black text-sm uppercase italic leading-tight pr-1.5">
                   {selectedDriver.name}
                 </span>
                 <span className="text-[11px] font-mono font-bold text-neutral-400 shrink-0">
@@ -918,7 +918,7 @@ const ComparePage = () => {
                         </span>
                       </div>
                       <Link to={`/driver/${driver1.id}`} className="block group-hover:text-red-400 transition-colors">
-                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase italic truncate pr-1.5">{driver1.name}</h2>
+                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight uppercase italic pr-2">{driver1.name}</h2>
                       </Link>
                     </div>
 
@@ -1052,7 +1052,7 @@ const ComparePage = () => {
                         </span>
                       </div>
                       <Link to={`/driver/${driver2.id}`} className="block group-hover:text-red-400 transition-colors">
-                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight uppercase italic truncate pr-1.5">{driver2.name}</h2>
+                        <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight uppercase italic pl-1 pr-2">{driver2.name}</h2>
                       </Link>
                     </div>
 

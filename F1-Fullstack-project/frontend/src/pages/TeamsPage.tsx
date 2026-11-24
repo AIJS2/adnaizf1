@@ -131,14 +131,14 @@ function TeamsPage() {
                   <div className="p-5 sm:p-6 flex flex-col justify-between gap-4 h-full">
                     {/* Header Row: Rank + Logo + Team Name + Points */}
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
                         <div
-                          className="min-w-11 h-10 px-2 pr-2.5 rounded-xs bg-[#08090b] border border-white/15 flex items-center justify-center font-black italic text-lg font-mono shrink-0 tabular-nums"
+                          className="min-w-12 h-10 px-2.5 rounded-xs bg-[#08090b] border border-white/15 flex items-center justify-center font-black italic text-lg font-mono shrink-0 tabular-nums"
                           style={{ color: teamColor }}
                         >
-                          P{rank}
+                          <span className="pr-0.5">P{rank}</span>
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2.5 min-w-0">
                             {logo && (
                               <img
@@ -151,7 +151,7 @@ function TeamsPage() {
                                 alt=""
                               />
                             )}
-                            <h2 className="text-xl sm:text-2xl font-black uppercase italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate pr-1.5">
+                            <h2 className="text-xl sm:text-2xl font-black uppercase italic font-display tracking-tight leading-tight text-chalk group-hover:text-red-400 transition-colors pr-2">
                               {team.name}
                             </h2>
                             {isP1 && (
@@ -168,7 +168,7 @@ function TeamsPage() {
 
                       <div className="flex flex-col items-end shrink-0">
                         <div className="flex items-baseline gap-1.5">
-                          <span className="text-3xl sm:text-4xl font-black italic font-mono tracking-tight text-chalk tabular-nums pr-1">
+                          <span className="text-3xl sm:text-4xl font-black italic font-mono tracking-tight text-chalk tabular-nums pr-1.5">
                             {formatPoints(team.points)}
                           </span>
                           <span className="text-[11px] font-mono font-bold text-neutral-400">PTS</span>
@@ -209,7 +209,7 @@ function TeamsPage() {
                                 className="w-8 h-8 shrink-0 text-[10px]"
                               />
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-chalk truncate max-w-[140px]">
+                                <div className="text-xs font-bold text-chalk leading-tight">
                                   {dr.name}
                                 </div>
                                 <div className="text-[11px] font-mono text-neutral-400 tabular-nums">

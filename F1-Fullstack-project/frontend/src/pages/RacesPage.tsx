@@ -637,7 +637,7 @@ const RaceCard = ({
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5 pr-16">
+            <div className="flex flex-col gap-1.5 pr-14">
               {isRaceFinishedStatus(race.status) ? (
                 race.winner ? (
                   <>
@@ -661,8 +661,8 @@ const RaceCard = ({
                           <Trophy size={9} className="text-amber-400" />
                         </span>
                       </div>
-                      <div className="min-w-0">
-                        <span className="font-black text-white text-sm sm:text-base uppercase italic leading-tight block truncate pr-1">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-black text-white text-sm sm:text-base uppercase italic leading-tight block pr-2">
                           {race.winner}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">

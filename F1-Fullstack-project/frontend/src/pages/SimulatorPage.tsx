@@ -524,7 +524,7 @@ const SimulatorPage = () => {
                         P{i + 1}
                       </span>
                       <span className="block h-1 w-8 rounded-full" style={{ backgroundColor: getDriverColor(d.name, d.team) }} />
-                      <div className="mt-1.5 truncate pr-1 text-xs sm:text-sm font-black uppercase italic text-white">
+                      <div className="mt-1.5 leading-tight pr-1.5 text-xs sm:text-sm font-black uppercase italic text-white">
                         {d.name}
                       </div>
                       <div className="truncate text-[10px] font-bold uppercase tracking-wider text-neutral-400">
@@ -544,8 +544,8 @@ const SimulatorPage = () => {
 
         {/* 3-COLUMN WORKBENCH: STRATEGY COMMAND (3 COLS) + PREDICTED STANDINGS (5 COLS) + TITLE FIGHT & RUN-IN (4 COLS) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Column 1 (3 cols on xl, 4 on lg): Strategy Command Console */}
-          <div className="lg:col-span-4 xl:col-span-3">
+          {/* Column 1 (3 cols on 2xl, 4 on lg): Strategy Command Console */}
+          <div className="lg:col-span-4 2xl:col-span-3">
             <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
               <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
               <h2 className="text-xl font-black mb-5 flex items-center gap-2 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-white">
@@ -771,8 +771,8 @@ const SimulatorPage = () => {
             </section>
           </div>
 
-          {/* Column 2 (5 cols on xl, 8 on lg): Predicted Standings Tower */}
-          <div className="lg:col-span-8 xl:col-span-5">
+          {/* Column 2 (5 cols on 2xl, 8 on lg): Predicted Standings Tower */}
+          <div className="lg:col-span-8 2xl:col-span-5">
             <section className="pit-panel rounded-2xl p-5 sm:p-6 flex flex-col h-full relative overflow-hidden">
               <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
               <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-4 mb-5 gap-3">
@@ -875,7 +875,7 @@ const SimulatorPage = () => {
 
                             <div className="flex-1 min-w-0">
                               <h3 className="text-sm sm:text-base font-black uppercase italic text-white flex items-center gap-2 min-w-0">
-                                <span className="truncate pr-1">{d.name}</span>
+                                <span className="truncate pr-1.5">{d.name}</span>
                                 {teamLogo && <img src={teamLogo} alt={d.team} width={16} height={16} className={`h-3.5 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(d.team)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
@@ -943,7 +943,7 @@ const SimulatorPage = () => {
 
                             <div className="flex-1 min-w-0">
                               <h3 className="text-sm sm:text-base font-black uppercase italic text-white flex items-center gap-2 min-w-0">
-                                <span className="truncate pr-1">{team.name}</span>
+                                <span className="truncate pr-1.5">{team.name}</span>
                                 {logo && <img src={logo} alt={team.name} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(team.name)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
@@ -988,8 +988,8 @@ const SimulatorPage = () => {
             </section>
           </div>
 
-          {/* Column 3 (4 cols on xl, 12 on lg): Mathematical Title Fight Contention & Run-In Calendar */}
-          <div className="lg:col-span-12 xl:col-span-4 space-y-6">
+          {/* Column 3 (4 cols on 2xl, 12 on lg): Mathematical Title Fight Contention & Run-In Calendar */}
+          <div className="lg:col-span-12 2xl:col-span-4 space-y-6">
             <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
               <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
               <h2 className="text-xl font-black mb-4 flex items-center gap-2 uppercase tracking-tight italic border-b border-white/10 pb-3.5 text-white">

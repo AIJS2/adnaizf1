@@ -177,7 +177,7 @@ const TeamProfilePage = () => {
                 <span className="pit-kicker text-neutral-400">Constructor · {currentYear}</span>
               </div>
 
-              <h1 className="text-4xl sm:text-6xl font-black italic font-display tracking-tight text-chalk pr-1.5">
+              <h1 className="text-4xl sm:text-6xl font-black italic font-display tracking-tight text-chalk pr-2">
                 {profile.name}
               </h1>
 
@@ -323,7 +323,7 @@ const TeamProfilePage = () => {
                             </span>
                           )}
                         </div>
-                        <h3 className="font-black italic uppercase font-display text-chalk text-lg sm:text-xl group-hover:text-red-400 transition-colors truncate pr-1.5">
+                        <h3 className="font-black italic uppercase font-display text-chalk text-lg sm:text-xl leading-tight group-hover:text-red-400 transition-colors pr-2">
                           {dr.name}
                         </h3>
                       </div>

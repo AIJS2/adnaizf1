@@ -660,7 +660,14 @@ select[aria-label="Sprint Winner"]:focus {
    from clipping their top-right slant against overflow:hidden / truncate. */
 .italic.truncate,
 .italic .truncate {
-  padding-inline-end: 0.22em;
+  padding-inline-end: 0.35em;
+}
+
+.italic.truncate::after,
+.italic .truncate::after {
+  content: '';
+  display: inline-block;
+  width: 0.18em;
 }
 
 .pit-grid-bg {

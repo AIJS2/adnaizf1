@@ -560,10 +560,10 @@ function DashboardPage() {
           animate="visible"
           custom={3}
           variants={sectionVariants}
-          className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch"
+          className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-12 gap-5 sm:gap-6 items-stretch"
         >
           {/* Column 1: Driver Standings Tower (4 cols) */}
-          <div className={`xl:col-span-4 ${sortedDriverStandings.length >= 8 ? 'flex flex-col' : 'self-start'}`}>
+          <div className={`2xl:col-span-4 ${sortedDriverStandings.length >= 8 ? 'flex flex-col' : 'self-start'}`}>
             <DriverStandingsList
               drivers={sortedDriverStandings.slice(0, 10)}
               championName={wdcCalc.isClinched ? wdcCalc.champion?.name : undefined}
@@ -574,7 +574,7 @@ function DashboardPage() {
           {/* Column 2: Constructors Championship Matrix (4 cols) */}
           <div
             aria-label="Top Constructors Championship"
-            className={`xl:col-span-4 pit-panel rounded-xs p-5 sm:p-6 flex flex-col relative overflow-hidden ${sortedTeamStandings.length >= 4 ? '' : 'self-start'}`}
+            className={`2xl:col-span-4 pit-panel rounded-xs p-5 sm:p-6 flex flex-col relative overflow-hidden ${sortedTeamStandings.length >= 4 ? '' : 'self-start'}`}
           >
             <div className="flex items-center justify-between gap-3 mb-3 pb-3.5 border-b border-white/10">
               <div className="flex items-center gap-2.5">
@@ -596,7 +596,7 @@ function DashboardPage() {
               </Link>
             </div>
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2.5 ${sortedTeamStandings.length >= 4 ? 'flex-1 content-between' : ''}`}>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 ${sortedTeamStandings.length >= 4 ? 'flex-1 content-between' : ''}`}>
               {(sortedTeamStandings.slice(0, 4) || []).map((team: TeamStanding, index: number) => (
                 <TeamCard
                   key={team.name}
@@ -612,7 +612,7 @@ function DashboardPage() {
 
           {/* Column 3: Recent Races Podium Feed (4 cols) */}
           <div
-            className={`lg:col-span-2 xl:col-span-4 ${
+            className={`lg:col-span-2 2xl:col-span-4 ${
               scheduleWindowRaces.length >= 7 ? 'flex flex-col' : 'self-start'
             }`}
           >

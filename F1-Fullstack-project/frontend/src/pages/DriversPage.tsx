@@ -172,14 +172,14 @@ function DriversPage() {
                           </span>
                           <span
                             aria-hidden="true"
-                            className="block text-lg sm:text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate pr-1.5"
+                            className="block text-lg sm:text-xl font-black italic font-display tracking-tight leading-tight wrap-break-word text-chalk group-hover:text-red-400 transition-colors pr-2"
                           >
                             {lastName}
                           </span>
                           <span className="sr-only">{driver.name}</span>
                         </>
                       ) : (
-                        <span className="block text-lg sm:text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate pr-1.5">
+                        <span className="block text-lg sm:text-xl font-black italic font-display tracking-tight leading-tight wrap-break-word text-chalk group-hover:text-red-400 transition-colors pr-2">
                           {driver.name}
                         </span>
                       )}

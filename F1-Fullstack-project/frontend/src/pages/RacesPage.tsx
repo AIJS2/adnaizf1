@@ -1,8 +1,7 @@
 import { Race } from '../types/f1';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'framer-motion';
 import ErrorState from '../components/layout/ErrorState';
+import { useQuery } from '@tanstack/react-query';
 import {
   Calendar,
   Trophy,
@@ -76,7 +75,7 @@ const MiniCountdown = ({
     return (
       <div className="flex items-center gap-1.5">
         <span className="w-2 h-2 rounded-full bg-red-500 motion-safe:animate-pulse" aria-hidden="true" />
-        <span className="bg-red-600/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded-sm text-[11px] font-mono font-black uppercase tracking-widest">
+        <span className="bg-red-600/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded-xs text-[11px] font-mono font-black uppercase tracking-widest">
           LIVE NOW
         </span>
       </div>
@@ -86,18 +85,18 @@ const MiniCountdown = ({
   if (phase === 'race_day') {
     return (
       <div className="flex flex-col gap-1">
-        <span className="inline-flex items-center gap-1 bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded-sm text-[11px] font-mono font-black uppercase tracking-widest w-fit">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 motion-safe:animate-pulse" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded-xs text-[11px] font-mono font-black uppercase tracking-widest w-fit">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
           TODAY
         </span>
         <div className="flex items-center gap-1.5">
           <Timer size={12} className="text-amber-400" aria-hidden="true" />
           <div className="flex gap-1 text-[11px] font-mono font-bold tracking-wider telemetry-readout">
             {timeLeft.days > 0 && (
-              <span className="bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-sm">{timeLeft.days}d</span>
+              <span className="bg-amber-500/15 border border-amber-500/35 text-amber-300 px-1.5 py-0.5 rounded-xs">{timeLeft.days}d</span>
             )}
-            <span className="bg-neutral-800 text-neutral-200 px-1.5 py-0.5 rounded-sm">{timeLeft.hours}h</span>
-            <span className="bg-neutral-800 text-neutral-200 px-1.5 py-0.5 rounded-sm">{timeLeft.mins}m</span>
+            <span className="bg-[#08090b] border border-white/10 text-neutral-200 px-1.5 py-0.5 rounded-xs">{timeLeft.hours}h</span>
+            <span className="bg-[#08090b] border border-white/10 text-neutral-200 px-1.5 py-0.5 rounded-xs">{timeLeft.mins}m</span>
           </div>
         </div>
       </div>
@@ -109,10 +108,10 @@ const MiniCountdown = ({
       <Timer size={12} className="text-red-400" aria-hidden="true" />
       <div className="flex gap-1 text-[11px] font-mono font-bold tracking-wider telemetry-readout">
         {timeLeft.days > 0 && (
-          <span className="bg-red-600/20 text-red-300 px-1.5 py-0.5 rounded-sm">{timeLeft.days}d</span>
+          <span className="bg-red-600/15 border border-red-500/35 text-red-300 px-1.5 py-0.5 rounded-xs">{timeLeft.days}d</span>
         )}
-        <span className="bg-neutral-800 text-neutral-200 px-1.5 py-0.5 rounded-sm">{timeLeft.hours}h</span>
-        <span className="bg-neutral-800 text-neutral-200 px-1.5 py-0.5 rounded-sm">{timeLeft.mins}m</span>
+        <span className="bg-[#08090b] border border-white/10 text-neutral-200 px-1.5 py-0.5 rounded-xs">{timeLeft.hours}h</span>
+        <span className="bg-[#08090b] border border-white/10 text-neutral-200 px-1.5 py-0.5 rounded-xs">{timeLeft.mins}m</span>
       </div>
     </div>
   );
@@ -123,9 +122,9 @@ const SeasonProgress = ({ completed, total }: { completed: number; total: number
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
   return (
     <div className="flex items-center gap-3.5 w-full max-w-md">
-      <div className="flex-1 h-2 bg-neutral-900 border border-white/10 rounded-full overflow-hidden">
+      <div className="flex-1 h-1.5 bg-white/10 rounded-none overflow-hidden">
         <div
-          className="h-full bg-red-600 rounded-full transition-[width] duration-700 ease-out"
+          className="h-full bg-red-600 rounded-none transition-[width] duration-500 ease-out"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -160,7 +159,7 @@ const FilterTabs = ({
     ...(counts.sprints > 0 ? [{ key: 'sprint', label: 'Sprint', icon: Zap, count: counts.sprints }] : []),
   ];
   return (
-    <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter races by status">
+    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter races by status">
       {tabs.map((t) => (
         <button
           key={t.key}
@@ -168,10 +167,10 @@ const FilterTabs = ({
           role="tab"
           aria-selected={active === t.key}
           onClick={() => onChange(t.key)}
-          className={`group flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+          className={`group inline-flex h-9 items-center gap-1.5 px-2.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
             active === t.key
-              ? 'bg-red-600 text-white border border-red-500'
-              : 'bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 border border-white/10 hover:border-white/25'
+              ? 'bg-red-600 text-white border-red-500'
+              : 'bg-[#08090b] text-neutral-300 hover:text-white border-white/15 hover:border-white/30'
           }`}
         >
           <t.icon
@@ -181,8 +180,8 @@ const FilterTabs = ({
           />
           <span>{t.label}</span>
           <span
-            className={`px-1.5 py-0.5 rounded-xs text-[11px] font-mono telemetry-readout ${
-              active === t.key ? 'bg-white/20 text-white' : 'bg-neutral-950 text-neutral-300'
+            className={`px-1.5 py-0.5 rounded-xs text-[10px] font-mono telemetry-readout ${
+              active === t.key ? 'bg-black/25 text-white' : 'bg-white/[0.06] text-neutral-300'
             }`}
           >
             {t.count}
@@ -207,9 +206,7 @@ const MonthDivider = ({
 }) => (
   <div className="col-span-full flex items-center gap-3.5 py-3">
     <div className="flex items-center gap-3">
-      <div className="w-9 h-9 rounded-lg bg-red-600/15 border border-red-500/30 flex items-center justify-center shrink-0">
-        <Calendar size={16} className="text-red-400" aria-hidden="true" />
-      </div>
+      <span className="w-1.5 h-6 -skew-x-12 bg-red-600 rounded-[1px] shrink-0" aria-hidden="true" />
       <div>
         <div className="flex items-center gap-2">
           <h3 className="text-lg sm:text-xl font-black text-white uppercase tracking-tight italic font-display">
@@ -242,14 +239,14 @@ function getStatusConfig(status: string) {
     case 'completed':
       return { classes: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30', label: 'COMPLETED', dot: 'bg-emerald-400' };
     case 'race day':
-      return { classes: 'bg-amber-500/20 text-amber-300 border-amber-500/45', label: 'TODAY', dot: 'bg-amber-400 motion-safe:animate-pulse' };
+      return { classes: 'bg-amber-500/20 text-amber-300 border-amber-500/45', label: 'TODAY', dot: 'bg-amber-400' };
     case 'ongoing':
       return { classes: 'bg-red-600/20 text-red-300 border-red-500/45', label: 'LIVE', dot: 'bg-red-500 motion-safe:animate-pulse' };
     case 'upcoming':
     case 'scheduled':
-      return { classes: 'bg-neutral-900 text-neutral-300 border-white/15', label: 'UPCOMING', dot: 'bg-neutral-400' };
+      return { classes: 'bg-[#08090b] text-neutral-300 border-white/15', label: 'UPCOMING', dot: 'bg-neutral-400' };
     default:
-      return { classes: 'bg-neutral-900 text-neutral-300 border-white/15', label: status, dot: 'bg-neutral-400' };
+      return { classes: 'bg-[#08090b] text-neutral-300 border-white/15', label: status, dot: 'bg-neutral-400' };
   }
 }
 
@@ -297,27 +294,22 @@ const SingleRaceFeatureCard = ({
       onMouseEnter={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${race.round}`)}
       onFocus={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${race.round}`)}
       onClick={() => applyNavigationDirection('/races', `/race/${CURRENT_YEAR}/${race.round}`)}
-      className="block group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-2xl"
+      className="block group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-xs"
       data-race-round={race.round}
       data-layout="single-race-feature"
     >
       <div
-        className={`relative pit-panel pit-panel-interactive rounded-2xl p-5 sm:p-6 overflow-hidden ${
-          isNextRace ? 'border-red-500/60 ring-1 ring-red-500/25' : ''
+        className={`relative pit-panel pit-panel-interactive rounded-xs border-l-2 p-5 sm:p-6 overflow-hidden ${
+          isNextRace ? 'border-red-500/50' : ''
         }`}
+        style={{
+          borderLeftColor: isNextRace
+            ? '#e10600'
+            : isRaceFinishedStatus(race.status) && race.winner_team
+              ? winnerTeamColor
+              : 'rgba(255,255,255,0.2)',
+        }}
       >
-        <div
-          className="h-0.5 w-full absolute top-0 left-0 right-0"
-          style={{
-            backgroundColor: isNextRace
-              ? '#e10600'
-              : isRaceFinishedStatus(race.status) && race.winner_team
-                ? winnerTeamColor
-                : 'rgba(255,255,255,0.14)',
-          }}
-          aria-hidden="true"
-        />
-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left 7 Columns: Identity, Sprint/Status Badges, Winner/Countdown */}
           <div className="lg:col-span-7 flex flex-col justify-between gap-4">
@@ -329,20 +321,20 @@ const SingleRaceFeatureCard = ({
                   </span>
                 </div>
 
-                <div className={`px-2.5 py-1 text-[10px] font-mono font-black uppercase rounded-sm border inline-flex items-center gap-1.5 tracking-widest ${statusConfig.classes}`}>
+                <div className={`px-2.5 py-1 text-[10px] font-mono font-black uppercase rounded-xs border inline-flex items-center gap-1.5 tracking-widest ${statusConfig.classes}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dot}`} aria-hidden="true" />
                   <span>{statusConfig.label}</span>
                 </div>
 
                 {race.is_sprint && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-amber-500/15 border border-amber-400/45 text-[10px] font-mono font-black uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xs bg-amber-500/15 border border-amber-400/45 text-[10px] font-mono font-black uppercase tracking-wider text-amber-300">
                     <Zap size={10} aria-hidden="true" />
                     Sprint Weekend
                   </span>
                 )}
 
                 {isNextRace && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-red-600 text-white text-[10px] font-mono font-black uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xs bg-red-600 text-white text-[10px] font-mono font-black uppercase tracking-wider">
                     <Zap size={10} aria-hidden="true" />
                     Next Race
                   </span>
@@ -442,8 +434,8 @@ const SingleRaceFeatureCard = ({
           </div>
 
           {/* Right 5 Columns: Dedicated Circuit Outline & Specs Stage */}
-          <div className="lg:col-span-5 rounded-xl bg-neutral-950 border border-white/10 p-4 flex flex-col justify-between gap-3">
-            <div className="relative flex items-center justify-center min-h-[130px] w-full">
+          <div className="lg:col-span-5 rounded-xs bg-[#08090b] border border-white/10 flex flex-col justify-between overflow-hidden">
+            <div className="relative flex items-center justify-center min-h-[135px] w-full p-3">
               {hasVectorGeom ? (
                 <CircuitVectorView
                   circuitLookup={circuitLookup}
@@ -483,16 +475,16 @@ const SingleRaceFeatureCard = ({
               ) : null}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/10 text-center">
-              <div>
+            <div className="grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 bg-[#0b0d10] text-center">
+              <div className="py-2 px-2">
                 <span className="block text-[9px] font-mono uppercase tracking-wider text-neutral-400">Length</span>
                 <span className="font-mono text-xs font-black text-white telemetry-readout">{circuitSpec.length}</span>
               </div>
-              <div>
+              <div className="py-2 px-2">
                 <span className="block text-[9px] font-mono uppercase tracking-wider text-neutral-400">Turns</span>
                 <span className="font-mono text-xs font-black text-white telemetry-readout">{circuitSpec.turns}</span>
               </div>
-              <div>
+              <div className="py-2 px-2">
                 <span className="block text-[9px] font-mono uppercase tracking-wider text-neutral-400">Laps</span>
                 <span className="font-mono text-xs font-black text-white telemetry-readout">{circuitSpec.laps}</span>
               </div>
@@ -509,14 +501,12 @@ const RaceCard = ({
   race,
   isNextRace,
   nextRacePhase = 'future',
-  index,
 }: {
   race: Race;
   isNextRace: boolean;
   nextRacePhase?: 'future' | 'race_day' | 'live';
-  index: number;
+  index?: number;
 }) => {
-  const shouldReduceMotion = useReducedMotion();
   const raceDate = parseRaceDate(countdownTarget(race.date) ?? race.date);
   const formattedDate = raceDate.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -525,7 +515,7 @@ const RaceCard = ({
   });
   const trackImage = getTrackMap(race);
   const flagCode = getCountryCode(race);
-  const winnerTeamColor = race.winner_team ? getTeamColor(race.winner_team) : '#333';
+  const winnerTeamColor = race.winner_team ? getTeamColor(race.winner_team) : 'rgba(255,255,255,0.18)';
 
   const effectiveStatus =
     isNextRace && nextRacePhase === 'race_day'
@@ -536,54 +526,32 @@ const RaceCard = ({
   const statusConfig = getStatusConfig(effectiveStatus);
 
   return (
-    <motion.div
-      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: shouldReduceMotion ? 0 : 0.28,
-        delay: shouldReduceMotion ? 0 : Math.min(index * 0.04, 0.3),
-        ease: [0.2, 0.8, 0.2, 1],
-      }}
-      className="h-full"
-    >
+    <div className="h-full">
       <Link
         to={`/race/${CURRENT_YEAR}/${race.round}`}
         viewTransition
         onMouseEnter={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${race.round}`)}
         onFocus={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${race.round}`)}
         onClick={() => applyNavigationDirection('/races', `/race/${CURRENT_YEAR}/${race.round}`)}
-        className="block h-full group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-2xl"
+        className="block h-full group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-xs"
         data-race-round={race.round}
       >
         <div
-          className={`relative pit-panel pit-panel-interactive rounded-2xl p-5 flex flex-col justify-between h-full overflow-hidden ${
+          className={`relative pit-panel pit-panel-interactive rounded-xs border-l-2 p-5 flex flex-col justify-between h-full overflow-hidden ${
             isNextRace
-              ? 'border-red-500/60 ring-1 ring-red-500/25'
+              ? 'border-red-500/50'
               : race.status === 'Ongoing'
                 ? 'border-red-500/40'
                 : ''
           }`}
+          style={{
+            borderLeftColor: isNextRace
+              ? '#e10600'
+              : isRaceFinishedStatus(race.status) && race.winner_team
+                ? winnerTeamColor
+                : 'rgba(255,255,255,0.18)',
+          }}
         >
-          <div
-            className="h-0.5 w-full absolute top-0 left-0 right-0"
-            style={{
-              backgroundColor: isNextRace
-                ? '#e10600'
-                : isRaceFinishedStatus(race.status) && race.winner_team
-                  ? winnerTeamColor
-                  : 'rgba(255,255,255,0.12)',
-            }}
-            aria-hidden="true"
-          />
-
-          {isNextRace && (
-            <div className="absolute top-0 right-0">
-              <div className="bg-red-600 text-white text-[10px] font-mono font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-md flex items-center gap-1">
-                <Zap size={10} aria-hidden="true" /> NEXT RACE
-              </div>
-            </div>
-          )}
-
           {/* Subtle Track Watermark (backend SVG preferred for new circuits like Madrid) */}
           {race.circuit_svg?.path ? (
             <svg
@@ -618,7 +586,7 @@ const RaceCard = ({
               {/* Header: Flag, Name, Round Badge */}
               <div className="flex justify-between items-start gap-2 mb-4">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2.5 mb-1.5">
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
                     {flagCode ? (
                       <CountryFlag
                         code={flagCode}
@@ -627,6 +595,11 @@ const RaceCard = ({
                       />
                     ) : (
                       <div className="w-7 h-4 bg-neutral-800 rounded-xs shrink-0" />
+                    )}
+                    {isNextRace && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs bg-red-600 text-white text-[9px] font-mono font-black uppercase tracking-wider">
+                        <Zap size={9} aria-hidden="true" /> NEXT RACE
+                      </span>
                     )}
                     {race.is_sprint && (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs bg-amber-500/15 border border-amber-400/40 text-[9px] font-mono font-black uppercase tracking-wider text-amber-300">
@@ -656,7 +629,7 @@ const RaceCard = ({
                   {formattedDate}
                 </div>
                 <div
-                  className={`px-2 py-0.5 text-[10px] font-mono font-black uppercase rounded-sm border inline-flex items-center gap-1.5 tracking-wider ${statusConfig.classes}`}
+                  className={`px-2 py-0.5 text-[10px] font-mono font-black uppercase rounded-xs border inline-flex items-center gap-1.5 tracking-wider ${statusConfig.classes}`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dot}`} aria-hidden="true" />
                   <span>{statusConfig.label}</span>
@@ -726,19 +699,19 @@ const RaceCard = ({
           </div>
         </div>
       </Link>
-    </motion.div>
+    </div>
   );
 };
 
 // --- LOADING SKELETON ---
 const LoadingSkeleton = () => (
-  <div className="bg-neutral-950 min-h-screen text-white font-sans relative">
+  <div className="bg-tarmac min-h-screen text-white font-sans relative">
     <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 relative z-10">
       <div className="motion-safe:animate-pulse space-y-6">
-        <div className="h-44 pit-panel rounded-2xl" />
+        <div className="h-44 pit-panel rounded-xs" />
         <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-5">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-64 pit-panel rounded-2xl" />
+            <div key={i} className="h-64 pit-panel rounded-xs" />
           ))}
         </div>
       </div>
@@ -845,28 +818,38 @@ const RacesPage = () => {
   if (error) return <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={fetchAllRaces} />;
 
   return (
-    <div className="bg-neutral-950 min-h-screen text-white font-sans relative">
+    <div className="bg-tarmac min-h-screen text-white font-sans relative">
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-7 relative z-10 space-y-6">
         {/* TOP SPLIT COMMAND DECK: CALENDAR CONTROLS + NEXT GP SPOTLIGHT */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
           <section
             className={`${
               nextRace && filter === 'all' ? 'xl:col-span-5' : 'xl:col-span-12'
-            } pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden flex flex-col justify-between`}
+            } pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 relative overflow-hidden flex flex-col justify-between`}
           >
-            <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-
             <div>
-              <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
                   <span className="inline-block w-1.5 h-4 bg-red-600 -skew-x-12 rounded-[1px]" aria-hidden="true" />
                   <span className="text-[10px] font-mono font-black uppercase tracking-[0.2em] text-neutral-400">
                     FIA World Championship Schedule
                   </span>
                 </div>
-                <span className="bg-neutral-900 border border-white/15 text-white font-mono text-[11px] font-bold px-2.5 py-1 rounded-md telemetry-readout">
-                  SEASON {CURRENT_YEAR}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <span className="inline-flex h-8 items-center bg-[#08090b] border border-white/15 text-white font-mono text-[11px] font-bold px-2.5 rounded-xs telemetry-readout">
+                    SEASON {CURRENT_YEAR}
+                  </span>
+                  {nextRace && filter === 'all' && (
+                    <button
+                      type="button"
+                      onClick={scrollToNextRace}
+                      className="inline-flex h-8 items-center gap-1.5 px-2.5 bg-[#08090b] hover:bg-neutral-900 text-neutral-200 hover:text-white text-[11px] font-mono font-bold uppercase tracking-wider rounded-xs border border-white/15 hover:border-white/30 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <ArrowDown size={12} className="text-red-400" aria-hidden="true" />
+                      Jump to Next
+                    </button>
+                  )}
+                </div>
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight flex items-center gap-3 italic text-white font-display uppercase">
@@ -880,26 +863,14 @@ const RacesPage = () => {
               </div>
             </div>
 
-            <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-5 pt-4 border-t border-white/10">
               <FilterTabs active={filter} onChange={setFilter} counts={counts} />
-
-              {nextRace && filter === 'all' && (
-                <button
-                  type="button"
-                  onClick={scrollToNextRace}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white text-xs font-mono font-bold uppercase tracking-wider rounded-lg border border-white/15 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <ArrowDown size={13} className="text-red-400" aria-hidden="true" />
-                  Jump to Next
-                </button>
-              )}
             </div>
           </section>
 
           {nextRace && filter === 'all' && (
             <section className="xl:col-span-7 flex flex-col" ref={nextRaceRef}>
-              <div className="relative overflow-hidden rounded-2xl pit-panel border-red-500/35 p-5 sm:p-6 flex-1 flex flex-col justify-between">
-                <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+              <div className="relative overflow-hidden rounded-xs pit-panel border-l-2 border-l-red-600 p-5 sm:p-6 flex-1 flex flex-col justify-between">
                 {nextRaceTrackImg && (
                   <img
                     src={nextRaceTrackImg}
@@ -928,7 +899,7 @@ const RacesPage = () => {
                           · Round {nextRace.round}
                         </span>
                         {nextRaceRecord?.is_sprint && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-amber-500/15 border border-amber-400/40 text-[10px] font-mono font-black uppercase tracking-wider text-amber-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs bg-amber-500/15 border border-amber-400/40 text-[10px] font-mono font-black uppercase tracking-wider text-amber-300">
                             <Zap size={10} aria-hidden="true" /> Sprint Weekend
                           </span>
                         )}
@@ -962,7 +933,7 @@ const RacesPage = () => {
                       viewTransition
                       onMouseEnter={() => preloadRouteChunk(`/race/${CURRENT_YEAR}/${nextRace.round}`)}
                       onClick={() => applyNavigationDirection('/races', `/race/${CURRENT_YEAR}/${nextRace.round}`)}
-                      className="px-4 py-2.5 bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-black uppercase tracking-wider rounded-lg transition-colors whitespace-nowrap"
+                      className="inline-flex h-9 items-center px-4 bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-black uppercase tracking-wider rounded-xs transition-colors whitespace-nowrap"
                     >
                       View Details
                     </Link>
@@ -1003,13 +974,12 @@ const RacesPage = () => {
                     />
                   ) : (
                     <div className={`grid ${gridColsClass} gap-5`}>
-                      {group.races.map((race: Race, idx: number) => (
+                      {group.races.map((race: Race) => (
                         <RaceCard
                           key={race.round}
                           race={race}
                           isNextRace={nextRace?.round === race.round}
                           nextRacePhase={nextRace?.phase ?? 'future'}
-                          index={idx}
                         />
                       ))}
                     </div>
@@ -1019,7 +989,7 @@ const RacesPage = () => {
             })}
           </div>
         ) : (
-          <div className="pit-panel rounded-2xl p-12 text-center flex flex-col items-center mt-6">
+          <div className="pit-panel rounded-xs p-12 text-center flex flex-col items-center mt-6">
             <Info size={40} className="text-neutral-500 mb-4" aria-hidden="true" />
             <h3 className="text-2xl font-black text-white mb-2 tracking-tight italic uppercase">
               {filter === 'all' ? 'Schedule Not Available' : `No ${filter} Races`}
@@ -1033,7 +1003,7 @@ const RacesPage = () => {
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className="mt-5 px-5 py-2 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-mono font-bold uppercase tracking-wider rounded-lg transition-colors border border-white/10 cursor-pointer"
+                className="mt-5 px-5 py-2 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Show All Races
               </button>
@@ -1046,7 +1016,7 @@ const RacesPage = () => {
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="min-h-9 px-4 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-white/10 hover:border-white/20 inline-flex items-center gap-2 text-neutral-300 hover:text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-xs bg-[#0b0d10] hover:bg-neutral-900 border border-white/15 hover:border-white/30 inline-flex items-center gap-2 text-neutral-300 hover:text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
           >
             <ChevronDown size={14} className="rotate-180" aria-hidden="true" /> Back to Top
           </button>

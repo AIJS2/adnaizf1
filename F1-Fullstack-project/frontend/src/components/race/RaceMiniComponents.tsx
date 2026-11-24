@@ -66,7 +66,7 @@ const SummaryCard = ({ title, icon, data, fallbackText }: SummaryCardProps) => {
             <div className="min-w-0">
               <Link
                 to={`/driver/${data.full_name.toLowerCase().replace(/\s+/g, '_')}`}
-                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-tight hover:text-red-400 transition-colors block truncate font-display"
+                className="text-lg sm:text-xl font-black text-white uppercase italic tracking-tight leading-tight hover:text-red-400 transition-colors block truncate pr-1.5 font-display"
               >
                 {data.full_name}
               </Link>

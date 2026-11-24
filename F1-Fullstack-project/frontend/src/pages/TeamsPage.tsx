@@ -133,7 +133,7 @@ function TeamsPage() {
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div
-                          className="w-10 h-10 rounded-xs bg-[#08090b] border border-white/15 flex items-center justify-center font-black italic text-lg font-mono shrink-0 tabular-nums"
+                          className="min-w-11 h-10 px-2 pr-2.5 rounded-xs bg-[#08090b] border border-white/15 flex items-center justify-center font-black italic text-lg font-mono shrink-0 tabular-nums"
                           style={{ color: teamColor }}
                         >
                           P{rank}
@@ -151,7 +151,7 @@ function TeamsPage() {
                                 alt=""
                               />
                             )}
-                            <h2 className="text-xl sm:text-2xl font-black uppercase italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate">
+                            <h2 className="text-xl sm:text-2xl font-black uppercase italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate pr-1.5">
                               {team.name}
                             </h2>
                             {isP1 && (
@@ -168,7 +168,7 @@ function TeamsPage() {
 
                       <div className="flex flex-col items-end shrink-0">
                         <div className="flex items-baseline gap-1.5">
-                          <span className="text-3xl sm:text-4xl font-black italic font-mono tracking-tight text-chalk tabular-nums">
+                          <span className="text-3xl sm:text-4xl font-black italic font-mono tracking-tight text-chalk tabular-nums pr-1">
                             {formatPoints(team.points)}
                           </span>
                           <span className="text-[11px] font-mono font-bold text-neutral-400">PTS</span>

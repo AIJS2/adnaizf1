@@ -662,7 +662,7 @@ const RaceCard = ({
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <span className="font-black text-white text-sm sm:text-base uppercase italic leading-tight block truncate">
+                        <span className="font-black text-white text-sm sm:text-base uppercase italic leading-tight block truncate pr-1">
                           {race.winner}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">

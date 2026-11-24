@@ -389,7 +389,7 @@ const OverlayLivePage: React.FC = () => {
                   </span>
                 )}
               </div>
-              <h1 className="truncate text-[2.5vh] font-black italic leading-tight tracking-tight">
+              <h1 className="truncate pr-1.5 text-[2.5vh] font-black italic leading-tight tracking-tight">
                 {sessionTitle}
               </h1>
               <div className="mt-[0.35vh] flex items-center gap-[1.2vh] text-[1vh] font-bold uppercase tracking-[0.2em] text-white/75">

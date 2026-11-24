@@ -437,7 +437,7 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
                   return (
                   <div 
                     key={idx} 
-                    className="h-full flex items-center justify-center rounded-xs transition-colors hover:brightness-110 hover:z-10 cursor-crosshair relative group/stint border border-black/10 overflow-hidden"
+                    className="h-full flex items-center justify-center rounded-xs transition-colors hover:brightness-110 hover:z-10 cursor-crosshair relative group/stint border border-black/10 min-w-0"
                     style={{ 
                       flexGrow: stintLaps > 0 ? stintLaps : 1, 
                       backgroundColor: getCompoundColor(stint.compound),
@@ -445,7 +445,7 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
                     }}
                   >
                     {stintLaps > 0 ? (
-                      <div className="flex items-center gap-1.5 px-1 truncate">
+                      <div className="flex items-center gap-1.5 px-1 overflow-hidden min-w-0">
                         <span 
                           className="w-4 h-4 flex items-center justify-center rounded-full text-[11px] font-black"
                           style={{ 

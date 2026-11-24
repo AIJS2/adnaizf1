@@ -416,14 +416,14 @@ const DriverProfilePage = () => {
                       {firstName}{' '}
                     </span>
                   )}
-                  <span className="block text-5xl sm:text-6xl md:text-7xl font-black italic font-display tracking-tight text-chalk">
+                  <span className="block text-5xl sm:text-6xl md:text-7xl font-black italic font-display tracking-tight text-chalk pr-2">
                     {lastName || profile.name}
                   </span>
                 </h1>
 
                 {racingNum !== '' && (
                   <div
-                    className="mt-2 text-3xl sm:text-4xl md:text-5xl font-black italic font-mono tracking-tight tabular-nums"
+                    className="mt-2 text-3xl sm:text-4xl md:text-5xl font-black italic font-mono tracking-tight tabular-nums pr-1"
                     style={{ color: teamColor }}
                   >
                     {racingNum}
@@ -582,7 +582,7 @@ const DriverProfilePage = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="pit-kicker text-neutral-400 block mb-1">TEAM</span>
-                <h2 className="text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors">
+                <h2 className="text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors pr-1">
                   {profile.team}
                 </h2>
               </div>

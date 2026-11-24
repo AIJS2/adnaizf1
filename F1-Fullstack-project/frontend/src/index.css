@@ -656,6 +656,13 @@ select[aria-label="Sprint Winner"]:focus {
   font-feature-settings: 'tnum' 1, 'zero' 1;
 }
 
+/* Prevent synthetic-oblique Titillium Web glyphs (e.g. font-black italic)
+   from clipping their top-right slant against overflow:hidden / truncate. */
+.italic.truncate,
+.italic .truncate {
+  padding-inline-end: 0.22em;
+}
+
 .pit-grid-bg {
   background-image: none;
 }

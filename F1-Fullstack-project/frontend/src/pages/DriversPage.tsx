@@ -127,7 +127,7 @@ function DriversPage() {
                   {racingNum > 0 && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute top-2.5 right-3 z-20 text-3xl sm:text-4xl font-black italic tracking-tighter tabular-nums text-white/[0.12]"
+                      className="pointer-events-none select-none absolute top-2.5 right-3 pr-1 z-20 text-3xl sm:text-4xl font-black italic tracking-tighter tabular-nums text-white/[0.12]"
                     >
                       {racingNum}
                     </span>
@@ -172,14 +172,14 @@ function DriversPage() {
                           </span>
                           <span
                             aria-hidden="true"
-                            className="block text-lg sm:text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate"
+                            className="block text-lg sm:text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate pr-1.5"
                           >
                             {lastName}
                           </span>
                           <span className="sr-only">{driver.name}</span>
                         </>
                       ) : (
-                        <span className="block text-lg sm:text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate">
+                        <span className="block text-lg sm:text-xl font-black italic font-display tracking-tight text-chalk group-hover:text-red-400 transition-colors truncate pr-1.5">
                           {driver.name}
                         </span>
                       )}

@@ -524,14 +524,14 @@ const SimulatorPage = () => {
                         P{i + 1}
                       </span>
                       <span className="block h-1 w-8 rounded-full" style={{ backgroundColor: getDriverColor(d.name, d.team) }} />
-                      <div className="mt-1.5 truncate text-xs sm:text-sm font-black uppercase italic text-white">
+                      <div className="mt-1.5 truncate pr-1 text-xs sm:text-sm font-black uppercase italic text-white">
                         {d.name}
                       </div>
                       <div className="truncate text-[10px] font-bold uppercase tracking-wider text-neutral-400">
                         {d.team}
                       </div>
                       <div className="mt-1.5 flex items-baseline gap-1">
-                        <AnimatedNumber value={d.points || 0} className="text-lg sm:text-xl font-black italic tracking-tighter text-white telemetry-readout" />
+                        <AnimatedNumber value={d.points || 0} className="text-lg sm:text-xl font-black italic tracking-tighter text-white telemetry-readout pr-0.5" />
                         <span className="text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400">pts</span>
                       </div>
                     </motion.div>
@@ -874,9 +874,9 @@ const SimulatorPage = () => {
                             />
 
                             <div className="flex-1 min-w-0">
-                              <h3 className="text-sm sm:text-base font-black uppercase italic truncate text-white flex items-center gap-2">
-                                {d.name}
-                                {teamLogo && <img src={teamLogo} alt={d.team} width={16} height={16} className={`h-3.5 w-auto object-contain opacity-90 ${getTeamLogoToneClass(d.team)}`} />}
+                              <h3 className="text-sm sm:text-base font-black uppercase italic text-white flex items-center gap-2 min-w-0">
+                                <span className="truncate pr-1">{d.name}</span>
+                                {teamLogo && <img src={teamLogo} alt={d.team} width={16} height={16} className={`h-3.5 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(d.team)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
                                 <span className="truncate">{d.team}</span>
@@ -891,8 +891,8 @@ const SimulatorPage = () => {
                                   +{ptsGained}
                                 </span>
                               )}
-                              <div className="w-16 text-right">
-                                <span className="text-2xl font-black font-mono italic tracking-tighter text-white telemetry-readout">
+                              <div className="min-w-16 text-right">
+                                <span className="text-2xl font-black font-mono italic tracking-tighter text-white telemetry-readout pr-0.5">
                                   <AnimatedNumber value={d.points || 0} />
                                 </span>
                                 <span className="block text-[9px] text-neutral-400 font-mono font-black tracking-widest uppercase -mt-1">PTS</span>
@@ -927,7 +927,7 @@ const SimulatorPage = () => {
                             <div className="absolute left-0 top-0 bottom-0 w-1.5" style={{ backgroundColor: teamColor }} />
 
                             <div className="flex items-center gap-2 w-14 ml-2 shrink-0">
-                              <span className="text-xl font-black font-mono italic text-white telemetry-readout">{team.position}</span>
+                              <span className="text-xl font-black font-mono italic text-white telemetry-readout pr-0.5">{team.position}</span>
                               {posChange > 0 ? (
                                 <span className="text-green-400 font-bold text-[10px] flex items-center bg-green-500/20 px-1 py-0.5 rounded-sm border border-green-500/40">
                                   <ArrowUp size={10} strokeWidth={3} aria-hidden="true" /> {posChange}
@@ -942,9 +942,9 @@ const SimulatorPage = () => {
                             </div>
 
                             <div className="flex-1 min-w-0">
-                              <h3 className="text-sm sm:text-base font-black uppercase italic truncate text-white flex items-center gap-2">
-                                {team.name}
-                                {logo && <img src={logo} alt={team.name} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 ${getTeamLogoToneClass(team.name)}`} />}
+                              <h3 className="text-sm sm:text-base font-black uppercase italic text-white flex items-center gap-2 min-w-0">
+                                <span className="truncate pr-1">{team.name}</span>
+                                {logo && <img src={logo} alt={team.name} width={18} height={18} className={`h-4 w-auto object-contain opacity-90 shrink-0 ${getTeamLogoToneClass(team.name)}`} />}
                               </h3>
                               <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400">
                                 <span className="truncate">{team.driverLastNames.join(' / ')}</span>
@@ -965,8 +965,8 @@ const SimulatorPage = () => {
                                   +{formatPoints(ptsGained)}
                                 </span>
                               )}
-                              <div className="w-16 text-right">
-                                <span className="text-2xl font-black font-mono italic tracking-tighter text-white telemetry-readout">
+                              <div className="min-w-16 text-right">
+                                <span className="text-2xl font-black font-mono italic tracking-tighter text-white telemetry-readout pr-0.5">
                                   <AnimatedNumber value={team.points || 0} />
                                 </span>
                                 <span className="block text-[9px] text-neutral-400 font-mono font-black tracking-widest uppercase -mt-1">PTS</span>
@@ -1030,7 +1030,7 @@ const SimulatorPage = () => {
                           <span className="w-4 text-center text-xs font-mono font-black text-neutral-400">{i + 1}</span>
                           <span className="w-1 h-6 rounded-full" style={{ backgroundColor: getDriverColor(c.name, c.team) }} />
                           <div className="flex-1 min-w-0">
-                            <span className="block text-xs font-black uppercase italic truncate text-white">{c.name}</span>
+                            <span className="block text-xs font-black uppercase italic truncate pr-1 text-white">{c.name}</span>
                             <div className="mt-1 h-1 bg-neutral-800 rounded-full overflow-hidden">
                               <div
                                 className="h-full rounded-full transition-[width] duration-500 ease-out"

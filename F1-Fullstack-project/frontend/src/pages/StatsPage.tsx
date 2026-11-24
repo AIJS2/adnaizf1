@@ -197,7 +197,7 @@ const PodiumCard = ({
                   )}
                 </div>
               )}
-              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug truncate">
+              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug truncate pr-1.5">
                 {entry.name}
               </h3>
               <div className="flex items-center gap-2 mt-1 min-w-0">
@@ -1038,7 +1038,7 @@ const StatsPage = () => {
                                             </span>
                                           )}
                                           <div className="min-w-0">
-                                            <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic block">
+                                            <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic block pr-1">
                                               {entry.name}
                                             </span>
                                             <div className="flex items-center gap-1.5 mt-0.5">
@@ -1074,7 +1074,7 @@ const StatsPage = () => {
                                               className={`h-5 w-auto object-contain ${getTeamLogoToneClass(entry.name)}`}
                                             />
                                           )}
-                                          <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic">
+                                          <span className="font-black text-sm text-white group-hover:text-red-400 transition-colors uppercase italic pr-1">
                                             {entry.name}
                                           </span>
                                           <TeamCarImage

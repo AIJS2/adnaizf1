@@ -5,10 +5,8 @@ import {
   Pause,
   RotateCcw,
   Gauge,
-  Zap,
   ChevronDown,
   Radio,
-  Sliders,
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { DriverStatsInfo, Race, TelemetryDataPoint } from '../types/f1';
@@ -54,13 +52,13 @@ const SecondaryTelemetryTile: React.FC<{
 }> = ({ hasDrsSignal, isActiveAeroEra, drsActive, rpm }) => {
   if (hasDrsSignal) {
     return (
-      <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-        <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">
+      <div className="p-1.5 sm:p-2 text-center min-w-0">
+        <span className="text-[9px] font-mono font-black uppercase tracking-normal sm:tracking-wider text-neutral-400 block">
           {isActiveAeroEra ? 'Active Aero' : 'DRS'}
         </span>
         <span
-          className={`text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 ${
-            drsActive ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-neutral-400'
+          className={`text-[11px] font-black font-mono uppercase px-1.5 py-0.5 rounded-xs inline-block mt-0.5 tabular-nums ${
+            drsActive ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35' : 'text-neutral-400'
           }`}
         >
           {drsActive ? (isActiveAeroEra ? 'STRAIGHT' : 'ACTIVE') : (isActiveAeroEra ? 'CORNER' : 'OFF')}
@@ -71,11 +69,11 @@ const SecondaryTelemetryTile: React.FC<{
 
   if (rpm !== null) {
     return (
-      <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-        <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">
+      <div className="p-1.5 sm:p-2 text-center min-w-0">
+        <span className="text-[9px] font-mono font-black uppercase tracking-normal sm:tracking-wider text-neutral-400 block">
           Engine RPM
         </span>
-        <span className="text-lg font-black font-mono text-white telemetry-readout mt-0.5 inline-block">
+        <span className="text-sm sm:text-base font-black font-mono text-chalk telemetry-readout tabular-nums mt-0.5 inline-block pr-0.5">
           {rpm.toLocaleString()}
         </span>
       </div>
@@ -83,11 +81,11 @@ const SecondaryTelemetryTile: React.FC<{
   }
 
   return (
-    <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-      <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">
+    <div className="p-1.5 sm:p-2 text-center min-w-0">
+      <span className="text-[9px] font-mono font-black uppercase tracking-normal sm:tracking-wider text-neutral-400 block">
         {isActiveAeroEra ? 'Active Aero' : 'DRS'}
       </span>
-      <span className="text-xs font-black font-mono uppercase px-2 py-0.5 rounded inline-block mt-1 text-neutral-500">
+      <span className="text-[11px] font-black font-mono uppercase px-1.5 py-0.5 rounded-xs inline-block mt-0.5 text-neutral-500">
         N/A
       </span>
     </div>
@@ -517,30 +515,27 @@ const GhostRacePage: React.FC = () => {
   }, []);
 
   return (
-    <div className="relative min-h-screen bg-tarmac text-white font-sans">
-      <div className="fixed inset-0 bg-linear-to-b from-red-900/10 via-neutral-950/80 to-neutral-950 pointer-events-none" />
-
-      <div className="relative w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 space-y-6">
+    <div className="min-h-screen bg-tarmac text-chalk font-sans">
+      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 space-y-6">
         {/* TOP INTEGRATED GHOST TELEMETRY COMMAND RIBBON */}
-        <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+        <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 pb-5 mb-5 border-b border-white/10">
             <div>
-              <div className="inline-flex items-center gap-2 bg-red-600/15 border border-red-500/35 text-red-400 text-[11px] font-mono font-black uppercase tracking-widest px-3 py-1 rounded-sm mb-2">
-                <Zap size={13} /> CH-07 // TELEMETRY REPLAY ENGINE
-              </div>
-              <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white uppercase italic font-display">
-                Ghost <span className="text-red-500">Race</span>
+              <span className="pit-kicker text-red-400 block mb-1.5">
+                HEAD-TO-HEAD LAP REPLAY
+              </span>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-chalk uppercase italic font-display pr-1.5">
+                Ghost <span className="text-red-500 pr-1">Race</span>
               </h1>
-              <p className="text-neutral-400 mt-1 text-xs sm:text-sm max-w-xl">
+              <p className="text-neutral-300 mt-1.5 text-xs sm:text-sm max-w-lg leading-relaxed">
                 Synchronous head-to-head lap replay. Watch two drivers race each other over the exact circuit
                 geometry with real-time speed, throttle, brake, and gear instrumentation.
               </p>
             </div>
 
             {/* Quick presets */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-mono font-black text-neutral-400 uppercase tracking-wider mr-1">
+            <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
+              <span className="text-[10px] font-mono font-black text-neutral-400 uppercase tracking-widest mr-1">
                 Top Duels:
               </span>
               {PRESETS.map((p) => (
@@ -548,10 +543,10 @@ const GhostRacePage: React.FC = () => {
                   key={p.label}
                   type="button"
                   onClick={() => handlePreset(p.a, p.b)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                  className={`h-8 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
                     driverA === p.a && driverB === p.b
-                      ? 'bg-red-600 text-white shadow-lg shadow-red-600/30'
-                      : 'bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white hover:border-red-500/40'
+                      ? 'bg-red-600 text-white border border-red-500'
+                      : 'bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30'
                   }`}
                 >
                   {p.a} vs {p.b}
@@ -575,7 +570,7 @@ const GhostRacePage: React.FC = () => {
                     setProgress(0);
                     setIsPlaying(false);
                   }}
-                  className="appearance-none w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
+                  className="h-10 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
                 >
                   {races.map((r) => (
                     <option key={r.round} value={r.round}>
@@ -584,15 +579,17 @@ const GhostRacePage: React.FC = () => {
                   ))}
                 </select>
                 <ChevronDown
-                  size={16}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
+                  size={15}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                  aria-hidden="true"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="ghost-driver-a" className="block text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5">
-                Driver 1 (Car A)
+              <label htmlFor="ghost-driver-a" className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5 flex items-center gap-1.5">
+                <span className="inline-block w-2 h-2 rounded-none shrink-0" style={{ backgroundColor: colorA }} aria-hidden="true" />
+                <span>Driver 1 (Car A)</span>
               </label>
               <div className="relative">
                 <select
@@ -602,7 +599,7 @@ const GhostRacePage: React.FC = () => {
                     setDriverA(e.target.value);
                     setProgress(0);
                   }}
-                  className="appearance-none w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
+                  className="h-10 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
                 >
                   {availableDrivers.length > 0
                     ? availableDrivers.map((d) => (
@@ -617,15 +614,17 @@ const GhostRacePage: React.FC = () => {
                       ))}
                 </select>
                 <ChevronDown
-                  size={16}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
+                  size={15}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                  aria-hidden="true"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="ghost-driver-b" className="block text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5">
-                Driver 2 (Car B)
+              <label htmlFor="ghost-driver-b" className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 mb-1.5 flex items-center gap-1.5">
+                <span className="inline-block w-2 h-2 rounded-none shrink-0" style={{ backgroundColor: colorB }} aria-hidden="true" />
+                <span>Driver 2 (Car B)</span>
               </label>
               <div className="relative">
                 <select
@@ -635,7 +634,7 @@ const GhostRacePage: React.FC = () => {
                     setDriverB(e.target.value);
                     setProgress(0);
                   }}
-                  className="appearance-none w-full bg-neutral-950/90 border border-white/10 hover:border-red-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-red-500/60"
+                  className="h-10 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
                 >
                   {availableDrivers.length > 0
                     ? availableDrivers.map((d) => (
@@ -650,63 +649,63 @@ const GhostRacePage: React.FC = () => {
                       ))}
                 </select>
                 <ChevronDown
-                  size={16}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none"
+                  size={15}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                  aria-hidden="true"
                 />
               </div>
             </div>
           </div>
-        </section>
+        </header>
 
         {/* SPLIT TELEMETRY REPLAY STUDIO: CIRCUIT ARENA + TRANSPORT DOCK (7 COLS) & SIDE-BY-SIDE DUAL COCKPIT RACK (5 COLS) */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left 7 Columns: Widescreen Circuit Map + Integrated Transport Scrubber Dock */}
-          <div className="xl:col-span-7 pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
-            <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-
+          <div className="xl:col-span-7 pit-panel rounded-xs p-4 sm:p-5 flex flex-col justify-between">
             {/* Map Top Status Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 text-xs">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <Radio
-                  size={14}
-                  className={`${isSimulated ? 'text-amber-400' : 'text-emerald-400'} ${isPlaying ? 'motion-safe:animate-pulse' : ''}`}
+                  size={13}
+                  className={`${isSimulated ? 'text-amber-400' : 'text-emerald-400'} shrink-0`}
+                  aria-hidden="true"
                 />
-                <span className="font-bold text-white">
+                <span className="font-bold text-chalk text-xs truncate">
                   {sourceLabel}
                 </span>
-                <span className="text-neutral-400 hidden sm:inline font-mono text-[11px]">
+                <span className="text-neutral-400 hidden sm:inline font-mono text-[11px] tabular-nums shrink-0">
                   · {circuitGeom?.name || activeRace?.circuit || 'Circuit'} ({telemetryPoints.length} points)
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   aria-pressed={showCorners}
                   data-testid="toggle-ghost-turns"
                   onClick={() => setShowCorners((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                  className={`h-7 inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-2.5 rounded-xs border transition-colors cursor-pointer ${
                     showCorners
-                      ? 'border-red-500/40 bg-red-600/15 text-red-300'
-                      : 'border-white/10 bg-neutral-950/90 text-neutral-400 hover:border-white/25 hover:text-white'
+                      ? 'border-red-500/40 bg-red-600/20 text-red-300'
+                      : 'border-white/15 bg-[#08090b] text-neutral-400 hover:border-white/30 hover:text-chalk'
                   }`}
                   title={showCorners ? 'Hide corner numbers' : 'Show corner numbers'}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      showCorners ? 'bg-red-400' : 'bg-neutral-500'
+                    className={`w-1.5 h-1.5 rounded-none ${
+                      showCorners ? 'bg-red-500' : 'bg-neutral-500'
                     }`}
                     aria-hidden="true"
                   />
                   {showCorners ? 'Turns: ON' : 'Turns: OFF'}
                 </button>
-                <div className="flex items-center gap-2 font-mono text-[11px] text-neutral-300 bg-neutral-950/90 border border-white/10 px-3 py-1 rounded-lg">
+                <div className="h-7 inline-flex items-center gap-2 font-mono text-[11px] tabular-nums text-neutral-300 bg-[#08090b] border border-white/15 px-2.5 rounded-xs">
                   <span>Lap {Math.round(progress * 100)}%</span>
-                  <span className="text-neutral-600">·</span>
+                  <span className="text-neutral-600" aria-hidden="true">·</span>
                   <span>{currentDistance}m</span>
                   {elapsedSec !== null && (
                     <>
-                      <span className="text-neutral-600">·</span>
+                      <span className="text-neutral-600" aria-hidden="true">·</span>
                       <span>{elapsedSec.toFixed(2)}s</span>
                     </>
                   )}
@@ -715,7 +714,7 @@ const GhostRacePage: React.FC = () => {
             </div>
 
             {/* SVG Track View */}
-            <div className="w-full flex-1 min-h-[320px] sm:min-h-[380px] bg-tarmac pit-grid-bg rounded-xl border border-white/10 flex items-center justify-center p-3 relative overflow-hidden">
+            <div className="w-full flex-1 min-h-[300px] sm:min-h-[380px] bg-[#08090b] pit-grid-bg rounded-xs border border-white/10 flex items-center justify-center p-3 relative overflow-hidden">
               <svg
                 viewBox={viewBox}
                 className="w-full h-full max-h-[420px] overflow-visible"
@@ -776,7 +775,6 @@ const GhostRacePage: React.FC = () => {
                     r={Math.max(14, trackDimensions.width * 0.024)}
                     fill={colorB}
                     opacity={0.25}
-                    className={isPlaying ? 'motion-safe:animate-pulse' : undefined}
                   />
                   <circle
                     r={Math.max(7, trackDimensions.width * 0.012)}
@@ -797,10 +795,13 @@ const GhostRacePage: React.FC = () => {
                     y={-Math.max(12, trackDimensions.width * 0.02)}
                     textAnchor="middle"
                     fill="#ffffff"
+                    paintOrder="stroke"
+                    stroke="#08090b"
+                    strokeWidth={Math.max(3, trackDimensions.width * 0.005)}
                     fontSize={Math.max(10, trackDimensions.width * 0.016)}
                     fontWeight="900"
                     fontFamily="monospace"
-                    className="pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+                    className="pointer-events-none"
                   >
                     {driverB}
                   </text>
@@ -812,7 +813,6 @@ const GhostRacePage: React.FC = () => {
                     r={Math.max(16, trackDimensions.width * 0.026)}
                     fill={colorA}
                     opacity={0.35}
-                    className={isPlaying ? 'motion-safe:animate-pulse' : undefined}
                   />
                   <circle
                     r={Math.max(8, trackDimensions.width * 0.013)}
@@ -833,10 +833,13 @@ const GhostRacePage: React.FC = () => {
                     y={-Math.max(14, trackDimensions.width * 0.022)}
                     textAnchor="middle"
                     fill="#ffffff"
+                    paintOrder="stroke"
+                    stroke="#08090b"
+                    strokeWidth={Math.max(3, trackDimensions.width * 0.005)}
                     fontSize={Math.max(11, trackDimensions.width * 0.017)}
                     fontWeight="900"
                     fontFamily="monospace"
-                    className="pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+                    className="pointer-events-none"
                   >
                     {driverA}
                   </text>
@@ -847,9 +850,9 @@ const GhostRacePage: React.FC = () => {
             {/* Integrated Transport Scrubber & Playback Dock */}
             <div className="mt-4 pt-4 border-t border-white/10">
               <div className="mb-3">
-                <div className="flex justify-between items-center text-[11px] font-mono font-bold text-neutral-400 mb-1.5">
+                <div className="flex justify-between items-center text-[10px] font-mono font-bold text-neutral-400 mb-1.5 uppercase tracking-wider tabular-nums">
                   <span>LAP START</span>
-                  <span className="text-white">SECTOR {progress < 0.33 ? '1' : progress < 0.66 ? '2' : '3'}</span>
+                  <span className="text-chalk">SECTOR {progress < 0.33 ? '1' : progress < 0.66 ? '2' : '3'}</span>
                   <span>CHECKERED FLAG</span>
                 </div>
                 <input
@@ -860,72 +863,76 @@ const GhostRacePage: React.FC = () => {
                   step={0.001}
                   value={progress}
                   onChange={handleScrubberChange}
-                  className="w-full h-2.5 bg-neutral-950 rounded-lg appearance-none cursor-pointer accent-red-600 border border-neutral-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                  className="w-full h-2 bg-[#08090b] rounded-none appearance-none cursor-pointer accent-red-600 border border-white/15 focus-visible:outline-hidden focus-visible:border-red-500"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={togglePlay}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-red-600 text-white hover:bg-red-500 shadow-lg shadow-red-600/30 transition-all cursor-pointer"
+                    className="h-9 inline-flex items-center gap-2 px-4 rounded-xs font-mono font-black uppercase tracking-wider text-xs bg-red-600 text-white hover:bg-red-500 transition-colors cursor-pointer"
                   >
-                    {isPlaying ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}
+                    {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}
                     {isPlaying ? 'Pause Replay' : 'Play Ghost Lap'}
                   </button>
 
                   <button
                     type="button"
                     onClick={resetReplay}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white hover:border-neutral-700 transition-colors cursor-pointer"
+                    className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xs font-mono font-bold uppercase tracking-wider text-xs bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 transition-colors cursor-pointer"
                   >
-                    <RotateCcw size={13} /> Reset
+                    <RotateCcw size={13} aria-hidden="true" /> Reset
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <div className="flex items-center gap-1.5" role="group" aria-label="Telemetry sync mode">
                     <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400">Sync:</span>
-                    {(
-                      [
-                        { id: 'time', label: 'Race Time' },
-                        { id: 'distance', label: 'Same Meter' },
-                      ] as const
-                    ).map((mode) => (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        aria-pressed={syncMode === mode.id}
-                        onClick={() => setSyncMode(mode.id)}
-                        className={`min-h-8 px-2.5 py-1.5 rounded-md text-xs font-mono font-bold cursor-pointer transition-colors ${
-                          syncMode === mode.id
-                            ? 'bg-red-600 text-white'
-                            : 'bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white'
-                        }`}
-                      >
-                        {mode.label}
-                      </button>
-                    ))}
+                    <div className="inline-flex items-center bg-[#08090b] border border-white/15 rounded-xs p-0.5">
+                      {(
+                        [
+                          { id: 'time', label: 'Race Time' },
+                          { id: 'distance', label: 'Same Meter' },
+                        ] as const
+                      ).map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          aria-pressed={syncMode === mode.id}
+                          onClick={() => setSyncMode(mode.id)}
+                          className={`h-7 px-2.5 rounded-xs text-[11px] font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                            syncMode === mode.id
+                              ? 'bg-red-600 text-white'
+                              : 'text-neutral-400 hover:text-chalk'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2" role="group" aria-label="Playback speed">
+                  <div className="flex items-center gap-1.5" role="group" aria-label="Playback speed">
                     <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400">Speed:</span>
-                    {[0.5, 1, 2, 4].map((spd) => (
-                      <button
-                        key={spd}
-                        type="button"
-                        aria-pressed={playbackSpeed === spd}
-                        onClick={() => setPlaybackSpeed(spd)}
-                        className={`min-h-8 min-w-9 px-2.5 py-1.5 rounded-md text-xs font-mono font-bold cursor-pointer transition-colors ${
-                          playbackSpeed === spd
-                            ? 'bg-red-600 text-white'
-                            : 'bg-neutral-950 border border-white/10 text-neutral-300 hover:text-white'
-                        }`}
-                      >
-                        {spd}x
-                      </button>
-                    ))}
+                    <div className="inline-flex items-center bg-[#08090b] border border-white/15 rounded-xs p-0.5">
+                      {[0.5, 1, 2, 4].map((spd) => (
+                        <button
+                          key={spd}
+                          type="button"
+                          aria-pressed={playbackSpeed === spd}
+                          onClick={() => setPlaybackSpeed(spd)}
+                          className={`h-7 min-w-8 px-2 rounded-xs text-[11px] font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                            playbackSpeed === spd
+                              ? 'bg-red-600 text-white'
+                              : 'text-neutral-400 hover:text-chalk'
+                          }`}
+                        >
+                          {spd}x
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -935,258 +942,191 @@ const GhostRacePage: React.FC = () => {
           {/* Right 5 Columns: Side-by-Side Dual Cockpit Telemetry Rack */}
           <div className="xl:col-span-5 flex flex-col gap-5">
             {/* Live Head-to-Head Speed Delta Pod */}
-            <div className="pit-panel rounded-2xl p-5 relative overflow-hidden">
-              <div
-                className="h-1 w-full absolute top-0 left-0 right-0"
-                style={{ background: `linear-gradient(90deg, ${colorA} 0%, ${colorB} 100%)` }}
-                aria-hidden="true"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Gauge size={16} className="text-red-500" />
-                  <span className="text-xs font-mono font-black uppercase tracking-widest text-neutral-300">
-                    Instantaneous Speed Delta
+            <div className="pit-panel rounded-xs border-l-2 border-l-red-600 p-4 sm:p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Gauge size={15} className="text-red-500 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-mono font-black uppercase tracking-widest text-chalk">
+                  Instantaneous Speed Delta
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 border border-white/10 rounded-xs divide-x divide-white/10 bg-[#08090b]">
+                <div className="p-2.5 sm:p-3 text-center min-w-0">
+                  <span className="block text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400">
+                    Speed Delta
+                  </span>
+                  <span
+                    className={`mt-1 block text-base sm:text-lg font-black font-mono telemetry-readout tabular-nums ${
+                      speedDelta > 0
+                        ? 'text-emerald-400'
+                        : speedDelta < 0
+                        ? 'text-red-400'
+                        : 'text-chalk'
+                    }`}
+                  >
+                    {speedDelta > 0 ? `+${speedDelta}` : speedDelta} km/h
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5 bg-neutral-950 border border-white/10 px-3 py-1 rounded-lg">
-                    <span className="text-[11px] font-bold text-neutral-400">Delta:</span>
-                    <span
-                      className={`text-sm font-black font-mono telemetry-readout ${
-                        speedDelta > 0
-                          ? 'text-emerald-400'
-                          : speedDelta < 0
-                          ? 'text-rose-400'
-                          : 'text-neutral-300'
-                      }`}
-                    >
-                      {speedDelta > 0 ? `+${speedDelta}` : speedDelta} km/h
-                    </span>
-                  </div>
-                  {timeDeltaSec !== null && (
-                    <div className="flex items-center gap-1.5 bg-neutral-950 border border-white/10 px-2.5 py-1 rounded-lg">
-                      <span className="text-[11px] font-bold text-neutral-400">Gap:</span>
+                <div className="p-2.5 sm:p-3 text-center min-w-0">
+                  {timeDeltaSec !== null ? (
+                    <>
+                      <span className="block text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400">
+                        Time Gap
+                      </span>
                       <span
-                        className={`text-xs font-black font-mono telemetry-readout ${
+                        className={`mt-1 block text-base sm:text-lg font-black font-mono telemetry-readout tabular-nums ${
                           timeDeltaSec > 0
                             ? 'text-emerald-400'
                             : timeDeltaSec < 0
-                            ? 'text-rose-400'
-                            : 'text-neutral-300'
+                            ? 'text-red-400'
+                            : 'text-chalk'
                         }`}
                       >
                         {timeDeltaSec > 0 ? `+${timeDeltaSec.toFixed(3)}` : timeDeltaSec.toFixed(3)}s
                       </span>
-                    </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="block text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400">
+                        Sync Mode
+                      </span>
+                      <span className="mt-1 block text-xs sm:text-sm font-black font-mono uppercase tracking-wider text-neutral-300">
+                        Same Meter
+                      </span>
+                    </>
                   )}
                 </div>
               </div>
 
-              <div className="mt-3 text-xs text-neutral-400 flex items-center gap-2">
-                <Sliders size={13} className="text-cyan-400 shrink-0" />
-                <span>
-                  {isSimulated
-                    ? 'Drag the scrubber slider anytime to inspect braking zones & corner apexes'
-                    : 'Official car feed (~3.7 Hz, binary ON/OFF brake); lift-and-coast or brief brake stabs between ticks can read 0%.'}
-                </span>
-              </div>
+              <p className="mt-3 pt-2.5 border-t border-white/10 text-[11px] text-neutral-400 leading-relaxed">
+                {isSimulated
+                  ? 'Drag the scrubber slider anytime to inspect braking zones & corner apexes.'
+                  : 'Official car feed (~3.7 Hz, binary ON/OFF brake); lift-and-coast or brief brake stabs between ticks can read 0%.'}
+              </p>
             </div>
 
             {/* Side-by-Side Twin Cockpit Cards (Car A & Car B next to each other) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-              {/* Driver A Cockpit Card */}
-              <div className="pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                {
+                  slot: 'Car 1',
+                  code: driverA,
+                  color: colorA,
+                  speed: speedA,
+                  throttle: throttleA,
+                  brake: brakeA,
+                  gear: gearA,
+                  drs: drsA,
+                  rpm: rpmA,
+                  lapMeta: lapMetaA,
+                },
+                {
+                  slot: 'Car 2',
+                  code: driverB,
+                  color: colorB,
+                  speed: speedB,
+                  throttle: throttleB,
+                  brake: brakeB,
+                  gear: gearB,
+                  drs: drsB,
+                  rpm: rpmB,
+                  lapMeta: lapMetaB,
+                },
+              ].map((car) => (
                 <div
-                  className="absolute top-0 left-0 right-0 h-1.5"
-                  style={{ backgroundColor: colorA }}
-                />
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <DriverPortrait
-                        codeOrName={driverA}
-                        name={driverA}
-                        teamColor={colorA}
-                        variant="avatar"
-                        decorative
-                        className="w-9 h-9 shrink-0 ring-1 ring-white/20"
-                      />
-                      <span
-                        className="w-3 h-3 rounded-full ring-2 ring-white/20 shrink-0"
-                        style={{ backgroundColor: colorA }}
-                        aria-hidden="true"
-                      />
+                  key={car.slot}
+                  className="pit-panel rounded-xs border-t-2 p-3.5 sm:p-4 flex flex-col justify-between"
+                  style={{ borderTopColor: car.color }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <DriverPortrait
+                          codeOrName={car.code}
+                          name={car.code}
+                          teamColor={car.color}
+                          variant="avatar"
+                          decorative
+                          className="w-8 h-8 shrink-0"
+                        />
+                        <span className="text-lg sm:text-xl font-black tracking-tight text-chalk font-mono leading-tight tabular-nums">
+                          {car.code}
+                        </span>
+                      </div>
+                      <span className="text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400 bg-[#08090b] border border-white/10 px-1.5 py-0.5 rounded-xs shrink-0">
+                        {car.slot}
+                      </span>
+                    </div>
+
+                    {car.lapMeta && (
+                      <p className="text-[10px] font-mono text-neutral-400 truncate tabular-nums mb-3">
+                        {car.lapMeta}
+                      </p>
+                    )}
+
+                    <div className="bg-[#08090b] rounded-xs px-3 py-3 border border-white/10 mb-3.5 text-center">
+                      <span className="text-[9px] font-mono font-black uppercase tracking-widest text-neutral-400 block mb-0.5">
+                        Speed
+                      </span>
+                      <div className="text-2xl sm:text-3xl font-black font-mono text-chalk tracking-tight telemetry-readout tabular-nums">
+                        {car.speed} <span className="text-xs font-bold text-neutral-400 uppercase">km/h</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 mb-4">
                       <div>
-                        <span className="text-xl font-black tracking-tight text-white font-mono block leading-tight">
-                          {driverA}
-                        </span>
-                        {lapMetaA && (
-                          <span className="text-[10px] font-mono text-neutral-400 block">
-                            {lapMetaA}
-                          </span>
-                        )}
+                        <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1 tabular-nums">
+                          <span className="text-emerald-400">Throttle</span>
+                          <span className="text-chalk telemetry-readout">{car.throttle}%</span>
+                        </div>
+                        <div className="h-2 rounded-none bg-[#08090b] overflow-hidden border border-white/10">
+                          <div
+                            className="h-full bg-emerald-500 transition-[width] duration-75"
+                            style={{ width: `${car.throttle}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
-                      Ghost Car 1
-                    </span>
-                  </div>
 
-                  <div className="bg-neutral-950/90 rounded-xl p-4 border border-white/10 mb-4 text-center">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 block mb-1">
-                      Speed
-                    </span>
-                    <div className="text-4xl font-black font-mono text-white tracking-tight telemetry-readout">
-                      {speedA} <span className="text-xs font-bold text-neutral-400 uppercase">km/h</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3.5 mb-4">
-                    <div>
-                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
-                        <span className="text-emerald-400">Throttle</span>
-                        <span className="text-white telemetry-readout">{throttleA}%</span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
-                        <div
-                          className="h-full bg-linear-to-r from-emerald-500 to-green-400 transition-all duration-75"
-                          style={{ width: `${throttleA}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between items-center text-[10px] font-mono font-black uppercase tracking-wider mb-1">
-                        <span className="inline-flex items-center gap-1.5 text-red-400">
-                          Brake
-                          {brakeA > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-xs bg-red-600/25 border border-red-500/50 text-red-300 text-[9px] leading-none">
-                              BRAKING
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-white telemetry-readout">{brakeA}%</span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
-                        <div
-                          className="h-full bg-linear-to-r from-red-600 to-rose-400 transition-all duration-75"
-                          style={{ width: `${brakeA}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
-                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-                    <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">Gear</span>
-                    <span className="text-xl font-black font-mono text-white telemetry-readout">{gearA}</span>
-                  </div>
-                  <SecondaryTelemetryTile
-                    hasDrsSignal={hasDrsSignal}
-                    isActiveAeroEra={isActiveAeroEra}
-                    drsActive={drsA}
-                    rpm={rpmA}
-                  />
-                </div>
-              </div>
-
-              {/* Driver B Cockpit Card */}
-              <div className="pit-panel rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
-                <div
-                  className="absolute top-0 left-0 right-0 h-1.5"
-                  style={{ backgroundColor: colorB }}
-                />
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <DriverPortrait
-                        codeOrName={driverB}
-                        name={driverB}
-                        teamColor={colorB}
-                        variant="avatar"
-                        decorative
-                        className="w-9 h-9 shrink-0 ring-1 ring-white/20"
-                      />
-                      <span
-                        className="w-3 h-3 rounded-full ring-2 ring-white/20 shrink-0"
-                        style={{ backgroundColor: colorB }}
-                        aria-hidden="true"
-                      />
                       <div>
-                        <span className="text-xl font-black tracking-tight text-white font-mono block leading-tight">
-                          {driverB}
-                        </span>
-                        {lapMetaB && (
-                          <span className="text-[10px] font-mono text-neutral-400 block">
-                            {lapMetaB}
+                        <div className="flex justify-between items-center text-[10px] font-mono font-black uppercase tracking-wider mb-1 tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 text-red-400">
+                            Brake
+                            {car.brake > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-xs bg-red-600/25 border border-red-500/50 text-red-300 text-[9px] leading-none">
+                                BRAKING
+                              </span>
+                            )}
                           </span>
-                        )}
+                          <span className="text-chalk telemetry-readout">{car.brake}%</span>
+                        </div>
+                        <div className="h-2 rounded-none bg-[#08090b] overflow-hidden border border-white/10">
+                          <div
+                            className="h-full bg-red-600 transition-[width] duration-75"
+                            style={{ width: `${car.brake}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400">
-                      Ghost Car 2
-                    </span>
-                  </div>
-
-                  <div className="bg-neutral-950/90 rounded-xl p-4 border border-white/10 mb-4 text-center">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 block mb-1">
-                      Speed
-                    </span>
-                    <div className="text-4xl font-black font-mono text-white tracking-tight telemetry-readout">
-                      {speedB} <span className="text-xs font-bold text-neutral-400 uppercase">km/h</span>
                     </div>
                   </div>
 
-                  <div className="space-y-3.5 mb-4">
-                    <div>
-                      <div className="flex justify-between text-[10px] font-mono font-black uppercase tracking-wider mb-1">
-                        <span className="text-emerald-400">Throttle</span>
-                        <span className="text-white telemetry-readout">{throttleB}%</span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
-                        <div
-                          className="h-full bg-linear-to-r from-emerald-500 to-green-400 transition-all duration-75"
-                          style={{ width: `${throttleB}%` }}
-                        />
-                      </div>
+                  <div className="grid grid-cols-2 border border-white/10 rounded-xs divide-x divide-white/10 bg-[#08090b] mt-auto">
+                    <div className="p-1.5 sm:p-2 text-center min-w-0">
+                      <span className="text-[9px] font-mono font-black uppercase tracking-normal sm:tracking-wider text-neutral-400 block">
+                        Gear
+                      </span>
+                      <span className="text-lg sm:text-xl font-black font-mono text-chalk telemetry-readout tabular-nums mt-0.5 inline-block">
+                        {car.gear}
+                      </span>
                     </div>
-
-                    <div>
-                      <div className="flex justify-between items-center text-[10px] font-mono font-black uppercase tracking-wider mb-1">
-                        <span className="inline-flex items-center gap-1.5 text-red-400">
-                          Brake
-                          {brakeB > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-xs bg-red-600/25 border border-red-500/50 text-red-300 text-[9px] leading-none">
-                              BRAKING
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-white telemetry-readout">{brakeB}%</span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-neutral-950 overflow-hidden border border-white/10">
-                        <div
-                          className="h-full bg-linear-to-r from-red-600 to-rose-400 transition-all duration-75"
-                          style={{ width: `${brakeB}%` }}
-                        />
-                      </div>
-                    </div>
+                    <SecondaryTelemetryTile
+                      hasDrsSignal={hasDrsSignal}
+                      isActiveAeroEra={isActiveAeroEra}
+                      drsActive={car.drs}
+                      rpm={car.rpm}
+                    />
                   </div>
                 </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/10">
-                  <div className="bg-neutral-950/90 border border-white/10 rounded-lg p-2.5 text-center">
-                    <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block">Gear</span>
-                    <span className="text-xl font-black font-mono text-white telemetry-readout">{gearB}</span>
-                  </div>
-                  <SecondaryTelemetryTile
-                    hasDrsSignal={hasDrsSignal}
-                    isActiveAeroEra={isActiveAeroEra}
-                    drsActive={drsB}
-                    rpm={rpmB}
-                  />
-                </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>

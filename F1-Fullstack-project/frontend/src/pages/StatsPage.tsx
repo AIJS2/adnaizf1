@@ -11,7 +11,6 @@ import {
   Medal,
   ChevronRight,
   GitCompareArrows,
-  Star,
   Factory,
   TrendingUp,
   TrendingDown,
@@ -104,14 +103,12 @@ const PodiumCard = ({
   const rankConfig: Record<
     number,
     {
-      border: string;
       icon: LucideIcon;
       label: string;
       labelBg: string;
     }
   > = {
     0: {
-      border: isClinched ? 'border-amber-400/50 hover:border-amber-400/80' : 'border-amber-500/35 hover:border-amber-400/60',
       icon: Crown,
       label: isClinched ? 'P1 · WORLD CHAMPION' : 'P1 · CHAMPIONSHIP LEADER',
       labelBg: isClinched
@@ -119,19 +116,17 @@ const PodiumCard = ({
         : 'bg-amber-500/15 text-amber-300 border-amber-500/35',
     },
     1: {
-      border: 'border-white/15 hover:border-white/30',
       icon: Medal,
       label: isEliminated ? 'P2 · ELIMINATED' : 'P2 · CONTENDER',
       labelBg: isEliminated
-        ? 'bg-neutral-900 text-neutral-400 border-neutral-700'
+        ? 'bg-[#08090b] text-neutral-400 border-white/10'
         : 'bg-slate-400/15 text-slate-200 border-slate-400/35',
     },
     2: {
-      border: 'border-white/10 hover:border-white/25',
       icon: Medal,
       label: isEliminated ? 'P3 · ELIMINATED' : 'P3 · PODIUM',
       labelBg: isEliminated
-        ? 'bg-neutral-900 text-neutral-400 border-neutral-700'
+        ? 'bg-[#08090b] text-neutral-400 border-white/10'
         : 'bg-amber-600/15 text-amber-300 border-amber-600/35',
     },
   };
@@ -151,143 +146,118 @@ const PodiumCard = ({
       : null;
 
   return (
-    <Link to={linkTo} className="block group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-xl">
+    <Link to={linkTo} className="block group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 rounded-xs">
       <div
-        className={`relative bg-neutral-950/90 border ${cfg.border} rounded-xl p-4 sm:p-5 overflow-hidden transition-colors h-full flex flex-col justify-between`}
+        className="relative bg-[#0b0d10] border border-white/10 hover:border-white/25 border-l-2 rounded-xs p-4 overflow-hidden transition-colors h-full flex flex-col justify-between"
+        style={{ borderLeftColor: teamColor }}
       >
-        {/* Crisp Team Accent Stripe */}
-        <div
-          className="absolute top-0 left-0 right-0 h-0.5"
-          style={{ backgroundColor: teamColor }}
-          aria-hidden="true"
-        />
-
         {/* Rank badge + non-wrapping gap/status pill */}
-        <div className="flex items-center justify-between gap-2 mb-3.5">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <div
-            className={`inline-flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider px-2 py-0.5 rounded-sm border whitespace-nowrap ${cfg.labelBg}`}
+            className={`inline-flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider px-2 py-0.5 rounded-xs border whitespace-nowrap ${cfg.labelBg}`}
           >
             <RankIcon size={11} aria-hidden="true" />
             <span>{cfg.label}</span>
           </div>
 
           {gap !== null ? (
-            <span className="text-[11px] font-mono text-red-300 font-bold bg-red-600/10 border border-red-500/25 px-2 py-0.5 rounded-sm inline-flex items-center gap-1 whitespace-nowrap shrink-0 telemetry-readout">
+            <span className="text-[11px] font-mono text-red-300 font-bold bg-red-600/10 border border-red-500/25 px-2 py-0.5 rounded-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 telemetry-readout">
               <TrendingDown size={10} aria-hidden="true" />
               -{formatPoints(gap)} PTS
             </span>
           ) : (
-            <span className="text-[10px] font-mono text-amber-300 font-black bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-sm inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+            <span className="text-[10px] font-mono text-amber-300 font-black bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0">
               {isClinched ? <CheckCircle2 size={10} aria-hidden="true" /> : <Crown size={10} aria-hidden="true" />}
               <span>{isClinched ? 'CLINCHED' : 'LEADER'}</span>
             </span>
           )}
         </div>
 
-        {/* Name & Team + Official 2026 Cutout / F1 Car Showcase */}
-        <div className="mb-4">
-          {type === 'driver' ? (
-            <div className="flex items-end justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                {(entry.driverNumber || entry.abbreviation || bio?.countryCode) && (
-                  <div className="flex items-center gap-2 mb-1">
-                    {bio?.countryCode && (
-                      <CountryFlag
-                        code={bio.countryCode}
-                        className="w-4 h-3 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
-                      />
-                    )}
-                    {entry.driverNumber && (
-                      <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded-xs bg-neutral-900 text-neutral-300 border border-white/10 telemetry-readout">
-                        #{entry.driverNumber}
-                      </span>
-                    )}
-                    {entry.abbreviation && (
-                      <span className="font-mono text-[11px] font-bold text-neutral-400 tracking-wider">
-                        {entry.abbreviation}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug truncate">
-                  {entry.name}
-                </h3>
-                <div className="flex items-center gap-2 mt-1 min-w-0">
-                  {entry.team && teamLogos[entry.team] && (
-                    <img
-                      src={teamLogos[entry.team]}
-                      alt={entry.team}
-                      width={18}
-                      height={14}
-                      className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
+        {/* Name & Team + Official 2026 Headshot Cutout / F1 Car Showcase */}
+        {type === 'driver' ? (
+          <div className="flex items-end justify-between gap-3 border-b border-white/[0.08] mb-3">
+            <div className="min-w-0 flex-1 pb-3">
+              {(entry.driverNumber || entry.abbreviation || bio?.countryCode) && (
+                <div className="flex items-center gap-2 mb-1">
+                  {bio?.countryCode && (
+                    <CountryFlag
+                      code={bio.countryCode}
+                      className="w-4 h-3 rounded-[2px] object-cover ring-1 ring-white/15 shrink-0"
                     />
                   )}
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 truncate">
-                    {entry.team}
-                  </span>
+                  {entry.driverNumber && (
+                    <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded-xs bg-[#08090b] text-neutral-300 border border-white/10 telemetry-readout">
+                      #{entry.driverNumber}
+                    </span>
+                  )}
+                  {entry.abbreviation && (
+                    <span className="font-mono text-[11px] font-bold text-neutral-400 tracking-wider">
+                      {entry.abbreviation}
+                    </span>
+                  )}
                 </div>
-              </div>
-
-              <div
-                className="relative w-20 h-24 shrink-0 overflow-hidden flex items-end justify-center rounded-lg"
-                style={{
-                  backgroundImage: `radial-gradient(circle at 50% 45%, ${teamColor}33, transparent 72%)`,
-                }}
-              >
-                <DriverPortrait
-                  codeOrName={entry.abbreviation || entry.name}
-                  name={entry.name}
-                  teamColor={teamColor}
-                  variant="cutout"
-                  pose={rank === 1 ? 'front' : rank === 2 ? 'right' : 'left'}
-                  className="relative z-10 w-full h-full"
-                  imgClassName="w-full h-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-5 z-20 bg-linear-to-t from-neutral-950/90 to-transparent"
-                />
-              </div>
-            </div>
-          ) : (
-            <div>
-              <div className="flex items-center gap-3">
-                {teamLogos[entry.name] && (
+              )}
+              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug truncate">
+                {entry.name}
+              </h3>
+              <div className="flex items-center gap-2 mt-1 min-w-0">
+                {entry.team && teamLogos[entry.team] && (
                   <img
-                    src={teamLogos[entry.name]}
-                    alt={entry.name}
-                    width={36}
-                    height={28}
-                    className={`h-7 w-auto object-contain shrink-0 ${logoToneClass}`}
+                    src={teamLogos[entry.team]}
+                    alt={entry.team}
+                    width={18}
+                    height={14}
+                    className={`h-3.5 w-auto object-contain shrink-0 ${logoToneClass}`}
                   />
                 )}
-                <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug">
-                  {entry.name}
-                </h3>
-              </div>
-              <div className="mt-3 rounded-lg bg-[#08090b]/85 border border-white/10 px-3 py-2 relative overflow-hidden">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-35"
-                  style={{
-                    backgroundImage: `radial-gradient(circle at 50% 60%, ${teamColor}33, transparent 72%)`,
-                  }}
-                />
-                <TeamCarImage
-                  teamName={entry.name}
-                  className="relative z-10"
-                  imgClassName="max-h-14 mx-auto motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
-                />
+                <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 truncate">
+                  {entry.team}
+                </span>
               </div>
             </div>
-          )}
-        </div>
+
+            <div className="w-24 h-24 shrink-0 flex items-end justify-end self-end">
+              <DriverPortrait
+                codeOrName={entry.abbreviation || entry.name}
+                name={entry.name}
+                teamColor={teamColor}
+                variant="cutout"
+                pose="headshot"
+                className="w-full h-full"
+                imgClassName="w-full h-full object-contain object-bottom"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="mb-3">
+            <div className="flex items-center gap-3">
+              {teamLogos[entry.name] && (
+                <img
+                  src={teamLogos[entry.name]}
+                  alt={entry.name}
+                  width={36}
+                  height={28}
+                  className={`h-7 w-auto object-contain shrink-0 ${logoToneClass}`}
+                />
+              )}
+              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight uppercase italic group-hover:text-red-400 transition-colors leading-snug">
+                {entry.name}
+              </h3>
+            </div>
+            <div className="mt-2.5 rounded-xs bg-[#08090b] border border-white/10 px-3 py-2">
+              <TeamCarImage
+                teamName={entry.name}
+                imgClassName="max-h-14 mx-auto"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Points & Wins/Podiums */}
         <div>
           <div className="flex items-end justify-between gap-3">
             <div>
-              <span className="text-3xl font-black font-mono tracking-tight text-white telemetry-readout leading-none block">
+              <span className="text-3xl font-black font-mono tracking-tight text-white tabular-nums telemetry-readout leading-none block">
                 {formatPoints(entry.points)}
               </span>
               <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-widest block mt-1">
@@ -295,31 +265,29 @@ const PodiumCard = ({
               </span>
             </div>
 
-            <div className="flex gap-2 text-center">
-              <div className="bg-neutral-900 border border-white/10 px-2.5 py-1.5 rounded-lg min-w-[48px]">
-                <Trophy size={11} className="text-amber-400 mx-auto mb-0.5" aria-hidden="true" />
-                <span className="font-mono font-black text-white text-sm block leading-none telemetry-readout">
+            <div className="grid grid-cols-2 divide-x divide-white/10 border border-white/10 rounded-xs bg-[#08090b] text-center shrink-0">
+              <div className="px-3 py-1.5 min-w-[52px]">
+                <span className="font-mono font-black text-white text-sm block leading-none tabular-nums telemetry-readout">
                   {entry.wins}
                 </span>
-                <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold mt-0.5 block">
+                <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold mt-1 block">
                   Wins
                 </span>
               </div>
-              <div className="bg-neutral-900 border border-white/10 px-2.5 py-1.5 rounded-lg min-w-[48px]">
-                <Medal size={11} className="text-neutral-300 mx-auto mb-0.5" aria-hidden="true" />
-                <span className="font-mono font-black text-white text-sm block leading-none telemetry-readout">
+              <div className="px-3 py-1.5 min-w-[52px]">
+                <span className="font-mono font-black text-white text-sm block leading-none tabular-nums telemetry-readout">
                   {entry.podiums}
                 </span>
-                <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold mt-0.5 block">
+                <span className="text-[9px] text-neutral-400 uppercase font-mono font-bold mt-1 block">
                   Pods
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 w-full bg-neutral-900 rounded-full h-1.5 overflow-hidden border border-white/10">
+          <div className="mt-3 w-full bg-[#08090b] rounded-none h-1 overflow-hidden border border-white/10">
             <div
-              className="h-full rounded-full transition-[width] duration-700 ease-out"
+              className="h-full rounded-none transition-[width] duration-500 ease-out"
               style={{ width: `${pct}%`, backgroundColor: teamColor }}
             />
           </div>
@@ -541,8 +509,7 @@ const StatsPage = () => {
     <div className="bg-tarmac min-h-screen text-white font-sans relative selection:bg-red-600 selection:text-white">
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-7 relative z-10 space-y-5">
         {/* 1. UNIFIED PIT WALL CHAMPIONSHIP HEADER + TAB-AWARE SUMMARY METRICS */}
-        <section className="pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+        <section className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1.5 font-mono text-[11px] text-neutral-400">
@@ -561,10 +528,10 @@ const StatsPage = () => {
             </div>
 
             {/* Controls: View Switcher & Quick Profile Links */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 to="/drivers"
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-lg text-xs font-mono font-bold tracking-wider uppercase transition-colors"
+                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 px-3 bg-[#08090b] hover:bg-white/[0.05] text-neutral-200 hover:text-white border border-white/15 hover:border-white/25 rounded-xs text-xs font-mono font-bold tracking-wider uppercase transition-colors"
               >
                 <User size={13} className="text-red-400" aria-hidden="true" />
                 <span>Drivers Grid</span>
@@ -572,7 +539,7 @@ const StatsPage = () => {
               </Link>
               <Link
                 to="/teams"
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-lg text-xs font-mono font-bold tracking-wider uppercase transition-colors"
+                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 px-3 bg-[#08090b] hover:bg-white/[0.05] text-neutral-200 hover:text-white border border-white/15 hover:border-white/25 rounded-xs text-xs font-mono font-bold tracking-wider uppercase transition-colors"
               >
                 <Factory size={13} className="text-red-400" aria-hidden="true" />
                 <span>Teams &amp; Cars</span>
@@ -580,15 +547,15 @@ const StatsPage = () => {
               </Link>
               <Link
                 to="/compare"
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-lg text-xs font-mono font-bold tracking-wider uppercase transition-colors"
+                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 px-3 bg-[#08090b] hover:bg-white/[0.05] text-neutral-200 hover:text-white border border-white/15 hover:border-white/25 rounded-xs text-xs font-mono font-bold tracking-wider uppercase transition-colors"
               >
-                <GitCompareArrows size={14} className="text-red-400" aria-hidden="true" /> H2H Compare
+                <GitCompareArrows size={13} className="text-red-400" aria-hidden="true" /> H2H Compare
               </Link>
 
               <div
                 role="group"
                 aria-label="Championship views"
-                className="flex bg-neutral-950 border border-white/10 p-1 rounded-lg"
+                className="inline-flex h-9 shrink-0 items-center bg-[#08090b] border border-white/15 p-0.5 rounded-xs"
               >
                 <button
                   type="button"
@@ -597,10 +564,10 @@ const StatsPage = () => {
                     setActiveTab('drivers');
                     setSearchTerm('');
                   }}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-black font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                  className={`inline-flex h-full items-center gap-1.5 px-3.5 rounded-xs text-xs font-black font-mono uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === 'drivers'
                       ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
                   }`}
                 >
                   <User size={13} aria-hidden="true" /> Drivers
@@ -612,10 +579,10 @@ const StatsPage = () => {
                     setActiveTab('constructors');
                     setSearchTerm('');
                   }}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-black font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                  className={`inline-flex h-full items-center gap-1.5 px-3.5 rounded-xs text-xs font-black font-mono uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === 'constructors'
                       ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
                   }`}
                 >
                   <Factory size={13} aria-hidden="true" /> Constructors
@@ -627,10 +594,10 @@ const StatsPage = () => {
                     setActiveTab('progression');
                     setSearchTerm('');
                   }}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-black font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                  className={`inline-flex h-full items-center gap-1.5 px-3.5 rounded-xs text-xs font-black font-mono uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === 'progression'
                       ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-white hover:bg-neutral-900'
+                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
                   }`}
                 >
                   <TrendingUp size={13} aria-hidden="true" /> Worm
@@ -641,66 +608,46 @@ const StatsPage = () => {
 
           {/* Tab-Aware Summary Metrics */}
           {!loading && !error && activeTab !== 'progression' && (
-            <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="bg-neutral-950/90 border border-white/10 rounded-xl px-3.5 py-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-center shrink-0">
-                  <Crown size={16} className="text-amber-400" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
-                    {activeTab === 'constructors' ? 'WCC Leader' : 'WDC Leader'}
-                  </span>
-                  <span className="font-black text-white text-sm block leading-snug" data-testid="summary-leader">
-                    {activeLeader?.name || '-'}
-                  </span>
-                </div>
+            <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
+              <div className="bg-[#08090b] px-3.5 py-2.5 min-w-0">
+                <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
+                  {activeTab === 'constructors' ? 'WCC Leader' : 'WDC Leader'}
+                </span>
+                <span className="font-black text-white text-sm block leading-snug mt-0.5 truncate" data-testid="summary-leader">
+                  {activeLeader?.name || '-'}
+                </span>
               </div>
 
-              <div className="bg-neutral-950/90 border border-white/10 rounded-xl px-3.5 py-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-red-600/10 border border-red-500/25 flex items-center justify-center shrink-0">
-                  <Star size={16} className="text-red-400" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
-                    Leader Points
-                  </span>
-                  <span className="font-mono font-black text-white text-sm block leading-snug telemetry-readout" data-testid="summary-top-points">
-                    {formatPoints(leaderPoints)} PTS
-                    {activeTitleGap !== null && (
-                      <span className="text-xs font-semibold text-neutral-400 ml-1.5">
-                        (+{formatPoints(activeTitleGap)})
-                      </span>
-                    )}
-                  </span>
-                </div>
+              <div className="bg-[#08090b] px-3.5 py-2.5 min-w-0">
+                <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
+                  Leader Points
+                </span>
+                <span className="font-mono font-black text-white text-sm block leading-snug mt-0.5 tabular-nums telemetry-readout" data-testid="summary-top-points">
+                  {formatPoints(leaderPoints)} PTS
+                  {activeTitleGap !== null && (
+                    <span className="text-xs font-semibold text-neutral-400 ml-1.5">
+                      (+{formatPoints(activeTitleGap)})
+                    </span>
+                  )}
+                </span>
               </div>
 
-              <div className="bg-neutral-950/90 border border-white/10 rounded-xl px-3.5 py-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-neutral-900 border border-white/10 flex items-center justify-center shrink-0">
-                  <Trophy size={16} className="text-neutral-200" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
-                    {activeTab === 'constructors' ? 'Team Wins' : 'Driver Wins'}
-                  </span>
-                  <span className="font-mono font-black text-white text-sm block leading-snug telemetry-readout" data-testid="summary-total-wins">
-                    {tabTotalWins}
-                  </span>
-                </div>
+              <div className="bg-[#08090b] px-3.5 py-2.5 min-w-0">
+                <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
+                  {activeTab === 'constructors' ? 'Team Wins' : 'Driver Wins'}
+                </span>
+                <span className="font-mono font-black text-white text-sm block leading-snug mt-0.5 tabular-nums telemetry-readout" data-testid="summary-total-wins">
+                  {tabTotalWins}
+                </span>
               </div>
 
-              <div className="bg-neutral-950/90 border border-white/10 rounded-xl px-3.5 py-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-neutral-900 border border-white/10 flex items-center justify-center shrink-0">
-                  <Medal size={16} className="text-neutral-200" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
-                    {activeTab === 'constructors' ? 'Team Podiums' : 'Driver Podiums'}
-                  </span>
-                  <span className="font-mono font-black text-white text-sm block leading-snug telemetry-readout" data-testid="summary-total-podiums">
-                    {tabTotalPodiums}
-                  </span>
-                </div>
+              <div className="bg-[#08090b] px-3.5 py-2.5 min-w-0">
+                <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider block">
+                  {activeTab === 'constructors' ? 'Team Podiums' : 'Driver Podiums'}
+                </span>
+                <span className="font-mono font-black text-white text-sm block leading-snug mt-0.5 tabular-nums telemetry-readout" data-testid="summary-total-podiums">
+                  {tabTotalPodiums}
+                </span>
               </div>
             </div>
           )}
@@ -708,16 +655,16 @@ const StatsPage = () => {
 
         {/* Error Notification */}
         {error && (
-          <div className="bg-red-950/40 border border-red-500/45 rounded-xl p-8 text-center mb-6 max-w-lg mx-auto">
-            <AlertTriangle className="text-red-500 mx-auto mb-4" size={36} aria-hidden="true" />
-            <h3 className="font-black text-red-400 text-xl uppercase tracking-wider">Failed to load statistics</h3>
-            <p className="text-neutral-300 text-sm mt-2 mb-6">{error?.message}</p>
+          <div className="bg-[#0b0d10] border border-white/10 border-l-2 border-l-red-600 rounded-xs p-6 text-center mb-6 max-w-lg mx-auto">
+            <AlertTriangle className="text-red-500 mx-auto mb-3" size={32} aria-hidden="true" />
+            <h3 className="font-black text-red-400 text-lg uppercase tracking-wider">Failed to load statistics</h3>
+            <p className="text-neutral-300 text-sm mt-2 mb-5">{error?.message}</p>
             <button
               type="button"
               onClick={() => {
                 void refetch();
               }}
-              className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-lg font-mono font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="h-9 px-5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <Loader2 size={14} aria-hidden="true" /> Retry Connection
             </button>
@@ -729,11 +676,11 @@ const StatsPage = () => {
           <div className="space-y-4 motion-safe:animate-pulse">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-44 pit-panel rounded-xl" />
+                <div key={i} className="h-44 pit-panel rounded-xs" />
               ))}
             </div>
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="h-14 pit-panel rounded-lg" />
+              <div key={i} className="h-14 pit-panel rounded-xs" />
             ))}
           </div>
         ) : (
@@ -753,8 +700,7 @@ const StatsPage = () => {
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
                   {/* Left 4 Columns: Top-3 Championship Podium Stack */}
                   {podiumEntries.length > 0 && (
-                    <section className="xl:col-span-4 xl:sticky xl:top-6 pit-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden">
-                      <div className="h-0.5 w-full bg-amber-400/70 absolute top-0 left-0 right-0" aria-hidden="true" />
+                    <section className="xl:col-span-4 xl:sticky xl:top-6 pit-panel rounded-xs border-l-2 border-l-amber-400 p-4 sm:p-5">
                       <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
                         <div className="flex items-center gap-2">
                           <Trophy size={15} className="text-amber-400" aria-hidden="true" />
@@ -762,7 +708,7 @@ const StatsPage = () => {
                             {activeTab === 'drivers' ? 'Drivers Podium' : 'Constructors Podium'}
                           </h2>
                         </div>
-                        <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-sm">
+                        <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-xs">
                           TOP 3
                         </span>
                       </div>
@@ -788,12 +734,10 @@ const StatsPage = () => {
                   <div
                     className={`${
                       podiumEntries.length > 0 ? 'xl:col-span-8' : 'xl:col-span-12'
-                    } pit-panel rounded-2xl overflow-hidden relative`}
+                    } pit-panel rounded-xs overflow-hidden`}
                   >
-                    <div className="h-0.5 w-full bg-red-600" aria-hidden="true" />
-
                     {/* Table Search & Count Toolbar */}
-                    <div className="p-4 bg-neutral-950 border-b border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="p-3.5 sm:p-4 bg-[#0b0d10] border-b border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                       <div className="relative flex-1 max-w-md group">
                         <input
                           type="search"
@@ -808,7 +752,7 @@ const StatsPage = () => {
                           }
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="w-full bg-neutral-900 border border-white/10 rounded-lg py-2 pl-9 pr-14 text-white placeholder-neutral-400 text-xs font-mono font-medium focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-colors"
+                          className="h-9 w-full bg-[#08090b] border border-white/15 rounded-xs pl-9 pr-14 text-white placeholder-neutral-400 text-xs font-mono font-medium focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-colors"
                         />
                         <Search
                           className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 group-focus-within:text-red-400 transition-colors"
@@ -828,7 +772,7 @@ const StatsPage = () => {
 
                       <div className="flex items-center gap-2 text-xs font-mono text-neutral-400 self-end sm:self-auto">
                         <span>CLASSIFIED:</span>
-                        <span className="font-black text-white px-2.5 py-1 rounded-md bg-neutral-900 border border-white/10 telemetry-readout">
+                        <span className="font-black text-white px-2.5 py-1 rounded-xs bg-[#08090b] border border-white/10 telemetry-readout">
                           {sortedEntries.length} {activeTab === 'drivers' ? 'DRIVERS' : 'CONSTRUCTORS'}
                         </span>
                       </div>
@@ -837,7 +781,7 @@ const StatsPage = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse whitespace-nowrap min-w-[700px]">
                         <thead>
-                          <tr className="border-b border-white/10 bg-neutral-900 text-[11px] font-mono font-black uppercase tracking-wider text-neutral-400 select-none">
+                          <tr className="border-b border-white/10 bg-[#08090b] text-[11px] font-mono font-black uppercase tracking-wider text-neutral-400 select-none">
                             <th
                               aria-sort={
                                 sortField === 'position'
@@ -846,7 +790,7 @@ const StatsPage = () => {
                                     : 'descending'
                                   : 'none'
                               }
-                              className="py-2 px-2 w-14 min-w-[56px] max-w-[56px] sticky left-0 z-20 bg-neutral-900"
+                              className="py-2 px-2 w-14 min-w-[56px] max-w-[56px] sticky left-0 z-20 bg-[#08090b]"
                             >
                               <button
                                 type="button"
@@ -865,7 +809,7 @@ const StatsPage = () => {
                                 )}
                               </button>
                             </th>
-                            <th className="py-3.5 px-3 sm:px-4 sticky left-[56px] z-20 bg-neutral-900 shadow-[4px_0_8px_rgba(0,0,0,0.45)] min-w-[160px] sm:min-w-[200px]">
+                            <th className="py-3.5 px-3 sm:px-4 sticky left-[56px] z-20 bg-[#08090b] shadow-[4px_0_8px_rgba(0,0,0,0.45)] min-w-[160px] sm:min-w-[200px]">
                               {activeTab === 'drivers' ? 'DRIVER & TEAM' : 'CONSTRUCTOR'}
                             </th>
                             <th
@@ -1008,7 +952,7 @@ const StatsPage = () => {
                           </tr>
                         </thead>
 
-                        <tbody className="divide-y divide-white/5 font-mono text-sm">
+                        <tbody className="divide-y divide-white/[0.07] font-mono text-sm">
                           {sortedEntries.length === 0 ? (
                             <tr>
                               <td colSpan={9} className="py-12 text-center text-neutral-400 font-mono text-xs">
@@ -1036,9 +980,9 @@ const StatsPage = () => {
                               return (
                                 <tr
                                   key={entry.id}
-                                  className="group hover:bg-neutral-900 transition-colors relative"
+                                  className="group hover:bg-[#13161b] transition-colors relative"
                                 >
-                                  <td className="py-3 px-3 relative sticky left-0 z-10 bg-neutral-950 group-hover:bg-neutral-900 transition-colors w-14 min-w-[56px] max-w-[56px]">
+                                  <td className="py-3 px-3 relative sticky left-0 z-10 bg-[#0b0d10] group-hover:bg-[#13161b] transition-colors w-14 min-w-[56px] max-w-[56px]">
                                     <div
                                       className="absolute left-0 top-0 bottom-0 w-1"
                                       style={{ backgroundColor: teamColor }}
@@ -1046,30 +990,30 @@ const StatsPage = () => {
                                     />
                                     <div className="flex items-center gap-2 pl-2">
                                       {isP1 ? (
-                                        <span className="w-7 h-7 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-xs flex items-center justify-center telemetry-readout">
+                                        <span className="w-7 h-7 rounded-xs bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-xs flex items-center justify-center telemetry-readout">
                                           P1
                                         </span>
                                       ) : isP2 ? (
-                                        <span className="w-7 h-7 rounded-md bg-slate-400/15 border border-slate-400/35 text-slate-200 font-black text-xs flex items-center justify-center telemetry-readout">
+                                        <span className="w-7 h-7 rounded-xs bg-slate-400/15 border border-slate-400/35 text-slate-200 font-black text-xs flex items-center justify-center telemetry-readout">
                                           P2
                                         </span>
                                       ) : isP3 ? (
-                                        <span className="w-7 h-7 rounded-md bg-amber-600/20 border border-amber-600/40 text-amber-400 font-black text-xs flex items-center justify-center telemetry-readout">
+                                        <span className="w-7 h-7 rounded-xs bg-amber-600/20 border border-amber-600/40 text-amber-400 font-black text-xs flex items-center justify-center telemetry-readout">
                                           P3
                                         </span>
                                       ) : inPointsZone ? (
-                                        <span className="w-7 h-7 rounded-md bg-neutral-900 border border-white/15 text-white font-bold text-xs flex items-center justify-center telemetry-readout">
+                                        <span className="w-7 h-7 rounded-xs bg-[#08090b] border border-white/15 text-white font-bold text-xs flex items-center justify-center telemetry-readout">
                                           {entry.position}
                                         </span>
                                       ) : (
-                                        <span className="w-7 h-7 rounded-md text-neutral-400 font-medium text-xs flex items-center justify-center telemetry-readout">
+                                        <span className="w-7 h-7 rounded-xs text-neutral-400 font-medium text-xs flex items-center justify-center telemetry-readout">
                                           {entry.position}
                                         </span>
                                       )}
                                     </div>
                                   </td>
 
-                                  <td className="py-3 px-3 sm:px-4 sticky left-[56px] z-10 bg-neutral-950 group-hover:bg-neutral-900 transition-colors shadow-[4px_0_8px_rgba(0,0,0,0.45)] min-w-[160px] sm:min-w-[200px]">
+                                  <td className="py-3 px-3 sm:px-4 sticky left-[56px] z-10 bg-[#0b0d10] group-hover:bg-[#13161b] transition-colors shadow-[4px_0_8px_rgba(0,0,0,0.45)] min-w-[160px] sm:min-w-[200px]">
                                     <Link
                                       to={linkTo}
                                       className="flex items-center gap-3 group-hover:text-red-400 transition-colors"
@@ -1084,7 +1028,7 @@ const StatsPage = () => {
                                             className="w-8 h-8 shrink-0 ring-1 ring-white/15"
                                           />
                                           {entry.driverNumber && (
-                                            <span className="font-mono text-xs font-black px-1.5 py-0.5 rounded-xs bg-neutral-900 text-neutral-300 border border-white/10 hidden sm:inline-block telemetry-readout">
+                                            <span className="font-mono text-xs font-black px-1.5 py-0.5 rounded-xs bg-[#08090b] text-neutral-300 border border-white/10 hidden sm:inline-block telemetry-readout">
                                               #{entry.driverNumber}
                                             </span>
                                           )}
@@ -1145,12 +1089,12 @@ const StatsPage = () => {
 
                                   <td className="py-3 px-4 text-right telemetry-readout">
                                     <div className="inline-block text-right">
-                                      <span className="font-mono font-black text-base text-white block leading-none">
+                                      <span className="font-mono font-black text-base text-white block leading-none tabular-nums">
                                         {formatPoints(entry.points)}
                                       </span>
-                                      <div className="w-20 sm:w-24 bg-neutral-900 rounded-full h-1 mt-1.5 overflow-hidden border border-white/10 ml-auto">
+                                      <div className="w-20 sm:w-24 bg-[#08090b] rounded-none h-1 mt-1.5 overflow-hidden border border-white/10 ml-auto">
                                         <div
-                                          className="h-full rounded-full transition-[width] duration-500"
+                                          className="h-full rounded-none transition-[width] duration-500"
                                           style={{ width: `${pct}%`, backgroundColor: teamColor }}
                                         />
                                       </div>
@@ -1160,17 +1104,17 @@ const StatsPage = () => {
                                   <td className="py-3 px-4 text-right hidden sm:table-cell font-mono text-xs telemetry-readout">
                                     {isP1 ? (
                                       championshipCalc.isClinched ? (
-                                        <span className="inline-flex items-center gap-1 text-amber-300 font-black bg-amber-500/15 px-2 py-0.5 rounded-sm border border-amber-400/45">
+                                        <span className="inline-flex items-center gap-1 text-amber-300 font-black bg-amber-500/15 px-2 py-0.5 rounded-xs border border-amber-400/45">
                                           <Crown size={11} aria-hidden="true" /> CHAMPION
                                         </span>
                                       ) : (
-                                        <span className="text-amber-300 font-bold bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/25">
+                                        <span className="text-amber-300 font-bold bg-amber-500/10 px-2 py-0.5 rounded-xs border border-amber-500/25">
                                           LEADER
                                         </span>
                                       )
                                     ) : (
                                       <div className="inline-flex items-center justify-end gap-1.5">
-                                        <span className="text-neutral-300 font-bold">
+                                        <span className="text-neutral-300 font-bold tabular-nums">
                                           {gap > 0 ? `-${formatPoints(gap)}` : 'TIED'}
                                         </span>
                                         {statusMap.get(entry.id || entry.name)?.isEliminated ? (
@@ -1180,12 +1124,12 @@ const StatsPage = () => {
                                             } title contention (max remaining: ${formatPoints(
                                               championshipCalc.maxRemainingPoints,
                                             )} pts)`}
-                                            className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 bg-neutral-900 border border-neutral-800 px-1.5 py-0.5 rounded-sm"
+                                            className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 bg-[#08090b] border border-white/10 px-1.5 py-0.5 rounded-xs"
                                           >
                                             ELIMINATED
                                           </span>
                                         ) : (
-                                          <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded-sm">
+                                          <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.5 rounded-xs">
                                             IN HUNT
                                           </span>
                                         )}
@@ -1195,7 +1139,7 @@ const StatsPage = () => {
 
                                   <td className="py-3 px-3 text-center hidden md:table-cell font-mono telemetry-readout">
                                     {entry.wins > 0 ? (
-                                      <span className="inline-flex items-center gap-1 font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/25 text-xs">
+                                      <span className="inline-flex items-center gap-1 font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-xs border border-amber-500/25 text-xs">
                                         <Trophy size={10} aria-hidden="true" /> {entry.wins}
                                       </span>
                                     ) : (
@@ -1205,7 +1149,7 @@ const StatsPage = () => {
 
                                   <td className="py-3 px-3 text-center hidden md:table-cell font-mono telemetry-readout">
                                     {entry.podiums > 0 ? (
-                                      <span className="inline-flex items-center gap-1 font-bold text-neutral-200 bg-neutral-900 px-2 py-0.5 rounded-sm border border-white/10 text-xs">
+                                      <span className="inline-flex items-center gap-1 font-bold text-neutral-200 bg-[#08090b] px-2 py-0.5 rounded-xs border border-white/10 text-xs">
                                         <Medal size={10} aria-hidden="true" /> {entry.podiums}
                                       </span>
                                     ) : (
@@ -1215,7 +1159,7 @@ const StatsPage = () => {
 
                                   <td className="py-3 px-3 text-center hidden lg:table-cell font-mono telemetry-readout">
                                     {entry.dnfs > 0 ? (
-                                      <span className="inline-flex items-center gap-1 font-bold text-red-400 bg-red-600/10 px-2 py-0.5 rounded-sm border border-red-500/25 text-xs">
+                                      <span className="inline-flex items-center gap-1 font-bold text-red-400 bg-red-600/10 px-2 py-0.5 rounded-xs border border-red-500/25 text-xs">
                                         <AlertTriangle size={10} aria-hidden="true" /> {entry.dnfs}
                                       </span>
                                     ) : (
@@ -1225,7 +1169,7 @@ const StatsPage = () => {
 
                                   <td className="py-3 px-3 text-center hidden lg:table-cell font-mono text-xs telemetry-readout">
                                     {entry.pointsLastRace && entry.pointsLastRace > 0 ? (
-                                      <span className="font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-sm border border-emerald-500/25">
+                                      <span className="font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-xs border border-emerald-500/25 tabular-nums">
                                         +{formatPoints(entry.pointsLastRace)}
                                       </span>
                                     ) : (
@@ -1237,7 +1181,7 @@ const StatsPage = () => {
                                     <Link
                                       to={linkTo}
                                       aria-label={`View ${entry.name} profile`}
-                                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-neutral-900 border border-white/10 text-neutral-300 hover:text-white hover:border-white/25 transition-colors"
+                                      className="inline-flex items-center justify-center w-8 h-8 rounded-xs bg-[#08090b] border border-white/10 text-neutral-300 hover:text-white hover:border-white/25 transition-colors"
                                     >
                                       <ChevronRight size={14} aria-hidden="true" />
                                     </Link>

@@ -129,7 +129,7 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
 
   if (!pointsSessions.length) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 pit-panel rounded-2xl">
+      <div className="flex flex-col items-center justify-center p-12 pit-panel rounded-xs">
         <TrendingUp className="text-neutral-600 mb-4" size={44} aria-hidden="true" />
         <h3 className="text-neutral-300 font-bold text-lg">No progression data available.</h3>
       </div>
@@ -139,9 +139,8 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
   const yDomainMax = Math.ceil((maxPoints || 10) / 50) * 50;
 
   return (
-    <div className="space-y-5 animate-fade-in">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pit-panel rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-        <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
+    <div className="space-y-4 animate-fade-in">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pit-panel rounded-xs border-l-2 border-l-red-600 p-4 sm:p-5">
         <div>
           <h2 className="text-xl md:text-2xl font-black flex items-center gap-3 tracking-tight uppercase font-display">
             <TrendingUp className="text-red-500" aria-hidden="true" /> Championship Progression
@@ -154,16 +153,16 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
         <div
           role="group"
           aria-label="Championship progression view"
-          className="flex bg-neutral-950 p-1 rounded-lg border border-white/10"
+          className="inline-flex h-9 shrink-0 items-center bg-[#08090b] p-0.5 rounded-xs border border-white/15"
         >
           <button
             type="button"
             aria-pressed={viewMode === 'drivers'}
             onClick={() => setViewMode('drivers')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+            className={`inline-flex h-full items-center gap-2 px-3.5 rounded-xs text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
               viewMode === 'drivers'
                 ? 'bg-red-600 text-white'
-                : 'text-neutral-400 hover:text-white'
+                : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
             <Users size={14} aria-hidden="true" /> Drivers (Top 10)
@@ -172,10 +171,10 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
             type="button"
             aria-pressed={viewMode === 'constructors'}
             onClick={() => setViewMode('constructors')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+            className={`inline-flex h-full items-center gap-2 px-3.5 rounded-xs text-xs font-mono font-black uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
               viewMode === 'constructors'
                 ? 'bg-red-600 text-white'
-                : 'text-neutral-400 hover:text-white'
+                : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
             }`}
           >
             <Factory size={14} aria-hidden="true" /> Constructors
@@ -183,7 +182,7 @@ const ChampionshipWorm: React.FC<ChampionshipWormProps> = ({
         </div>
       </div>
 
-      <div className="pit-panel rounded-2xl p-5 sm:p-6 md:p-8">
+      <div className="pit-panel rounded-xs p-4 sm:p-6">
         <div className="h-[500px] w-full">
           <Suspense
             fallback={

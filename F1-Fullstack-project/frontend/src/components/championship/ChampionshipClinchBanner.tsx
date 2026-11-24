@@ -71,27 +71,18 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border transition-colors ${
-        isClinched
-          ? 'border-amber-500/40 bg-neutral-950/90 hover:border-amber-400/60'
-          : 'border-white/10 bg-neutral-950/90 hover:border-white/20'
-      } p-4 sm:p-5 flex flex-col justify-between`}
+      className="relative overflow-hidden rounded-xs border border-white/10 bg-[#08090b] border-l-2 hover:border-white/20 transition-colors p-4 sm:p-5 flex flex-col justify-between"
+      style={{ borderLeftColor: isClinched ? '#F59E0B' : accentColor }}
     >
-      <div
-        className="absolute top-0 left-0 right-0 h-0.5"
-        style={{ backgroundColor: isClinched ? '#F59E0B' : accentColor }}
-        aria-hidden="true"
-      />
-
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           {isClinched ? (
-            <div className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-amber-300">
+            <div className="inline-flex items-center gap-1.5 rounded-xs border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-amber-300">
               {isWdc ? <Award size={11} className="text-amber-400" aria-hidden="true" /> : <CheckCircle2 size={11} className="text-amber-400" aria-hidden="true" />}
               <span>{isWdc ? 'World Champion Clinched' : "Constructors' Title Clinched"}</span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-neutral-900 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-neutral-300">
+            <div className="inline-flex items-center gap-1.5 rounded-xs border border-white/15 bg-[#0b0d10] px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest text-neutral-300">
               {isWdc ? <Crown size={11} className="text-amber-400" aria-hidden="true" /> : <Trophy size={11} className="text-amber-400" aria-hidden="true" />}
               <span>{isWdc ? 'WDC Leader (Contested)' : 'WCC Leader (Contested)'}</span>
             </div>
@@ -99,16 +90,16 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
 
           <div className="flex items-center gap-1.5">
             {leader.wins !== undefined && Number(leader.wins) > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-sm border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 telemetry-readout">
+              <span className="inline-flex items-center gap-1 rounded-xs border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 telemetry-readout">
                 <Flame size={10} className="text-amber-400" aria-hidden="true" />
                 {leader.wins} {Number(leader.wins) === 1 ? 'WIN' : 'WINS'}
               </span>
             )}
             <span
-              className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+              className={`inline-flex items-center gap-1 rounded-xs border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
                 isClinched
                   ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                  : 'border-white/10 bg-neutral-900 text-neutral-400'
+                  : 'border-white/10 bg-[#0b0d10] text-neutral-400'
               }`}
             >
               <Lock size={9} aria-hidden="true" />
@@ -117,23 +108,8 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
           </div>
         </div>
 
-        <div className="flex items-center gap-3.5 mb-4">
-          <div
-            className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${
-              isClinched
-                ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
-                : 'border-white/10 bg-neutral-900 text-neutral-300'
-            }`}
-          >
-            {isWdc ? <Crown size={22} aria-hidden="true" /> : <Trophy size={22} aria-hidden="true" />}
-            {isClinched && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[9px] font-mono font-black text-neutral-950">
-                1
-              </span>
-            )}
-          </div>
-
-          <div className="min-w-0 flex-1">
+        <div className="mb-4">
+          <div className="min-w-0">
             <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-neutral-400 block">
               {currentYear} {isWdc ? "FIA World Drivers' Title" : "FIA World Constructors' Title"}
             </span>
@@ -162,8 +138,8 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 mb-3.5">
-          <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-2.5">
+        <div className="grid grid-cols-3 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden mb-3.5">
+          <div className="bg-[#0b0d10] p-2.5">
             <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-neutral-400">
               Total Points
             </span>
@@ -175,7 +151,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
             </span>
           </div>
 
-          <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-2.5">
+          <div className="bg-[#0b0d10] p-2.5">
             <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-neutral-400">
               Lead Over P2
             </span>
@@ -187,7 +163,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
             </span>
           </div>
 
-          <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-2.5">
+          <div className="bg-[#0b0d10] p-2.5">
             <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-neutral-400">
               {isClinched ? 'P2 Max Ceiling' : 'Magic Number'}
             </span>
@@ -204,15 +180,15 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
         </div>
       </div>
 
-      <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-2.5 space-y-2">
+      <div className="rounded-xs border border-white/10 bg-[#0b0d10] p-2.5 space-y-2">
         <div className="space-y-1">
           <div className="flex items-center justify-between font-mono text-[10px] telemetry-readout">
             <span className="font-bold text-amber-300 truncate">P1 · {leader.name}</span>
             <span className="font-black text-white">{formatPoints(leaderPts)} PTS</span>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-neutral-950 overflow-hidden">
+          <div className="h-1.5 w-full rounded-none bg-[#08090b] overflow-hidden">
             <div
-              className="h-full rounded-full transition-all duration-500"
+              className="h-full rounded-none transition-all duration-500"
               style={{ width: `${leaderBarPct}%`, backgroundColor: accentColor }}
             />
           </div>
@@ -228,7 +204,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
                 {formatPoints(runnerUpMaxPts)} PTS MAX
               </span>
             </div>
-            <div className="flex h-1.5 w-full rounded-full bg-neutral-950 overflow-hidden">
+            <div className="flex h-1.5 w-full rounded-none bg-[#08090b] overflow-hidden">
               <div
                 className="h-full bg-neutral-500 transition-all duration-500"
                 style={{ width: `${runnerUpCurrentPct}%` }}
@@ -236,7 +212,7 @@ const TitleCoronationCard: React.FC<TitleCardProps> = ({ type, calc, currentYear
               />
               {runnerUpPotentialPct > 0 && (
                 <div
-                  className="h-full bg-amber-500/35 border-l border-neutral-950 transition-all duration-500"
+                  className="h-full bg-amber-500/35 border-l border-[#08090b] transition-all duration-500"
                   style={{ width: `${runnerUpPotentialPct}%` }}
                   title={`Max Remaining Available: +${formatPoints(calc.maxRemainingPoints)} PTS`}
                 />
@@ -294,17 +270,10 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border pit-panel ${
-        focusedIsClinched ? 'border-amber-500/35' : 'border-white/10'
+      className={`relative overflow-hidden rounded-xs border border-white/10 pit-panel border-l-2 ${
+        focusedIsClinched ? 'border-l-amber-400' : 'border-l-red-600'
       } ${compact ? 'p-4 sm:p-5' : 'p-4 sm:p-6'}`}
     >
-      <div
-        className={`absolute top-0 left-0 right-0 h-0.5 ${
-          focusedIsClinched ? 'bg-amber-400' : 'bg-red-600'
-        }`}
-        aria-hidden="true"
-      />
-
       {/* Top Telemetry Command Header */}
       <div
         className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10 ${
@@ -313,14 +282,14 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
       >
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-mono font-black uppercase tracking-widest text-amber-300">
+            <span className="inline-flex items-center gap-1.5 rounded-xs border border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-mono font-black uppercase tracking-widest text-amber-300">
               <Crown size={13} className="text-amber-400" aria-hidden="true" />
               {currentYear} World Championship Title Status
             </span>
 
             {activeFocus === 'both' ? (
               (isWdcClinched || isWccClinched) && (
-                <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-xs border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
                   <Award size={12} className="text-emerald-400" aria-hidden="true" />
                   {isWdcClinched && isWccClinched
                     ? 'Double Crown Mathematically Clinched'
@@ -328,12 +297,12 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
                 </span>
               )
             ) : focusedIsClinched ? (
-              <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-xs border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-emerald-300">
                 <CheckCircle2 size={12} className="text-emerald-400" aria-hidden="true" />
                 {activeFocus === 'wcc' ? "Constructors' Title Clinched" : 'World Champion Clinched'}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-sm border border-red-500/35 bg-red-600/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-red-300">
+              <span className="inline-flex items-center gap-1 rounded-xs border border-red-500/35 bg-red-600/10 px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-wider text-red-300">
                 <Lock size={11} aria-hidden="true" />
                 {focusedContenders} {focusedLabel} Contenders Alive
               </span>
@@ -376,28 +345,28 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
         </div>
 
         {/* Right: Season Completion Gauge & Mathematical Proof Toggle */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-neutral-900 px-3 py-2">
-            <Gauge size={14} className="text-amber-400 shrink-0" aria-hidden="true" />
-            <div className="min-w-[100px]">
-              <div className="flex items-center justify-between font-mono text-[10px] text-neutral-400 mb-1 telemetry-readout">
-                <span>SEASON</span>
-                <span className="font-black text-white">{seasonProgressPct}%</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-neutral-950 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-amber-400"
-                  style={{ width: `${seasonProgressPct}%` }}
-                />
-              </div>
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <div className="inline-flex h-9 items-center gap-2.5 rounded-xs border border-white/15 bg-[#08090b] px-3 telemetry-readout">
+            <Gauge size={13} className="text-amber-400 shrink-0" aria-hidden="true" />
+            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+              SEASON
+            </span>
+            <div className="h-1 w-16 rounded-none bg-white/10 overflow-hidden">
+              <div
+                className="h-full rounded-none bg-amber-400"
+                style={{ width: `${seasonProgressPct}%` }}
+              />
             </div>
+            <span className="font-mono text-xs font-black text-white tabular-nums">
+              {seasonProgressPct}%
+            </span>
           </div>
 
           <button
             type="button"
             onClick={() => setShowMathDetails(!showMathDetails)}
             aria-expanded={showMathDetails}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-neutral-900 px-3.5 py-2.5 text-xs font-mono font-bold text-neutral-200 hover:border-amber-400/60 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-400/60 transition-colors cursor-pointer"
+            className="inline-flex h-9 items-center gap-2 rounded-xs border border-white/15 bg-[#08090b] px-3.5 text-xs font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/30 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 whitespace-nowrap transition-colors cursor-pointer"
           >
             <ShieldCheck size={14} className="text-amber-400" aria-hidden="true" />
             <span>Mathematical Proof</span>
@@ -421,7 +390,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
       {/* Accordion: Mathematical Proof Details */}
       {showMathDetails && (
         <div className="mt-4 pt-4 border-t border-white/10 font-mono text-xs relative z-10">
-          <div className="rounded-xl border border-white/10 bg-neutral-950 p-4 sm:p-5 space-y-4">
+          <div className="rounded-xs border border-white/10 bg-[#08090b] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-amber-300 font-black uppercase text-xs tracking-wider">
                 <AlertCircle size={15} aria-hidden="true" /> Official Clinching Formula
@@ -435,8 +404,8 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
               A championship title is mathematically clinched when the leader&apos;s points advantage over P2 exceeds the maximum points available across all remaining events (or equals it with an unbeatable Grand Prix wins countback).
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 telemetry-readout">
-              <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden telemetry-readout">
+              <div className="bg-[#0b0d10] p-3">
                 <span className="text-[10px] text-neutral-400 uppercase block">Remaining Events</span>
                 <span className="text-sm font-black text-white mt-0.5 block">
                   {wdcCalc.remainingRaces} Grand Prix
@@ -447,7 +416,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
                 </span>
               </div>
 
-              <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-3">
+              <div className="bg-[#0b0d10] p-3">
                 <span className="text-[10px] text-neutral-400 uppercase block">Max Driver Points</span>
                 <span className="text-sm font-black text-amber-300 mt-0.5 block">
                   {formatPoints(wdcCalc.maxRemainingPoints)} PTS
@@ -457,7 +426,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
                 </span>
               </div>
 
-              <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-3">
+              <div className="bg-[#0b0d10] p-3">
                 <span className="text-[10px] text-neutral-400 uppercase block">Max Constructor Points</span>
                 <span className="text-sm font-black text-amber-300 mt-0.5 block">
                   {formatPoints(wccCalc.maxRemainingPoints)} PTS
@@ -467,7 +436,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
                 </span>
               </div>
 
-              <div className="rounded-lg border border-white/10 bg-neutral-900/70 p-3">
+              <div className="bg-[#0b0d10] p-3">
                 <span className="text-[10px] text-neutral-400 uppercase block">Title Gap Verification</span>
                 <span className="text-sm font-black text-emerald-400 mt-0.5 block">
                   +{formatPoints(wdcCalc.gap)} WDC / +{formatPoints(wccCalc.gap)} WCC
@@ -478,7 +447,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
               </div>
             </div>
 
-            <div className="p-3 rounded-lg bg-neutral-900 border border-white/10 text-neutral-300 text-[11px] leading-relaxed">
+            <div className="p-3 rounded-xs bg-[#0b0d10] border border-white/10 border-l-2 border-l-amber-400 text-neutral-300 text-[11px] leading-relaxed">
               {isWdcClinched || isWccClinched
                 ? `Because the points margin (+${formatPoints(wdcCalc.gap)} pts WDC / +${formatPoints(wccCalc.gap)} pts WCC) exceeds the maximum remaining points (${formatPoints(wdcCalc.maxRemainingPoints)} pts WDC / ${formatPoints(wccCalc.maxRemainingPoints)} pts WCC), no challenger can overtake P1.`
                 : `Magic number to clinch: ${formatPoints(wdcCalc.magicNumber)} pts for WDC and ${formatPoints(wccCalc.magicNumber)} pts for WCC.`}

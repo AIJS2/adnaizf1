@@ -28,34 +28,36 @@ const ChampionshipWormCanvas: React.FC<ChampionshipWormCanvasProps> = ({
 }) => (
   <ResponsiveContainer width="100%" height="100%">
     <LineChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 20 }}>
-      <CartesianGrid strokeDasharray="3 3" stroke="#333" vertical={false} />
+      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" vertical={false} />
       <XAxis
         dataKey="name"
-        stroke="#666"
-        tick={{ fill: '#888', fontSize: 12, fontWeight: 700 }}
+        stroke="rgba(255,255,255,0.15)"
+        tick={{ fill: '#9ca3af', fontSize: 11, fontWeight: 700 }}
         tickMargin={15}
       />
       <YAxis
-        stroke="#666"
-        tick={{ fill: '#888', fontSize: 12, fontWeight: 700 }}
+        stroke="rgba(255,255,255,0.15)"
+        tick={{ fill: '#9ca3af', fontSize: 11, fontWeight: 700 }}
         domain={[0, yDomainMax]}
         tickFormatter={(val) => `${val} pts`}
         width={80}
       />
       <RechartsTooltip
         contentStyle={{
-          backgroundColor: 'rgba(20, 20, 20, 0.95)',
-          borderColor: '#333',
-          borderRadius: '16px',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
-          padding: '12px 16px',
-          fontWeight: 'bold',
+          backgroundColor: '#0b0d10',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+          borderRadius: '2px',
+          boxShadow: 'none',
+          padding: '10px 12px',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          fontSize: '12px',
+          fontWeight: 700,
         }}
-        itemStyle={{ fontSize: '13px', paddingTop: '4px' }}
+        itemStyle={{ fontSize: '12px', paddingTop: '3px' }}
         labelStyle={{
-          color: '#aaa',
-          marginBottom: '8px',
-          borderBottom: '1px solid #333',
+          color: '#9ca3af',
+          marginBottom: '6px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
           paddingBottom: '4px',
         }}
         formatter={(value, name, props) => {

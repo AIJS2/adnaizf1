@@ -49,11 +49,11 @@ function DriversPage() {
     return (
       <div className="bg-tarmac min-h-screen text-chalk font-sans">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-          <div className="motion-safe:animate-pulse space-y-8 w-full" role="status" aria-label="Loading driver standings">
-            <div className="h-28 w-80 bg-neutral-900/70 border border-white/10 rounded-2xl" />
+          <div className="motion-safe:animate-pulse space-y-6 w-full" role="status" aria-label="Loading driver standings">
+            <div className="h-28 w-full pit-panel rounded-xs" />
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="h-72 bg-neutral-900/70 border border-white/10 rounded-xl" />
+                <div key={i} className="h-72 pit-panel rounded-xs" />
               ))}
             </div>
           </div>
@@ -67,32 +67,33 @@ function DriversPage() {
   return (
     <div className="bg-tarmac min-h-screen text-chalk font-sans">
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-        <header className="pit-panel rounded-2xl p-6 sm:p-8 mb-8 relative overflow-hidden">
-          <div className="h-0.5 w-full bg-red-600 absolute top-0 left-0 right-0" aria-hidden="true" />
-          <span className="pit-kicker text-red-400 mb-2 block">WDC CHAMPIONSHIP ROSTER</span>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight italic font-display uppercase">
-            F1 Drivers <span className="text-red-500">{currentYear}</span>
-          </h1>
-          <p className="text-sm sm:text-base text-neutral-300 font-medium tracking-wide mt-2">
-            Drivers in the {currentYear} championship, ordered by the current world standings.
-          </p>
-        </header>
+        <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <span className="pit-kicker text-red-400 mb-1.5 block">WDC CHAMPIONSHIP ROSTER</span>
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight italic font-display uppercase text-chalk leading-tight">
+              F1 Drivers <span className="text-red-500">{currentYear}</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-neutral-400 font-medium mt-1">
+              Drivers in the {currentYear} championship, ordered by the current world standings.
+            </p>
+          </div>
 
-        <div className="relative mb-8 max-w-xl">
-          <label htmlFor="drivers-search-input" className="sr-only">Search drivers by name or team</label>
-          <input
-            id="drivers-search-input"
-            type="search"
-            name="driver-search"
-            autoComplete="off"
-            spellCheck={false}
-            value={searchTerm}
-            placeholder="Search by driver, team, or racing number..."
-            className="w-full bg-neutral-900/90 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-chalk placeholder:text-neutral-400 focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-ui font-medium"
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" size={20} aria-hidden="true" />
-        </div>
+          <div className="relative w-full lg:w-80 shrink-0">
+            <label htmlFor="drivers-search-input" className="sr-only">Search drivers by name or team</label>
+            <input
+              id="drivers-search-input"
+              type="search"
+              name="driver-search"
+              autoComplete="off"
+              spellCheck={false}
+              value={searchTerm}
+              placeholder="Search by driver, team, or number..."
+              className="h-9 w-full bg-[#08090b] border border-white/15 rounded-xs pl-9 pr-3 text-xs font-mono text-chalk placeholder:text-neutral-500 focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500/40 transition-colors"
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={14} aria-hidden="true" />
+          </div>
+        </header>
 
         {filteredDrivers.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
@@ -119,52 +120,33 @@ function DriversPage() {
                   onMouseEnter={() => preloadRouteChunk(`/driver/${encodeURIComponent(driverSlug)}`)}
                   onFocus={() => preloadRouteChunk(`/driver/${encodeURIComponent(driverSlug)}`)}
                   onClick={() => applyNavigationDirection('/drivers', `/driver/${encodeURIComponent(driverSlug)}`)}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-[#0b0d10] transition-ui duration-200 hover:-translate-y-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
-                    isP1 ? 'border-amber-400/50 hover:border-amber-300/80' : 'border-white/10 hover:border-white/30'
-                  }`}
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-xs border border-white/10 hover:border-white/25 border-l-2 bg-[#0b0d10] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                  style={{ borderLeftColor: teamColor }}
                 >
-                  {/* Subtle top accent stripe on hover matching team livery */}
-                  <div
-                    className="h-0.5 w-full opacity-70 group-hover:opacity-100 transition-opacity"
-                    style={{ backgroundColor: teamColor }}
-                    aria-hidden="true"
-                  />
-
                   {/* Watermark Driver Racing Number */}
                   {racingNum > 0 && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute top-2 right-3 z-10 text-4xl sm:text-5xl font-black italic tracking-tighter tabular-nums text-white/15"
+                      className="pointer-events-none select-none absolute top-2.5 right-3 z-20 text-3xl sm:text-4xl font-black italic tracking-tighter tabular-nums text-white/[0.12]"
                     >
                       {racingNum}
                     </span>
                   )}
 
-                  {/* Portrait Cutout Stage */}
-                  <div className="relative h-48 sm:h-56 w-full overflow-hidden flex items-end justify-center pt-3">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-35 group-hover:opacity-55 transition-opacity duration-300"
-                      style={{
-                        backgroundImage: `radial-gradient(circle at 50% 35%, ${teamColor}40, transparent 72%)`,
-                      }}
-                    />
+                  {/* Portrait Cutout Stage (Waist-up broadcast crop) */}
+                  <div className="relative h-52 sm:h-56 w-full overflow-hidden bg-[#08090b] border-b border-white/[0.08] flex items-start justify-center pt-3">
                     <DriverPortrait
                       codeOrName={codeOrName}
                       name={driver.name}
                       teamColor={teamColor}
                       variant="cutout"
-                      className="relative z-10 h-full w-[86%]"
-                      imgClassName="h-full w-full object-contain object-top motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.04]"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20 z-20 bg-linear-to-t from-[#0b0d10] via-[#0b0d10]/85 to-transparent"
+                      className="relative z-10 min-h-full w-full border-0"
+                      imgClassName="h-[205%] object-top!"
                     />
                   </div>
 
                   {/* Card Footer */}
-                  <div className="relative z-30 -mt-3 px-4 pb-4 pt-1 flex flex-col gap-1.5">
+                  <div className="p-3.5 sm:p-4 flex flex-col gap-1.5">
                     <div className="flex items-center gap-2 text-xs font-mono font-bold text-neutral-300 tabular-nums">
                       <CountryFlag
                         code={bio?.countryCode}
@@ -176,7 +158,7 @@ function DriversPage() {
                       {isP1 && (
                         <Trophy
                           size={13}
-                          className="ml-auto text-amber-400 fill-amber-400/20 shrink-0"
+                          className="ml-auto text-amber-400 shrink-0"
                           aria-hidden="true"
                         />
                       )}
@@ -205,7 +187,7 @@ function DriversPage() {
 
                     <div className="flex items-center gap-2 min-w-0 pt-0.5">
                       <span
-                        className="w-[3px] h-3.5 rounded-full shrink-0"
+                        className="w-[3px] h-3.5 rounded-none shrink-0"
                         style={{ backgroundColor: teamColor }}
                         aria-hidden="true"
                       />
@@ -219,7 +201,7 @@ function DriversPage() {
             })}
           </div>
         ) : (
-          <div className="text-center p-12 bg-neutral-900/50 border border-white/10 rounded-xl">
+          <div className="text-center p-12 pit-panel rounded-xs">
             <span className="text-xl font-bold text-neutral-300 italic tracking-tight uppercase">
               No Drivers Found
             </span>

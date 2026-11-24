@@ -61,12 +61,10 @@ const IncidentBreakdownModal = ({
   const subtitle = isDnf ? 'Did Not Finish incidents' : 'Did Not Start incidents';
   const Icon = isDnf ? AlertTriangle : Ban;
   const accentText = isDnf ? 'text-red-400' : 'text-orange-400';
-  const accentBorder = isDnf ? 'border-red-500/40' : 'border-orange-500/40';
-  const accentBg = isDnf ? 'bg-red-500/10' : 'bg-orange-500/10';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -74,14 +72,14 @@ const IncidentBreakdownModal = ({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-2xl max-h-[80vh] flex flex-col bg-neutral-950 border border-neutral-800 rounded-lg overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.85)]"
+        className={`w-full max-w-2xl max-h-[80vh] flex flex-col bg-[#0b0d10] border border-white/15 border-l-2 ${
+          isDnf ? 'border-l-red-600' : 'border-l-orange-500'
+        } rounded-xs overflow-hidden`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 p-5 md:p-6 border-b border-neutral-800 bg-neutral-900/60">
+        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/10 bg-[#08090b]">
           <div className="flex items-center gap-3 min-w-0">
-            <span className={`p-2.5 rounded-md border ${accentBorder} ${accentBg} ${accentText} shrink-0`}>
-              <Icon size={20} aria-hidden="true" />
-            </span>
+            <Icon size={18} className={`${accentText} shrink-0`} aria-hidden="true" />
             <div className="min-w-0">
               <h2 className="text-lg md:text-xl font-black tracking-tight text-white uppercase italic">
                 {title}
@@ -96,21 +94,21 @@ const IncidentBreakdownModal = ({
             type="button"
             onClick={onClose}
             aria-label="Close breakdown"
-            className="h-11 w-11 inline-flex items-center justify-center rounded-md text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors shrink-0"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-xs border border-white/10 bg-[#0b0d10] text-neutral-400 hover:text-white hover:border-white/25 transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="overflow-y-auto divide-y divide-neutral-800/60">
+        <div className="overflow-y-auto divide-y divide-white/[0.07]">
           {incidents.map((incident, index) => (
             <Link
               key={`${incident.round}-${incident.session_type}-${incident.driver_abbreviation ?? ''}-${index}`}
               to={`/race/${year}/${incident.round}`}
               onClick={onClose}
-              className="group flex items-center gap-4 p-4 md:px-6 hover:bg-neutral-900/70 transition-colors"
+              className="group flex items-center gap-4 px-5 py-3.5 hover:bg-[#13161b] transition-colors"
             >
-              <span className="w-12 h-12 shrink-0 flex flex-col items-center justify-center rounded-md bg-neutral-900 border border-neutral-800">
+              <span className="w-11 h-11 shrink-0 flex flex-col items-center justify-center rounded-xs bg-[#08090b] border border-white/10">
                 <span className="text-[11px] uppercase font-bold text-neutral-400 tracking-wider">Rnd</span>
                 <span className="text-lg font-black font-mono leading-none text-white">{incident.round}</span>
               </span>
@@ -132,11 +130,11 @@ const IncidentBreakdownModal = ({
 
               <div className="flex items-center gap-3 shrink-0">
                 {incident.session_type === 'Sprint' ? (
-                  <span className="px-2 py-0.5 rounded-sm text-[11px] font-black uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-500/40">
+                  <span className="px-2 py-0.5 rounded-xs text-[11px] font-black uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-500/40">
                     Sprint
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-sm text-[11px] font-black uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/40">
+                  <span className="px-2 py-0.5 rounded-xs text-[11px] font-black uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/40">
                     Grand Prix
                   </span>
                 )}
@@ -154,7 +152,7 @@ const IncidentBreakdownModal = ({
           ))}
         </div>
 
-        <div className="p-3 md:px-6 border-t border-neutral-800 bg-neutral-900/40 text-center">
+        <div className="px-5 py-3 border-t border-white/10 bg-[#08090b] text-center">
           <span className="text-[11px] text-neutral-400 font-mono uppercase tracking-widest">
             Select an incident to open the race detail
           </span>

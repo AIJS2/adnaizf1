@@ -28,7 +28,7 @@ from websockets.sync.client import connect as ws_connect
 from config.limiter import limiter, resolve_client_ip
 from services.fastf1_safe import clean_nans, load_event_schedule
 from services.livetiming_service import LiveTimingState
-from services.signalr_parsers import FINISHED_SESSION_STATUSES, format_weather
+from services.signalr_parsers import format_weather
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

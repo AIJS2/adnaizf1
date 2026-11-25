@@ -670,10 +670,6 @@ select[aria-label="Sprint Winner"]:focus {
   width: 0.18em;
 }
 
-.pit-grid-bg {
-  background-image: none;
-}
-
 @keyframes pitShimmerSweep {
   0% {
     background-position: 200% 0;

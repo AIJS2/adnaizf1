@@ -455,25 +455,25 @@ export function CircuitVectorView({
           )}
         </svg>
 
-        {/* Turns Mode helper hint pill */}
+        {/* Turns Mode helper hint badge */}
         {mode === 'Turns' && interactiveCorners && showCornerFunFact && !selectedCorner && corners.length > 0 && (
           <div
             data-testid="corner-click-hint"
-            className="absolute top-3 left-3 z-20 pointer-events-none hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-950/80 border border-neutral-800/80 text-[11px] text-neutral-400 font-medium backdrop-blur-xs shadow-md"
+            className="absolute top-3 left-3 z-20 pointer-events-none hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-[#0b0d10]/95 border border-white/15 text-[11px] text-neutral-300 font-medium"
           >
             <Lightbulb size={12} className="text-amber-400" aria-hidden="true" /> Click any turn for iconic lore & telemetry
           </div>
         )}
 
-        {/* Aero Mode helper legend pill */}
+        {/* Aero Mode helper legend badge */}
         {mode === 'Aero' && showCornerFunFact && activeAeroZones.length > 0 && (
           <div
             data-testid="aero-mode-legend"
-            className="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-950/85 border border-emerald-500/30 text-[11px] text-neutral-300 font-medium backdrop-blur-xs shadow-md"
+            className="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-[#0b0d10]/95 border border-emerald-500/35 text-[11px] text-neutral-300 font-medium"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
             <span className="font-mono font-bold text-emerald-300 uppercase tracking-wider">Straight Mode</span>
-            <span className="text-neutral-500" aria-hidden="true">·</span>
+            <span className="text-neutral-400" aria-hidden="true">·</span>
             <span className="hidden sm:inline">2026 Active Aero (low-drag wings on designated straights)</span>
             <span className="sm:hidden">2026 Active Aero</span>
           </div>
@@ -502,18 +502,12 @@ export function CircuitVectorView({
         className={`w-full h-full flex items-center justify-center p-4 ${className ?? ''}`}
         tone={tone}
       >
-        <div
-          className={`absolute inset-0 blur-2xl rounded-full pointer-events-none ${
-            tone === 'cyan' ? 'bg-cyan-500/10' : 'bg-red-600/5'
-          }`}
-          aria-hidden="true"
-        />
         <img
           src={fallbackImg}
           alt={`Track map for ${circuitName}`}
           width={260}
           height={180}
-          className="max-h-[170px] sm:max-h-[195px] w-auto max-w-full object-contain invert transition-transform duration-500 hover:scale-105"
+          className="max-h-[170px] sm:max-h-[195px] w-auto max-w-full object-contain invert"
         />
       </Track3D>
     );

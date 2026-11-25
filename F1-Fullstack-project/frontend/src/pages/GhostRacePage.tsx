@@ -714,7 +714,7 @@ const GhostRacePage: React.FC = () => {
             </div>
 
             {/* SVG Track View */}
-            <div className="w-full flex-1 min-h-[300px] sm:min-h-[380px] bg-[#08090b] pit-grid-bg rounded-xs border border-white/10 flex items-center justify-center p-3 relative overflow-hidden">
+            <div className="w-full flex-1 min-h-[300px] sm:min-h-[380px] bg-[#08090b] rounded-xs border border-white/10 flex items-center justify-center p-3 relative overflow-hidden">
               <svg
                 viewBox={viewBox}
                 className="w-full h-full max-h-[420px] overflow-visible"

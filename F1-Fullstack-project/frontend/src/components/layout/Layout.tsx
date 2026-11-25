@@ -133,7 +133,7 @@ const Layout: React.FC = () => {
           </RouteErrorBoundary>
         </div>
 
-        {!isLandingPage && location.pathname !== '/guide' && <SiteFooter />}
+        {!isLandingPage && <SiteFooter />}
       </main>
     </div>
   );

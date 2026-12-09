@@ -28,6 +28,7 @@ cache/fastf1/
 cache/*.sqlite*
 cache/*.bak
 cache/telemetry_v2_*
+cache/telemetry_v3_*
 # Runtime cache artifacts (incl. any committed championship/dashboard/races
 # snapshots) must never be baked into the image, or production serves stale data.
 cache/*.json

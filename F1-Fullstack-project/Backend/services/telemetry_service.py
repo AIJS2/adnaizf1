@@ -1,6 +1,7 @@
-import logging
 import json
+import logging
 import os
+import tempfile
 import threading
 import time
 from copy import deepcopy
@@ -82,14 +83,27 @@ def _read_fastf1_gap(year: int, round_number: int) -> Optional[dict]:
 
 
 def _write_fastf1_gap(year: int, round_number: int, statuses: dict) -> None:
+    tmp_path: Optional[str] = None
     try:
         os.makedirs(_FASTF1_GAP_DIR, exist_ok=True)
-        with open(
-            _fastf1_gap_path(year, round_number), "w", encoding="utf-8"
+        target = _fastf1_gap_path(year, round_number)
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=_FASTF1_GAP_DIR,
+            prefix=f".fastf1_no_laps_{year}_{round_number}.",
+            suffix=".tmp",
+            delete=False,
         ) as handle:
+            tmp_path = handle.name
             json.dump({"statuses": statuses, "saved_at": time.time()}, handle)
+        os.replace(tmp_path, target)
     except Exception:  # noqa: BLE001
-        pass
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
 
 
 def _clear_fastf1_gap(year: int, round_number: int) -> None:

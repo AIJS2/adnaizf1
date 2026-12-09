@@ -654,6 +654,79 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertNotIn("abc123", cleaned["request"]["url"])
         self.assertNotIn("abc123", cleaned["request"]["query_string"])
 
+    def test_audit_vuln_regressions(self):
+        import asyncio
+        from pathlib import Path
+        import httpx
+        from config import cache as cache_mod
+        from routers import system as system_router
+        from routers import telemetry as telemetry_router
+        from services import openf1_service, scraper, telemetry_service
+
+        # 1. Nginx limits ?refresh=true cache bypass strictly to /api/race/{year}/{round}
+        project_root = Path(__file__).resolve().parents[2]
+        nginx_text = (project_root / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+        self.assertIn("location ~ ^/api/race/[0-9]+/[0-9]+$", nginx_text)
+        api_generic = nginx_text.split("location /api/ {", 1)[1].split("location /ws/", 1)[0]
+        self.assertIn("set $skip_cache 0;", api_generic)
+        self.assertNotIn("set $skip_cache $authenticated_refresh;", api_generic)
+
+        # 2. Telemetry cap = 5, telemetry_v3_ purged by clear_cache, and disk LRU cap works
+        self.assertEqual(telemetry_router.MAX_TELEMETRY_DRIVERS, 5)
+        self.assertEqual(livetiming.MAX_WS_PER_IP, 5)
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.object(cache_mod, "_CACHE_DIR", tmpdir),
+            patch.object(cache_mod, "_MAX_TELEMETRY_DISK_FILES", 2),
+            patch.object(cache_mod, "_get_redis", return_value=None),
+        ):
+            for idx in range(4):
+                cache_mod._write_cache_sync(
+                    f"telemetry_v3_2026_1_VER_NOR_lap{idx + 1}.json",
+                    {"telemetry": [idx]},
+                )
+            remaining = [f for f in os.listdir(tmpdir) if f.startswith("telemetry_v3_")]
+            self.assertLessEqual(len(remaining), 2)
+
+            cleared = asyncio.run(system_router._clear_cache_impl(2026, include_telemetry=True))
+            self.assertIn("Cleared telemetry", " ".join(cleared["messages"]))
+            self.assertEqual(
+                [f for f in os.listdir(tmpdir) if f.startswith("telemetry_v3_")], []
+            )
+
+        # 3. Atomic _write_fastf1_gap writes valid JSON without leaving temp files
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(
+            telemetry_service, "_FASTF1_GAP_DIR", tmpdir
+        ):
+            telemetry_service._write_fastf1_gap(2026, 2, {"VER": "Finished"})
+            marker = telemetry_service._read_fastf1_gap(2026, 2)
+            self.assertIsNotNone(marker)
+            self.assertEqual(marker["statuses"]["VER"], "Finished")
+            self.assertEqual([f for f in os.listdir(tmpdir) if f.endswith(".tmp")], [])
+
+        # 4. Redirect allowlists reject untrusted hosts / non-HTTPS targets
+        bad_openf1 = httpx.Response(
+            302,
+            headers={"location": "http://169.254.169.254/latest/meta-data/"},
+            request=httpx.Request("GET", "https://api.openf1.org/v1/sessions"),
+        )
+        with self.assertRaises(httpx.UnsupportedProtocol):
+            openf1_service._validate_openf1_redirect(bad_openf1)
+
+        bad_scraper = httpx.Response(
+            302,
+            headers={"location": "http://redis:6379/"},
+            request=httpx.Request("GET", "https://www.formula1.com/en/results/2026/team"),
+        )
+        with self.assertRaises(httpx.UnsupportedProtocol):
+            asyncio.run(scraper._validate_scraper_redirect(bad_scraper))
+
+        # 5. HTTPException handler preserves standard Allow header on 405 alongside security headers
+        resp_405 = self.client.get("/api/clear_cache/2026")
+        self.assertEqual(resp_405.status_code, 405)
+        self.assertIn("allow", {k.lower() for k in resp_405.headers.keys()})
+        self.assertEqual(resp_405.headers.get("cross-origin-opener-policy"), "same-origin")
+
 
 if __name__ == "__main__":
     unittest.main()

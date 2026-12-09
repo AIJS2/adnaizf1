@@ -86,6 +86,32 @@ describe('services/api.ts contract & error handling', () => {
     );
   });
 
+  it('percent-encodes path segments to prevent client-side path traversal', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({}),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchDriverProfile(2026, '../../health?refresh=true#x');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/driver/2026/..%2F..%2Fhealth%3Frefresh%3Dtrue%23x'),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+
+    await fetchTeamProfile(2026, '../races/2026');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/team/2026/..%2Fraces%2F2026'),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+
+    await fetchRaceDetails(2026, '1?refresh=true');
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/race/2026/1%3Frefresh%3Dtrue'),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
   it('throws descriptive errors when HTTP status is not ok or backend returns an error envelope', async () => {
     vi.stubGlobal(
       'fetch',

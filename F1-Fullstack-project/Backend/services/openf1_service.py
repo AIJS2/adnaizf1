@@ -183,6 +183,19 @@ def clear_sessions_cache() -> None:
         _sessions_cache.clear()
 
 
+_ALLOWED_OPENF1_HOSTS = frozenset({"api.openf1.org", "openf1.org"})
+
+
+def _validate_openf1_redirect(response: httpx.Response) -> None:
+    if response.is_redirect and "location" in response.headers:
+        next_url = response.url.join(response.headers["location"])
+        host = (next_url.host or "").rstrip(".").lower()
+        if next_url.scheme != "https" or host not in _ALLOWED_OPENF1_HOSTS:
+            raise httpx.UnsupportedProtocol(
+                f"Blocked OpenF1 redirect to untrusted host: {host or 'unknown'}"
+            )
+
+
 def _get_client() -> httpx.Client:
     """One pooled client for the process; rebuilt if the first call fails.
 
@@ -198,6 +211,8 @@ def _get_client() -> httpx.Client:
                 timeout=DEFAULT_TIMEOUT,
                 headers=DEFAULT_HEADERS,
                 follow_redirects=True,
+                max_redirects=5,
+                event_hooks={"response": [_validate_openf1_redirect]},
             )
         return _client
 

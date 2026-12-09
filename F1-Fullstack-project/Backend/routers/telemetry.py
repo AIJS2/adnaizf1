@@ -15,7 +15,7 @@ from services.telemetry_service import (
 
 router = APIRouter()
 
-MAX_TELEMETRY_DRIVERS = 10
+MAX_TELEMETRY_DRIVERS = 5
 DRIVER_CODE_RE = re.compile(r"^[A-Za-z]{3}$")
 
 

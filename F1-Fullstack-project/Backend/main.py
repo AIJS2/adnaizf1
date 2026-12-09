@@ -207,10 +207,11 @@ async def _unhandled_exception_handler(request: Request, exc: Exception):
 
 async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
     """Keep HTTP errors machine-readable for the frontend's error states."""
+    merged_headers = {**SECURITY_HEADERS, **(exc.headers or {})}
     return JSONResponse(
         status_code=exc.status_code,
         content={"error": exc.detail},
-        headers=dict(SECURITY_HEADERS),
+        headers=merged_headers,
     )
 
 

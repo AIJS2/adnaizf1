@@ -27,7 +27,7 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 - `GET /health` -> `{"status": "ok", "cache": {"connected": true}}` or `degraded` when Redis is down; the app still works.
 - Every router in `routers/` is mounted in `main.py`, including `team_radio.py` -> `GET /api/team_radio`.
 - SlowAPI rate limiting is active; `X-Forwarded-For` / `X-Real-IP` are only trusted when `request.client.host` is in `TRUSTED_PROXIES`.
-- `POST` / `DELETE` / `GET /api/clear_cache/{year}` and any `?refresh=true` cache-bypass query require an `X-API-Key` header matching `API_KEY` (`utils/auth.py`). Normal public read endpoints stay open.
+- `POST` / `DELETE /api/clear_cache/{year}` and any `?refresh=true` cache-bypass query require an `X-API-Key` header matching `API_KEY` (`utils/auth.py`). Normal public read endpoints stay open.
 - Tests: `python -m unittest discover -s tests -v` (offline, `ENVIRONMENT=test` disables Redis and uses isolated temp caches).
 - Race details are two-sourced: FastF1 first, then `services/openf1_lap_fallback.py` fills any lap-derived block FastF1 left empty when its timing archive has no laps for the session.
 - `services/fastf1_safe.py` bounds FastF1 HTTP calls (10s connect / 30s read) and caps season/round bounds (`2018..current_year+1`, `1..25`).

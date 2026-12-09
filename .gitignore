@@ -20,6 +20,7 @@
 **/Backend/cache/fastf1/
 **/Backend/cache/*.sqlite*
 **/Backend/cache/telemetry_v2_*
+**/Backend/cache/telemetry_v3_*
 **/Backend/cache/*.json
 **/Backend/cache/*.bak
 **/Backend/cache/f1_official_standings_*

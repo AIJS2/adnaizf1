@@ -318,6 +318,38 @@ def get_advanced_cache_with_meta(key: str) -> Optional[dict]:
     return {"data": payload, "mtime": cached_at}
 
 
+_MAX_TELEMETRY_DISK_FILES = max(
+    10, int(os.environ.get("MAX_TELEMETRY_DISK_FILES", "300"))
+)
+_TELEMETRY_DISK_PREFIXES = ("telemetry_v3_", "telemetry_v2_")
+_prune_guard = threading.Lock()
+
+
+def _prune_telemetry_disk_cache() -> None:
+    """Evict oldest telemetry JSON files when disk cache exceeds the configured cap."""
+    with _prune_guard:
+        try:
+            entries: list[tuple[float, str]] = []
+            for name in os.listdir(_CACHE_DIR):
+                if name.endswith(".json") and name.startswith(_TELEMETRY_DISK_PREFIXES):
+                    full = os.path.join(_CACHE_DIR, name)
+                    try:
+                        entries.append((os.path.getmtime(full), full))
+                    except OSError:
+                        continue
+            excess = len(entries) - _MAX_TELEMETRY_DISK_FILES
+            if excess <= 0:
+                return
+            entries.sort(key=lambda item: item[0])
+            for _, stale_path in entries[:excess]:
+                try:
+                    os.remove(stale_path)
+                except OSError:
+                    pass
+        except OSError:
+            pass
+
+
 def _write_cache_sync(key: str, data: Any, hours: int = CACHE_DURATION_HOURS) -> None:
     """Synchronous Redis + atomic tempfile persistence."""
     norm_key = _normalize_cache_key(key)
@@ -349,6 +381,8 @@ def _write_cache_sync(key: str, data: Any, hours: int = CACHE_DURATION_HOURS) ->
             tmp_path = tmp_file.name
             tmp_file.write(serialized)
         os.replace(tmp_path, filepath)
+        if norm_key.startswith(_TELEMETRY_DISK_PREFIXES):
+            _prune_telemetry_disk_cache()
     except Exception as e:
         logging.warning(f"Error writing to file cache for key '{norm_key}': {e}")
         if tmp_path and os.path.exists(tmp_path):

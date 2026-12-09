@@ -39,6 +39,7 @@ async def _clear_cache_impl(year: int, include_telemetry: bool = False):
         removed = await asyncio.to_thread(
             clear_cache_by_prefix,
             [
+                f"telemetry_v3_{year}_",
                 f"telemetry_v2_{year}_",
                 f"telemetry_drivers_{year}_",
                 f"fastf1_no_laps_{year}_",

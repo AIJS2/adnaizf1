@@ -14,10 +14,36 @@ from services.championship_service import standings_sort_key
 
 SCRAPE_CACHE_TTL_HOURS = int(os.environ.get("F1_SCRAPE_CACHE_TTL_HOURS", "24"))
 _MAX_SCRAPE_HTML_CHARS = 2_000_000
+_ALLOWED_SCRAPER_HOSTS = frozenset({"www.formula1.com", "formula1.com"})
 _SCRAPER_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 }
 _scraper_client: Optional[httpx.AsyncClient] = None
+
+
+async def _validate_scraper_redirect(response: httpx.Response) -> None:
+    if response.is_redirect and "location" in response.headers:
+        next_url = response.url.join(response.headers["location"])
+        host = (next_url.host or "").rstrip(".").lower()
+        if next_url.scheme != "https" or host not in _ALLOWED_SCRAPER_HOSTS:
+            raise httpx.UnsupportedProtocol(
+                f"Blocked redirect to untrusted host: {host or 'unknown'}"
+            )
+
+
+async def _read_bounded_html(
+    client: httpx.AsyncClient, url: str, max_bytes: int = _MAX_SCRAPE_HTML_CHARS
+) -> str:
+    async with client.stream("GET", url) as resp:
+        resp.raise_for_status()
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in resp.aiter_bytes():
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError(f"Scraped HTML exceeds {max_bytes} bytes safety cap")
+            chunks.append(chunk)
+        return b"".join(chunks).decode(resp.encoding or "utf-8", errors="replace")
 
 
 def _get_scraper_client() -> httpx.AsyncClient:
@@ -28,6 +54,7 @@ def _get_scraper_client() -> httpx.AsyncClient:
             follow_redirects=True,
             max_redirects=5,
             headers=_SCRAPER_HEADERS,
+            event_hooks={"response": [_validate_scraper_redirect]},
         )
     return _scraper_client
 
@@ -290,23 +317,14 @@ async def apply_f1_official_standings(data: dict) -> dict:
     else:
         try:
             client = _get_scraper_client()
-            res_teams_task = client.get(
-                f"https://www.formula1.com/en/results/{year}/team"
+            teams_html, drv_html = await asyncio.gather(
+                _read_bounded_html(
+                    client, f"https://www.formula1.com/en/results/{year}/team"
+                ),
+                _read_bounded_html(
+                    client, f"https://www.formula1.com/en/results/{year}/drivers"
+                ),
             )
-            res_drv_task = client.get(
-                f"https://www.formula1.com/en/results/{year}/drivers"
-            )
-            res_teams, res_drv = await asyncio.gather(res_teams_task, res_drv_task)
-            res_teams.raise_for_status()
-            res_drv.raise_for_status()
-
-            teams_html = res_teams.text
-            drv_html = res_drv.text
-            if (
-                len(teams_html) > _MAX_SCRAPE_HTML_CHARS
-                or len(drv_html) > _MAX_SCRAPE_HTML_CHARS
-            ):
-                raise ValueError("Scraped HTML exceeds 2MB safety cap")
 
             official_teams, official_drivers = await asyncio.to_thread(
                 _parse_scraped_tables, teams_html, drv_html

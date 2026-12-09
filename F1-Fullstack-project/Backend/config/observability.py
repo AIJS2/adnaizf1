@@ -1,7 +1,59 @@
 import logging
 import os
+import re
 import sys
+from typing import Any
 from loguru import logger
+
+_SENSITIVE_QUERY_RE = re.compile(
+    r"([?&](?:api_?key|token|access_token|refresh_token|secret|password|passwd|auth)=)[^&\s\"']+",
+    re.IGNORECASE,
+)
+_SENSITIVE_HEADER_RE = re.compile(
+    r"((?:x-api-key|authorization|cookie|set-cookie)\s*[:=]\s*(?:bearer\s+)?)[^\s,;\"']+",
+    re.IGNORECASE,
+)
+_CREDENTIAL_URI_RE = re.compile(
+    r"((?:rediss?|postgres(?:ql)?|mysql|amqp|https?)://[^/\s:@]*:)[^@\s]+(@)",
+    re.IGNORECASE,
+)
+_SENSITIVE_HEADER_KEYS = frozenset(
+    {"authorization", "x-api-key", "cookie", "set-cookie", "proxy-authorization"}
+)
+
+
+def redact_sensitive_text(text: str) -> str:
+    """Mask tokens, API keys, cookies, and credential URIs before log persistence."""
+    if not text:
+        return text
+    scrubbed = _SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", text)
+    scrubbed = _SENSITIVE_HEADER_RE.sub(r"\1[REDACTED]", scrubbed)
+    scrubbed = _CREDENTIAL_URI_RE.sub(r"\1[REDACTED]\2", scrubbed)
+    return scrubbed
+
+
+def _scrub_log_record(record: dict[str, Any]) -> None:
+    msg = record.get("message")
+    if isinstance(msg, str):
+        record["message"] = redact_sensitive_text(msg)
+
+
+def _scrub_sentry_event(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any]:
+    request_data = event.get("request")
+    if isinstance(request_data, dict):
+        headers = request_data.get("headers")
+        if isinstance(headers, dict):
+            request_data["headers"] = {
+                k: ("[REDACTED]" if str(k).lower() in _SENSITIVE_HEADER_KEYS else v)
+                for k, v in headers.items()
+            }
+        query_string = request_data.get("query_string")
+        if isinstance(query_string, str):
+            request_data["query_string"] = redact_sensitive_text(f"?{query_string}").lstrip("?")
+        url = request_data.get("url")
+        if isinstance(url, str):
+            request_data["url"] = redact_sensitive_text(url)
+    return event
 
 try:
     import sentry_sdk
@@ -62,6 +114,7 @@ def setup_observability() -> None:
     is_test = env in ("test", "testing")
 
     logger.remove()
+    logger.configure(patcher=_scrub_log_record)
 
     log_format = (
         "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
@@ -127,6 +180,7 @@ def setup_observability() -> None:
             profiles_sample_rate=profiles_rate,
             environment=env,
             send_default_pii=False,
+            before_send=_scrub_sentry_event,
         )
         logger.info("Sentry initialized successfully.")
     except Exception as e:

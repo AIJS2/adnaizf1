@@ -49,7 +49,7 @@ def _restore_driver_order(payload: Any, requested: list[str]) -> Any:
 
 
 @router.get("/api/telemetry/{year}/{round_number}")
-@limiter.limit("100/minute")
+@limiter.limit("30/minute")
 async def get_telemetry_compare(
     request: Request,
     year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),

@@ -375,8 +375,9 @@ class AuditBugfixesTests(unittest.TestCase):
         dup_warnings = [w for w in caught if "Duplicate Operation ID" in str(w.message)]
         self.assertEqual(dup_warnings, [])
         ops = schema["paths"]["/api/clear_cache/{year}"]
-        op_ids = {ops[m]["operationId"] for m in ("get", "post", "delete")}
-        self.assertEqual(len(op_ids), 3)
+        self.assertNotIn("get", ops)
+        op_ids = {ops[m]["operationId"] for m in ("post", "delete")}
+        self.assertEqual(len(op_ids), 2)
 
         self.assertEqual(TEAM_LOOKUP["6"], "Red Bull Racing")
         self.assertEqual(TEAM_LOOKUP["41"], "Racing Bulls")

@@ -58,6 +58,8 @@ yarn-error.log*
 .env
 agentic-awesome-skills*
 **/opencode.json
+**/QA_UI_SECURITY_REPORT.md
+**/QA_UI_SECURITY_REPORT.pdf
 
 # Graphify local state and generated artifacts.
 # Keep GRAPH_REPORT.md reviewable; the rest is reproducible per machine/run.

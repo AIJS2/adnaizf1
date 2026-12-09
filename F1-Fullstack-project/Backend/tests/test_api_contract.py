@@ -157,10 +157,13 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(response.json(), {"error": "Not Found"})
 
     def test_clear_cache_requires_valid_api_key(self):
-        missing = self.client.get("/api/clear_cache/2026")
+        get_not_allowed = self.client.get("/api/clear_cache/2026")
+        self.assertEqual(get_not_allowed.status_code, 405)
+
+        missing = self.client.post("/api/clear_cache/2026")
         self.assertEqual(missing.status_code, 401)
 
-        wrong = self.client.get(
+        wrong = self.client.post(
             "/api/clear_cache/2026", headers={"X-API-Key": "wrong-key"}
         )
         self.assertEqual(wrong.status_code, 401)
@@ -168,7 +171,7 @@ class ApiContractTests(unittest.TestCase):
 
     def test_clear_cache_with_valid_api_key(self):
         with patch("routers.system.clear_advanced_cache") as clear_cache:
-            response = self.client.get(
+            response = self.client.post(
                 "/api/clear_cache/2026", headers={"X-API-Key": "test-api-key"}
             )
             delete_resp = self.client.delete(

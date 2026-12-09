@@ -30,7 +30,7 @@ _SEASON_YEAR_RE = re.compile(r"/((?:19|20)\d{2})(?:/|$)")
 _DEV_CONNECT_ORIGINS = (
     ""
     if _is_production
-    else " http://127.0.0.1:8000 ws://127.0.0.1:8000 http://localhost:8000 ws://localhost:8000"
+    else " http://127.0.0.1:8000 ws://127.0.0.1:8000 http://localhost:8000 ws://localhost:8000 ws://localhost:5173 ws://127.0.0.1:5173"
 )
 
 CSP_POLICY = (
@@ -38,9 +38,9 @@ CSP_POLICY = (
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
     "font-src 'self' data:; "
-    "img-src 'self' data: blob:; "
+    "img-src 'self' data: blob: https://server.arcgisonline.com; "
     "media-src 'self' https://livetiming.formula1.com data: blob:; "
-    f"connect-src 'self' ws: wss: https://api.openf1.org https://livetiming.formula1.com https://*.ingest.sentry.io{_DEV_CONNECT_ORIGINS}; "
+    f"connect-src 'self' wss://analyziz.my.id https://api.openf1.org https://livetiming.formula1.com https://*.ingest.sentry.io{_DEV_CONNECT_ORIGINS}; "
     "object-src 'none'; "
     "frame-ancestors 'none'; "
     "base-uri 'self'; "
@@ -52,6 +52,7 @@ SECURITY_HEADERS: dict[str, str] = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
     "Content-Security-Policy": CSP_POLICY,
 }
 if _is_production:

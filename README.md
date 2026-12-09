@@ -221,13 +221,13 @@ Note: Passing `?refresh=true` on cached read endpoints requires a valid `X-API-K
 | `GET` | `/api/races/{year}` | Season calendar, round status, and race winners | `100/minute` |
 | `GET` | `/api/race/{year}/{round}` | Full weekend classification, stints, sectors, weather, lap/gap charts | `60/minute` |
 | `GET` | `/api/telemetry-drivers/{year}/{round}` | Drivers available for telemetry comparison in a round | `100/minute` |
-| `GET` | `/api/telemetry/{year}/{round}?drivers=VER,NOR` | Distance-aligned telemetry channels for up to 5 drivers | `60/minute` |
+| `GET` | `/api/telemetry/{year}/{round}?drivers=VER,NOR` | Distance-aligned telemetry channels for up to 5 drivers | `30/minute` |
 | `GET` | `/api/driver/{year}/{driver_id}` | Driver season profile, H2H split, progression, DNF/DNS details | `100/minute` |
 | `GET` | `/api/team/{year}/{team_id}` | Constructor season profile, driver points share, progression | `100/minute` |
 | `GET` | `/api/team_radio?session_key=latest` | Team radio clips from OpenF1 with SignalR cache fallback | `60/minute` |
 | `GET` | `/api/livetiming/previous` | Snapshot of the last completed live-timing session | `60/minute` |
 | `WS` | `/ws/livetiming` | Real-time SignalR timing, track map, weather, and race control feed | Max 5 / IP |
-| `POST` / `DELETE` / `GET` | `/api/clear_cache/{year}` | Clears Redis and disk caches for `{year}` (requires `X-API-Key`) | `5/minute` |
+| `POST` / `DELETE` | `/api/clear_cache/{year}` | Clears Redis and disk caches for `{year}` (requires `X-API-Key`) | `10/minute` |
 
 ---
 

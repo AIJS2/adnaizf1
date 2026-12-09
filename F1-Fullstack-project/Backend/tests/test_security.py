@@ -238,6 +238,10 @@ class SecurityHardeningTests(unittest.TestCase):
             response.headers.get("permissions-policy"),
             "geolocation=(), microphone=(), camera=()",
         )
+        self.assertEqual(
+            response.headers.get("cross-origin-opener-policy"),
+            "same-origin",
+        )
         csp = response.headers.get("content-security-policy", "")
         self.assertIn("script-src 'self';", csp)
         self.assertIn("object-src 'none';", csp)
@@ -246,10 +250,14 @@ class SecurityHardeningTests(unittest.TestCase):
             csp,
         )
         self.assertIn(
-            "connect-src 'self' ws: wss: https://api.openf1.org https://livetiming.formula1.com",
+            "connect-src 'self' wss://analyziz.my.id https://api.openf1.org https://livetiming.formula1.com",
             csp,
         )
-        self.assertIn("img-src 'self' data: blob:;", csp)
+        self.assertNotIn(" ws: ", csp)
+        self.assertNotIn(" wss: ", csp)
+        self.assertIn(
+            "img-src 'self' data: blob: https://server.arcgisonline.com;", csp
+        )
         self.assertIn("style-src 'self' 'unsafe-inline';", csp)
         self.assertIn("font-src 'self' data:;", csp)
 
@@ -591,13 +599,60 @@ class SecurityHardeningTests(unittest.TestCase):
             "X-Frame-Options",
             "Referrer-Policy",
             "Permissions-Policy",
+            "Cross-Origin-Opener-Policy",
             "Content-Security-Policy",
         ):
             self.assertIn(expected, ws_section)
 
+        for nginx_rule in (
+            "set_real_ip_from 127.0.0.1;",
+            "real_ip_header X-Forwarded-For;",
+            "real_ip_recursive on;",
+            "limit_req_zone $binary_remote_addr zone=f1_api_limit:10m",
+            "limit_req_status 429;",
+            "location ~ /\\.(?!well-known(?:/|$))",
+            "wss://analyziz.my.id",
+        ):
+            self.assertIn(nginx_rule, nginx_text)
+        self.assertNotIn(" ws: wss: ", nginx_text)
+
         compose_text = (project_root / "docker-compose.yml").read_text(encoding="utf-8")
         self.assertEqual(compose_text.count("cap_drop:"), 3)
         self.assertGreaterEqual(compose_text.count("pids_limit:"), 3)
+        self.assertIn("${FRONTEND_BIND_HOST:-127.0.0.1}:5173:80", compose_text)
+        self.assertIn("CORS_ORIGINS=${CORS_ORIGINS:-https://analyziz.my.id}", compose_text)
+        self.assertIn("ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://analyziz.my.id}", compose_text)
+
+    def test_observability_log_and_sentry_scrubber(self):
+        from config.observability import _scrub_sentry_event, redact_sensitive_text
+
+        raw_log = (
+            "GET /api/race/2026/1?api_key=supersecret&refresh=true "
+            "X-API-Key: my-admin-key Authorization: Bearer eyJhbGciOi "
+            "redis://:redispass@redis:6379/0"
+        )
+        scrubbed = redact_sensitive_text(raw_log)
+        for secret in ("supersecret", "my-admin-key", "eyJhbGciOi", "redispass"):
+            self.assertNotIn(secret, scrubbed)
+        self.assertIn("refresh=true", scrubbed)
+
+        event = {
+            "request": {
+                "url": "https://analyziz.my.id/api/test?token=abc123",
+                "query_string": "token=abc123&year=2026",
+                "headers": {
+                    "X-API-Key": "secret-key",
+                    "Authorization": "Bearer secret-jwt",
+                    "Accept": "application/json",
+                },
+            }
+        }
+        cleaned = _scrub_sentry_event(event, {})
+        self.assertEqual(cleaned["request"]["headers"]["X-API-Key"], "[REDACTED]")
+        self.assertEqual(cleaned["request"]["headers"]["Authorization"], "[REDACTED]")
+        self.assertEqual(cleaned["request"]["headers"]["Accept"], "application/json")
+        self.assertNotIn("abc123", cleaned["request"]["url"])
+        self.assertNotIn("abc123", cleaned["request"]["query_string"])
 
 
 if __name__ == "__main__":

@@ -1,15 +1,16 @@
 // Official FIA Formula 1 Circuit Specifications for calendar venues.
-// Updated for 2026 Regulations: DRS abolished, replaced by Active Aerodynamics
-// (X-Mode straight / Z-Mode cornering) and Manual Override Mode (MOM) electrical boost.
+// Updated for 2026+ Active Aero Era Regulations: DRS abolished, replaced by Active Aerodynamics
+// (Straight Mode / Cornering Mode) and Manual Override Mode (MOM) electrical boost.
 export interface CircuitSpec {
   circuitName: string;
   length: string;          // e.g. "4.304 km"
   turns: number;           // e.g. 17
   laps: number;            // e.g. 71
   raceDistance: string;    // e.g. "305.35 km"
-  activeAeroZones: number; // 2026 designated straight-line Active Aero (X-Mode) zones
+  activeAeroZones: number; // FIA designated straight-line Active Aero (Straight Mode) zones
   drsZones?: number;       // Legacy pre-2026 DRS zones for historical reference
   lapRecord?: string;      // e.g. "1:17.774"
+  firstGrandPrix?: number; // Inaugural Formula 1 World Championship GP year
 }
 
 export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
@@ -210,6 +211,7 @@ export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
     activeAeroZones: 2,
     drsZones: 2,
     lapRecord: "TBA",
+    firstGrandPrix: 2026,
   },
   // Azerbaijan
   "azerbaijan": {
@@ -288,10 +290,101 @@ export const CIRCUIT_SPECS: Record<string, CircuitSpec> = {
     drsZones: 2,
     lapRecord: "1:26.103",
   },
+  // Portugal / Portimão
+  "portugal": {
+    circuitName: "Autódromo Internacional do Algarve",
+    length: "4.653 km",
+    turns: 15,
+    laps: 66,
+    raceDistance: "306.83 km",
+    activeAeroZones: 2,
+    drsZones: 2,
+    lapRecord: "1:18.750",
+    firstGrandPrix: 2020,
+  },
+  // Turkey / Istanbul Park
+  "turkey": {
+    circuitName: "Istanbul Park",
+    length: "5.338 km",
+    turns: 14,
+    laps: 58,
+    raceDistance: "309.40 km",
+    activeAeroZones: 2,
+    drsZones: 2,
+    lapRecord: "1:24.770",
+    firstGrandPrix: 2005,
+  },
+};
+
+const SPEC_SPONSOR_PHRASES = [
+  "qatar airways",
+  "etihad airways",
+  "gulf air",
+  "singapore airlines",
+  "crypto com",
+  "msc cruises",
+  "tag heuer",
+  "louis vuitton",
+  "aramco",
+  "heineken",
+  "lenovo",
+  "pirelli",
+  "rolex",
+];
+
+function normaliseSpecText(value?: string | null): string {
+  const clean = (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  if (!clean) return "";
+  let padded = ` ${clean} `;
+  for (const phrase of SPEC_SPONSOR_PHRASES) {
+    padded = padded.split(` ${phrase} `).join(" ");
+  }
+  return padded.trim().replace(/\s+/g, " ") || clean;
+}
+
+function hasWord(field: string, token: string): boolean {
+  return ` ${field} `.includes(` ${token} `);
+}
+
+const CIRCUIT_KEY_TO_SPEC_KEY: Record<number, string> = {
+  10: "australia",
+  49: "china",
+  46: "japan",
+  151: "miami",
+  23: "canada",
+  22: "monaco",
+  15: "spain",
+  19: "austria",
+  2: "britain",
+  7: "belgium",
+  4: "hungary",
+  55: "netherlands",
+  39: "monza",
+  144: "azerbaijan",
+  63: "bahrain",
+  61: "singapore",
+  9: "united states",
+  65: "mexico",
+  14: "brazil",
+  152: "las vegas",
+  150: "qatar",
+  70: "abu dhabi",
+  149: "saudi",
+  6: "imola",
+  147: "portugal",
+  59: "turkey",
 };
 
 /**
  * Resolves circuit specs by querying location, country, or event name.
+ * Specific venue names/cities are checked BEFORE broad country keys so
+ * multi-venue countries (Spain: Madrid vs Barcelona; US: Miami/Vegas/Austin;
+ * Italy: Monza vs Imola) always resolve accurately.
  */
 export function getCircuitSpec(query?: string | null): CircuitSpec {
   if (!query) {
@@ -306,38 +399,45 @@ export function getCircuitSpec(query?: string | null): CircuitSpec {
     };
   }
 
-  const normalized = query.toLowerCase().trim();
+  const normalized = normaliseSpecText(query);
 
+  // 1. Specific city / circuit / multi-venue disambiguation first
+  if (hasWord(normalized, "madrid") || hasWord(normalized, "madring") || hasWord(normalized, "ifema")) return CIRCUIT_SPECS["madrid"];
+  if (hasWord(normalized, "barcelona") || hasWord(normalized, "catalunya") || hasWord(normalized, "montmelo")) return CIRCUIT_SPECS["spain"];
+  if (hasWord(normalized, "miami")) return CIRCUIT_SPECS["miami"];
+  if (hasWord(normalized, "las vegas") || hasWord(normalized, "vegas") || hasWord(normalized, "strip")) return CIRCUIT_SPECS["las vegas"];
+  if (hasWord(normalized, "cota") || hasWord(normalized, "austin") || hasWord(normalized, "texas") || hasWord(normalized, "circuit of the americas")) return CIRCUIT_SPECS["united states"];
+  if (hasWord(normalized, "imola") || hasWord(normalized, "emilia romagna") || hasWord(normalized, "enzo e dino ferrari")) return CIRCUIT_SPECS["imola"];
+  if (hasWord(normalized, "monza") || hasWord(normalized, "italian grand prix")) return CIRCUIT_SPECS["monza"];
+  if (hasWord(normalized, "portimao") || hasWord(normalized, "algarve") || hasWord(normalized, "portuguese") || hasWord(normalized, "portugal")) return CIRCUIT_SPECS["portugal"];
+  if (hasWord(normalized, "istanbul") || hasWord(normalized, "turkish") || hasWord(normalized, "turkiye") || hasWord(normalized, "turkey")) return CIRCUIT_SPECS["turkey"];
+  if (hasWord(normalized, "albert park") || hasWord(normalized, "melbourne") || hasWord(normalized, "australian")) return CIRCUIT_SPECS["australia"];
+  if (hasWord(normalized, "shanghai") || hasWord(normalized, "chinese")) return CIRCUIT_SPECS["china"];
+  if (hasWord(normalized, "suzuka") || hasWord(normalized, "japanese")) return CIRCUIT_SPECS["japan"];
+  if (hasWord(normalized, "sakhir") || hasWord(normalized, "bahrain")) return CIRCUIT_SPECS["bahrain"];
+  if (hasWord(normalized, "jeddah") || hasWord(normalized, "saudi")) return CIRCUIT_SPECS["saudi"];
+  if (hasWord(normalized, "silverstone") || hasWord(normalized, "british") || hasWord(normalized, "great britain") || hasWord(normalized, "united kingdom") || hasWord(normalized, "uk")) return CIRCUIT_SPECS["britain"];
+  if (hasWord(normalized, "hungaroring") || hasWord(normalized, "budapest") || hasWord(normalized, "hungarian")) return CIRCUIT_SPECS["hungary"];
+  if (hasWord(normalized, "spa") || hasWord(normalized, "francorchamps") || hasWord(normalized, "belgian")) return CIRCUIT_SPECS["belgium"];
+  if (hasWord(normalized, "zandvoort") || hasWord(normalized, "dutch")) return CIRCUIT_SPECS["netherlands"];
+  if (hasWord(normalized, "baku") || hasWord(normalized, "azerbaijan")) return CIRCUIT_SPECS["azerbaijan"];
+  if (hasWord(normalized, "marina bay") || hasWord(normalized, "singapore")) return CIRCUIT_SPECS["singapore"];
+  if (hasWord(normalized, "hermanos") || hasWord(normalized, "mexico") || hasWord(normalized, "mexican")) return CIRCUIT_SPECS["mexico"];
+  if (hasWord(normalized, "interlagos") || hasWord(normalized, "sao paulo") || hasWord(normalized, "jose carlos pace") || hasWord(normalized, "brazilian")) return CIRCUIT_SPECS["brazil"];
+  if (hasWord(normalized, "lusail") || hasWord(normalized, "losail") || hasWord(normalized, "doha") || hasWord(normalized, "qatar")) return CIRCUIT_SPECS["qatar"];
+  if (hasWord(normalized, "yas marina") || hasWord(normalized, "yas island") || hasWord(normalized, "abu dhabi") || hasWord(normalized, "uae") || hasWord(normalized, "united arab emirates")) return CIRCUIT_SPECS["abu dhabi"];
+  if (hasWord(normalized, "spielberg") || hasWord(normalized, "red bull ring") || hasWord(normalized, "austrian") || hasWord(normalized, "styrian")) return CIRCUIT_SPECS["austria"];
+  if (hasWord(normalized, "montreal") || hasWord(normalized, "gilles") || hasWord(normalized, "canadian")) return CIRCUIT_SPECS["canada"];
+  if (hasWord(normalized, "monte carlo") || hasWord(normalized, "monaco")) return CIRCUIT_SPECS["monaco"];
+  if (hasWord(normalized, "spanish grand prix")) return CIRCUIT_SPECS["madrid"];
+  if (hasWord(normalized, "italy") || hasWord(normalized, "italian")) return CIRCUIT_SPECS["monza"];
+
+  // 2. Direct CIRCUIT_SPECS key match (whole-word)
   for (const [key, spec] of Object.entries(CIRCUIT_SPECS)) {
-    if (normalized.includes(key)) {
+    if (hasWord(normalized, key)) {
       return spec;
     }
   }
-
-  if (normalized.includes("albert park") || normalized.includes("melbourne")) return CIRCUIT_SPECS["australia"];
-  if (normalized.includes("shanghai")) return CIRCUIT_SPECS["china"];
-  if (normalized.includes("suzuka")) return CIRCUIT_SPECS["japan"];
-  if (normalized.includes("sakhir")) return CIRCUIT_SPECS["bahrain"];
-  if (normalized.includes("jeddah")) return CIRCUIT_SPECS["saudi"];
-  if (normalized.includes("silverstone") || normalized.includes("british") || normalized.includes("uk")) return CIRCUIT_SPECS["britain"];
-  if (normalized.includes("hungaroring") || normalized.includes("budapest")) return CIRCUIT_SPECS["hungary"];
-  if (normalized.includes("spa") || normalized.includes("francorchamps")) return CIRCUIT_SPECS["belgium"];
-  if (normalized.includes("zandvoort") || normalized.includes("dutch")) return CIRCUIT_SPECS["netherlands"];
-  if (normalized.includes("baku")) return CIRCUIT_SPECS["azerbaijan"];
-  if (normalized.includes("marina bay")) return CIRCUIT_SPECS["singapore"];
-  if (normalized.includes("cota") || normalized.includes("austin") || normalized.includes("texas")) return CIRCUIT_SPECS["united states"];
-  if (normalized.includes("hermanos") || normalized.includes("mexico")) return CIRCUIT_SPECS["mexico"];
-  if (normalized.includes("interlagos") || normalized.includes("sao paulo") || normalized.includes("são paulo")) return CIRCUIT_SPECS["brazil"];
-  if (normalized.includes("vegas") || normalized.includes("strip")) return CIRCUIT_SPECS["las vegas"];
-  if (normalized.includes("lusail") || normalized.includes("doha")) return CIRCUIT_SPECS["qatar"];
-  if (normalized.includes("yas marina") || normalized.includes("yas island")) return CIRCUIT_SPECS["abu dhabi"];
-  if (normalized.includes("madrid") || normalized.includes("madring")) return CIRCUIT_SPECS["madrid"];
-  if (normalized.includes("catalunya") || normalized.includes("barcelona")) return CIRCUIT_SPECS["spain"];
-  if (normalized.includes("spielberg") || normalized.includes("red bull ring")) return CIRCUIT_SPECS["austria"];
-  if (normalized.includes("montreal") || normalized.includes("gilles")) return CIRCUIT_SPECS["canada"];
-  if (normalized.includes("monte carlo")) return CIRCUIT_SPECS["monaco"];
-  if (normalized.includes("emilia romagna") || normalized.includes("imola")) return CIRCUIT_SPECS["imola"];
-  if (normalized.includes("italy") || normalized.includes("italian")) return CIRCUIT_SPECS["monza"];
 
   const trimmedQuery = query.trim();
   return {
@@ -355,17 +455,30 @@ export function getCircuitSpec(query?: string | null): CircuitSpec {
 }
 
 /**
- * Resolves circuit specs across location, name, and country in specificity order
- * so multi-venue countries (US, Italy, Spain) always match the specific circuit.
+ * Resolves circuit specs across location, name, country, and circuitKey in specificity order
+ * so multi-venue countries (US, Italy, Spain) and shifted 2027 round numbers always match the specific circuit.
  */
 export function resolveCircuitSpec(
-  lookup?: { name?: string | null; location?: string | null; country?: string | null } | null,
+  lookup?: {
+    name?: string | null;
+    location?: string | null;
+    country?: string | null;
+    circuitKey?: number | string | null;
+    round?: number | string | null;
+  } | null,
 ): CircuitSpec {
   for (const field of [lookup?.location, lookup?.name, lookup?.country]) {
     if (!field) continue;
     const spec = getCircuitSpec(field);
     if (spec.turns > 0) {
       return spec;
+    }
+  }
+  if (lookup?.circuitKey !== undefined && lookup?.circuitKey !== null && lookup.circuitKey !== "") {
+    const kNum = typeof lookup.circuitKey === "string" ? parseInt(lookup.circuitKey, 10) : lookup.circuitKey;
+    const specKey = !Number.isNaN(kNum) ? CIRCUIT_KEY_TO_SPEC_KEY[kNum] : undefined;
+    if (specKey && CIRCUIT_SPECS[specKey]) {
+      return CIRCUIT_SPECS[specKey];
     }
   }
   return getCircuitSpec(lookup?.name || lookup?.location || lookup?.country);

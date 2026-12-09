@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
 import { Search, Trophy, ArrowUp, ArrowUpRight } from 'lucide-react';
-import { fetchChampionship, type ChampionshipPayload } from '../services/api';
+import { fetchChampionship } from '../services/api';
+import { fetchChampionshipWithFallback, type ChampionshipWithFallback } from '../utils/seasonFallback';
 import {
   teamLogos,
   getTeamColor,
@@ -23,10 +24,13 @@ function TeamsPage() {
 
   const currentYear = new Date().getFullYear();
 
-  const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipPayload, Error>({
+  const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipWithFallback, Error>({
     queryKey: ['championship', currentYear],
-    queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
+    queryFn: ({ signal }) => fetchChampionshipWithFallback(currentYear, signal, fetchChampionship),
   });
+
+  const activeYear = data?.year ?? currentYear;
+  const isFallbackSeason = Boolean(data?.isFallbackSeason);
 
   const teams: TeamProfile[] = useMemo(() => {
     const raw = data?.teams ?? [];
@@ -80,12 +84,19 @@ function TeamsPage() {
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
         <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <span className="pit-kicker text-red-400 mb-1.5 block">WCC CONSTRUCTORS CHAMPIONSHIP</span>
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="pit-kicker text-red-400">WCC CONSTRUCTORS CHAMPIONSHIP</span>
+              {isFallbackSeason && (
+                <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs bg-amber-500/15 border border-amber-400/35 text-amber-300">
+                  {currentYear} Pre-Season · Showing {activeYear} Final
+                </span>
+              )}
+            </div>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight italic font-display uppercase text-chalk leading-tight">
-              F1 Teams <span className="text-red-500">{currentYear}</span>
+              F1 Teams <span className="text-red-500">{activeYear}</span>
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 font-medium mt-1">
-              {currentYear} Constructor Championship &amp; Official Team Car Profiles
+              {activeYear} Constructor Championship &amp; Official Team Car Profiles
             </p>
           </div>
 
@@ -182,7 +193,7 @@ function TeamsPage() {
                       </div>
                     </div>
 
-                    {/* 2026 F1 Car Side-Profile Showcase */}
+                    {/* F1 Car Side-Profile Showcase */}
                     <div className="py-3 px-3 rounded-xs bg-[#08090b] border border-white/10">
                       <TeamCarImage
                         teamName={team.name}

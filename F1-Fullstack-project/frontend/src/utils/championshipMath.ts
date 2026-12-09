@@ -99,7 +99,7 @@ export interface ChampionshipCalculation<T extends ChampionshipEntry = Champions
 }
 
 /**
- * Standard F1 Points System (2025/2026 Regulations)
+ * Standard F1 Points System (2025+ FIA Sporting Regulations)
  * Grand Prix Win: 25 pts
  * Sprint Win: 8 pts
  * Constructor 1-2 GP: 25 + 18 = 43 pts

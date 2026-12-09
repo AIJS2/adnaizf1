@@ -10,14 +10,14 @@ export interface DriverBioInfo {
   number: number;
 }
 
-export const DRIVER_BIOS_2026: Record<string, DriverBioInfo> = {
-  ANT: { code: 'ANT', countryCode: 'IT', nationality: 'Italian', birthDate: '2006-08-25', debutYear: 2025, worldTitles: 0, number: 12 },
+export const DRIVER_BIOS: Record<string, DriverBioInfo> = {
+  ANT: { code: 'ANT', countryCode: 'IT', nationality: 'Italian', birthDate: '2006-08-25', debutYear: 2025, worldTitles: 1, number: 12 },
   RUS: { code: 'RUS', countryCode: 'GB', nationality: 'British', birthDate: '1998-02-15', debutYear: 2019, worldTitles: 0, number: 63 },
   VER: { code: 'VER', countryCode: 'NL', nationality: 'Dutch', birthDate: '1997-09-30', debutYear: 2015, worldTitles: 4, number: 3 },
   HAD: { code: 'HAD', countryCode: 'FR', nationality: 'French', birthDate: '2004-09-28', debutYear: 2025, worldTitles: 0, number: 6 },
   LEC: { code: 'LEC', countryCode: 'MC', nationality: 'Monégasque', birthDate: '1997-10-16', debutYear: 2018, worldTitles: 0, number: 16 },
   HAM: { code: 'HAM', countryCode: 'GB', nationality: 'British', birthDate: '1985-01-07', debutYear: 2007, worldTitles: 7, number: 44 },
-  NOR: { code: 'NOR', countryCode: 'GB', nationality: 'British', birthDate: '1999-11-13', debutYear: 2019, worldTitles: 1, number: 1 },
+  NOR: { code: 'NOR', countryCode: 'GB', nationality: 'British', birthDate: '1999-11-13', debutYear: 2019, worldTitles: 1, number: 4 },
   PIA: { code: 'PIA', countryCode: 'AU', nationality: 'Australian', birthDate: '2001-04-06', debutYear: 2023, worldTitles: 0, number: 81 },
   ALO: { code: 'ALO', countryCode: 'ES', nationality: 'Spanish', birthDate: '1981-07-29', debutYear: 2001, worldTitles: 2, number: 14 },
   STR: { code: 'STR', countryCode: 'CA', nationality: 'Canadian', birthDate: '1998-10-29', debutYear: 2017, worldTitles: 0, number: 18 },
@@ -38,10 +38,13 @@ export const DRIVER_BIOS_2026: Record<string, DriverBioInfo> = {
   BOT: { code: 'BOT', countryCode: 'FI', nationality: 'Finnish', birthDate: '1989-08-28', debutYear: 2013, worldTitles: 0, number: 77 },
 };
 
+/** Backward-compatible alias for season-agnostic DRIVER_BIOS. */
+export const DRIVER_BIOS_2026: Record<string, DriverBioInfo> = DRIVER_BIOS;
+
 export function getDriverBio(codeOrName?: string | null): DriverBioInfo | null {
   const code = resolveDriverCode(codeOrName);
   if (!code) return null;
-  return DRIVER_BIOS_2026[code] ?? null;
+  return DRIVER_BIOS[code] ?? null;
 }
 
 export function calculateAge(birthDate: string, now: Date = new Date()): number | null {

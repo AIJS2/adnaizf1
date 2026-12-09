@@ -65,11 +65,11 @@ describe('TrackMap Component (Image 1 Style Circuit Layout)', () => {
     expect(screen.getByTestId('sector-segments')).toBeInTheDocument();
     expect(screen.queryByTestId('circuit-corner-markers')).not.toBeInTheDocument();
 
-    // Switch to Aero (2026 Active Aero zones)
+    // Switch to Aero (Active Aero zones)
     fireEvent.click(screen.getByTestId('circuit-tab-aero'));
     expect(screen.getByTestId('active-aero-zones')).toBeInTheDocument();
     expect(screen.getByTestId('aero-mode-legend')).toHaveTextContent(/Straight Mode/i);
-    expect(screen.getByTestId('aero-mode-legend')).toHaveTextContent(/2026 Active Aero/i);
+    expect(screen.getByTestId('aero-mode-legend')).toHaveTextContent(/Active Aero/i);
     expect(screen.getByText('AERO 1')).toBeInTheDocument();
     expect(screen.queryByTestId('sector-segments')).not.toBeInTheDocument();
 

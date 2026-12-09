@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
 import { Search, Trophy } from 'lucide-react';
-import { fetchChampionship, type ChampionshipPayload } from '../services/api';
+import { fetchChampionship } from '../services/api';
+import { fetchChampionshipWithFallback, type ChampionshipWithFallback } from '../utils/seasonFallback';
 import { getDriverColor } from '../data/teamData';
 import { getDriverBio, splitDriverName } from '../data/driverBio';
 import { DriverPortrait } from '../components/ui/F1Media';
@@ -19,10 +20,13 @@ function DriversPage() {
 
   const currentYear = new Date().getFullYear();
 
-  const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipPayload, Error>({
+  const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipWithFallback, Error>({
     queryKey: ['championship', currentYear],
-    queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
+    queryFn: ({ signal }) => fetchChampionshipWithFallback(currentYear, signal, fetchChampionship),
   });
+
+  const activeYear = data?.year ?? currentYear;
+  const isFallbackSeason = Boolean(data?.isFallbackSeason);
 
   const sortedDrivers: DriverProfile[] = useMemo(() => {
     const raw = data?.drivers ?? [];
@@ -69,12 +73,21 @@ function DriversPage() {
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
         <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <span className="pit-kicker text-red-400 mb-1.5 block">WDC CHAMPIONSHIP ROSTER</span>
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="pit-kicker text-red-400">WDC CHAMPIONSHIP ROSTER</span>
+              {isFallbackSeason && (
+                <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs bg-amber-500/15 border border-amber-400/35 text-amber-300">
+                  {currentYear} Pre-Season · Showing {activeYear} Final
+                </span>
+              )}
+            </div>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight italic font-display uppercase text-chalk leading-tight">
-              F1 Drivers <span className="text-red-500">{currentYear}</span>
+              F1 Drivers <span className="text-red-500">{activeYear}</span>
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 font-medium mt-1">
-              Drivers in the {currentYear} championship, ordered by the current world standings.
+              {isFallbackSeason
+                ? `Final ${activeYear} championship standings while the ${currentYear} season awaits Round 1.`
+                : `Drivers in the ${activeYear} championship, ordered by the current world standings.`}
             </p>
           </div>
 

@@ -134,7 +134,7 @@ const topLinks = [
 const openSearch = () =>
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
 
-function StartLights() {
+function StartLights({ year }: { year: number }) {
   return (
     <div className="inline-flex flex-col" aria-hidden="true">
       {/* Overhead FIA Start Gantry Truss */}
@@ -143,7 +143,7 @@ function StartLights() {
           <span className="h-2.5 w-1 -skew-x-12 bg-red-600" />
           FIA Start Gantry · Telemetry Online
         </span>
-        <span className="text-[10px] font-mono font-bold text-neutral-500">2026 SPEC</span>
+        <span className="text-[10px] font-mono font-bold text-neutral-500">{year} SPEC</span>
       </div>
       <div className="relative flex gap-2 sm:gap-3 rounded-xl bg-neutral-950/90 border border-white/10 p-2 sm:p-2.5 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.9)]">
         <div className="absolute inset-x-3 top-0 h-[2px] bg-linear-to-r from-transparent via-red-600/70 to-transparent" />
@@ -394,7 +394,7 @@ function LandingPage() {
 
       <section className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 pb-16 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-end xl:pt-18">
         <div className="min-w-0">
-          <StartLights />
+          <StartLights year={currentYear} />
 
           <h1
             className="hero-rise mt-8 max-w-4xl text-5xl font-black italic uppercase leading-[0.94] tracking-tight sm:text-7xl xl:text-8xl"

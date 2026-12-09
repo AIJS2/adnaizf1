@@ -47,7 +47,7 @@ export interface DriverRadioInfo {
   code: string;
 }
 
-// 2026 Grid Driver Mapping
+// F1 Grid Driver Mapping (2026-2027+, archive car numbers retained)
 export const driverRadioData: Record<number, DriverRadioInfo> = {
   1: { name: "Lando Norris", team: "McLaren", code: "NOR" },
   3: { name: "Max Verstappen", team: "Red Bull Racing", code: "VER" },
@@ -69,6 +69,8 @@ export const driverRadioData: Record<number, DriverRadioInfo> = {
   41: { name: "Arvid Lindblad", team: "Racing Bulls", code: "LIN" },
   43: { name: "Franco Colapinto", team: "Alpine", code: "COL" },
   44: { name: "Lewis Hamilton", team: "Ferrari", code: "HAM" },
+  50: { name: "Rafael Camara", team: "Haas F1 Team", code: "CAM" },
+  51: { name: "Rafael Camara", team: "Haas F1 Team", code: "CAM" },
   55: { name: "Carlos Sainz", team: "Williams", code: "SAI" },
   63: { name: "George Russell", team: "Mercedes", code: "RUS" },
   77: { name: "Valtteri Bottas", team: "Cadillac", code: "BOT" },
@@ -401,7 +403,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
                 color: teamColor
               }}
             >
-              #{driver} {meta?.code}
+              #{driver}{meta?.code ? ` ${meta.code}` : ''}
             </span>
             <span className="font-bold text-white text-sm truncate">{driverName}</span>
             {meta?.team && (
@@ -549,31 +551,41 @@ export default function TeamRadioSection({
     !hasLiveRadio &&
     (isWireUnavailable || data?.status === 'unavailable_subscription');
 
-  // Filter local data strictly (no fake sentiment, only real drivers). The
-  // live feed is authoritative, so show every capture it sends; historical
-  // REST rows and SignalR cache rows keep only known 2026 grid numbers.
+  // Filter local data cleanly: live/cached SignalR feeds are authoritative,
+  // while REST rows accept known grid numbers AND any future/rookie car number
+  // that arrives with a valid official audio clip URL.
   const filteredData = sourceData.filter(item => {
     const matchesDriver =
       driverFilter === 'all' || String(item.driver_number) === driverFilter;
+    const carNum = Number(item.driver_number);
     const knownDriver = !!driverNames[item.driver_number];
+    const hasValidClip =
+      Number.isFinite(carNum) && carNum > 0 && isAllowedRadioUrl(item.recording_url);
     return (
       matchesDriver &&
-      (isLiveFeed || isCachedFallback || useLiveFallback || knownDriver)
+      (isLiveFeed || isCachedFallback || useLiveFallback || knownDriver || hasValidClip)
     );
   });
 
-  // Only offer drivers that actually have a clip in this session. The old
-  // static list showed all 26 grid entries even for a single-driver session.
+  // Only offer drivers that actually have a clip in this session.
   const availableDriverNumbers = useMemo(() => {
     const numbers = new Set<number>();
     sourceData.forEach(item => {
       const num = Number(item.driver_number);
-      if (Number.isFinite(num) && driverRadioData[num]) {
+      if (
+        Number.isFinite(num) &&
+        num > 0 &&
+        (driverRadioData[num] ||
+          isLiveFeed ||
+          isCachedFallback ||
+          useLiveFallback ||
+          isAllowedRadioUrl(item.recording_url))
+      ) {
         numbers.add(num);
       }
     });
     return Array.from(numbers).sort((a, b) => a - b);
-  }, [sourceData]);
+  }, [sourceData, isLiveFeed, isCachedFallback, useLiveFallback]);
 
   useEffect(() => {
     if (
@@ -685,7 +697,7 @@ export default function TeamRadioSection({
               const info = driverRadioData[num];
               return (
                 <option key={num} value={num}>
-                  #{num} {info.name} ({info.code})
+                  {info ? `#${num} ${info.name} (${info.code})` : `#${num} Car #${num}`}
                 </option>
               );
             })}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Seed script to populate SQLite database with 2026 F1 Championship standings.
+Seed script to populate SQLite database with F1 Championship standings.
 Can be run directly with Python:
     python Backend/scripts/seed_standings.py
 """
@@ -27,6 +27,10 @@ TEAM_COLORS = {
     "Aston Martin": "#229971",
     "Cadillac": "#FFD700",
 }
+
+
+def _default_year() -> int:
+    return datetime.now(timezone.utc).year
 
 
 def _is_allowed_seed_db_path(db_path: Path, backend_dir: Path) -> bool:
@@ -89,7 +93,7 @@ def _create_tables_sql() -> str:
 
     CREATE TABLE IF NOT EXISTS standings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        year INTEGER NOT NULL DEFAULT 2026,
+        year INTEGER NOT NULL,
         type TEXT NOT NULL, -- 'DRIVER' or 'CONSTRUCTOR'
         position INTEGER NOT NULL,
         points REAL NOT NULL DEFAULT 0,
@@ -118,14 +122,15 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
 
 def load_seed_payload(
-    cache_file: Optional[Path] = None, year: int = 2026
+    cache_file: Optional[Path] = None, year: Optional[int] = None
 ) -> Optional[dict[str, Any]]:
+    target_year = _default_year() if year is None else year
     backend_dir = Path(__file__).resolve().parent.parent
     if cache_file is None:
         cache_root = Path(
             (os.environ.get("F1_CACHE_DIR") or "").strip() or (backend_dir / "cache")
         )
-        cache_file = cache_root / f"championship_cache_{year}.json"
+        cache_file = cache_root / f"championship_cache_{target_year}.json"
 
     if not cache_file.exists():
         print(f"[WARN] Cache file not found at {cache_file}; preserving existing DB.")
@@ -151,15 +156,16 @@ def load_seed_payload(
 def seed_data(
     conn: sqlite3.Connection,
     cache_file: Optional[Path] = None,
-    year: int = 2026,
+    year: Optional[int] = None,
 ) -> bool:
-    data = load_seed_payload(cache_file=cache_file, year=year)
+    target_year = _default_year() if year is None else year
+    data = load_seed_payload(cache_file=cache_file, year=target_year)
     if data is None:
         return False
 
     teams = data.get("teams", [])
     drivers = data.get("drivers", [])
-    seed_year = int(data.get("year") or year)
+    seed_year = int(data.get("year") or target_year)
     now_iso = datetime.now(timezone.utc).isoformat()
 
     print(f"[INFO] Seeding {len(teams)} teams and {len(drivers)} drivers for {seed_year}...")
@@ -286,8 +292,9 @@ def seed_data(
     return True
 
 
-def main() -> None:
-    payload = load_seed_payload()
+def main(year: Optional[int] = None) -> None:
+    target_year = _default_year() if year is None else year
+    payload = load_seed_payload(year=target_year)
     if payload is None:
         return
     db_path = get_db_path()
@@ -296,7 +303,7 @@ def main() -> None:
     conn = sqlite3.connect(str(db_path))
     try:
         init_schema(conn)
-        seed_data(conn)
+        seed_data(conn, year=target_year)
     finally:
         conn.close()
 

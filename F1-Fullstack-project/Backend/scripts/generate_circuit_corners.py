@@ -48,7 +48,7 @@ def _request_json(key: int, year: int) -> dict[str, Any] | None:
 
 
 def fetch_circuit(key: int) -> dict[str, Any] | None:
-    for year in (2026, 2025, 2024):
+    for year in (2027, 2026, 2025, 2024):
         payload = _request_json(key, year)
         if payload and payload.get("corners"):
             return payload

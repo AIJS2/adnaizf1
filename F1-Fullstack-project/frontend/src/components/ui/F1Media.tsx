@@ -31,7 +31,7 @@ function getInitials(name?: string | null, fallbackCode?: string | null): string
 }
 
 /**
- * Renders an official 2026 driver cutout (`right` / `front` / `left`) or close-up
+ * Renders an official F1 driver cutout (`right` / `front` / `left`) or close-up
  * face-cropped `headshot` avatar, falling back cleanly to `'right'` then a Pit Wall monogram.
  */
 export function DriverPortrait({
@@ -127,7 +127,7 @@ interface TeamCarImageProps {
 }
 
 /**
- * Renders the 2026 F1 side-profile constructor car WebP constrained inside a
+ * Renders the F1 side-profile constructor car WebP constrained inside a
  * dedicated flex wrapper so container sizing classes never clash with `w-full h-auto`.
  */
 export function TeamCarImage({
@@ -162,7 +162,7 @@ export function TeamCarImage({
     <div className={`flex items-center justify-center ${className}`}>
       <img
         src={carSrc}
-        alt={teamName ? `${teamName} 2026 F1 car` : '2026 F1 car'}
+        alt={teamName ? `${teamName} F1 car` : 'F1 car'}
         loading="lazy"
         decoding="async"
         onError={() => setErroredSrc(carSrc)}

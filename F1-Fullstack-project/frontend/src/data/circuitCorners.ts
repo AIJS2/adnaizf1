@@ -49,53 +49,84 @@ export const CIRCUIT_CORNERS: CircuitCornerSet[] = [
   {"round":23,"circuitKey":70,"name":"Yas Marina Circuit","location":"Yas Marina","country":"United Arab Emirates","corners":[{"number":1,"d":0.0743},{"number":2,"d":0.12062},{"number":3,"d":0.16055},{"number":4,"d":0.19742},{"number":5,"d":0.27234},{"number":6,"d":0.50172},{"number":7,"d":0.51312},{"number":8,"d":0.55164},{"number":9,"d":0.70789},{"number":10,"d":0.77234},{"number":11,"d":0.80289},{"number":12,"d":0.82781},{"number":13,"d":0.84859},{"number":14,"d":0.87187},{"number":15,"d":0.92297},{"number":16,"d":0.96719}],"apiName":"Yas Marina Circuit"},
   {"round":24,"circuitKey":149,"name":"Jeddah Corniche Circuit","location":"Jeddah","country":"Saudi Arabia","corners":[{"number":1,"d":0.0793},{"number":2,"d":0.08898},{"number":3,"d":0.11187},{"number":4,"d":0.16141},{"number":5,"d":0.17875},{"number":6,"d":0.20375},{"number":7,"d":0.22281},{"number":8,"d":0.235},{"number":9,"d":0.26047},{"number":10,"d":0.27727},{"number":11,"d":0.29383},{"number":12,"d":0.30828},{"number":13,"d":0.39461},{"number":14,"d":0.44672},{"number":15,"d":0.48016},{"number":16,"d":0.50125},{"number":17,"d":0.51773},{"number":18,"d":0.5543},{"number":19,"d":0.58664},{"number":20,"d":0.62062},{"number":21,"d":0.65344},{"number":22,"d":0.6932},{"number":23,"d":0.70781},{"number":24,"d":0.73125},{"number":25,"d":0.77875},{"number":26,"d":0.83797},{"number":27,"d":0.90117}],"apiName":"Jeddah"},
   {"round":25,"circuitKey":6,"name":"Autodromo Enzo e Dino Ferrari","location":"Imola","country":"Italy","corners":[{"number":1,"d":0.05219},{"number":2,"d":0.18172},{"number":3,"d":0.19438},{"number":4,"d":0.22344},{"number":5,"d":0.31203},{"number":6,"d":0.33188},{"number":7,"d":0.38891},{"number":8,"d":0.47078},{"number":9,"d":0.52156},{"number":10,"d":0.5493},{"number":11,"d":0.6007},{"number":12,"d":0.62008},{"number":13,"d":0.63711},{"number":14,"d":0.72211},{"number":15,"d":0.73211},{"number":16,"d":0.84531},{"number":17,"d":0.88531},{"number":18,"d":0.91414},{"number":19,"d":0.97773}],"apiName":"Imola"},
+  {"round":26,"circuitKey":147,"name":"Autódromo Internacional do Algarve","location":"Portimão","country":"Portugal","corners":[{"number":1,"d":0.14305},{"number":2,"d":0.17773},{"number":3,"d":0.21086},{"number":4,"d":0.24305},{"number":5,"d":0.3675},{"number":6,"d":0.41719},{"number":7,"d":0.46766},{"number":8,"d":0.50281},{"number":9,"d":0.57516},{"number":10,"d":0.63109},{"number":11,"d":0.6457},{"number":12,"d":0.69219},{"number":13,"d":0.73453},{"number":14,"d":0.78445},{"number":15,"d":0.88203}],"apiName":"Algarve International Circuit"},
+  {"round":27,"circuitKey":59,"name":"Istanbul Park","location":"Istanbul","country":"Turkey","corners":[{"number":1,"d":0.08586},{"number":2,"d":0.15039},{"number":3,"d":0.22336},{"number":4,"d":0.24945},{"number":5,"d":0.27836},{"number":6,"d":0.29633},{"number":7,"d":0.39523},{"number":8,"d":0.51117},{"number":9,"d":0.65352},{"number":10,"d":0.66945},{"number":11,"d":0.76953},{"number":12,"d":0.91242},{"number":13,"d":0.93336},{"number":14,"d":0.95008}],"apiName":"Istanbul"},
 ];
 
 const normalise = (value?: string | null): string =>
   (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-const matchesText = (needle: string, haystack: string): boolean => {
-  if (!needle || !haystack) return false;
-  return needle === haystack || needle.includes(haystack) || haystack.includes(needle);
+const SPONSOR_PHRASES = [
+  'qatar airways',
+  'etihad airways',
+  'gulf air',
+  'singapore airlines',
+  'crypto com',
+  'msc cruises',
+  'tag heuer',
+  'louis vuitton',
+  'aramco',
+  'heineken',
+  'lenovo',
+  'pirelli',
+  'rolex',
+];
+
+const stripSponsors = (normalized: string): string => {
+  if (!normalized) return '';
+  let padded = ` ${normalized} `;
+  for (const phrase of SPONSOR_PHRASES) {
+    padded = padded.split(` ${phrase} `).join(' ');
+  }
+  return padded.trim().replace(/\s+/g, ' ');
+};
+
+const hasToken = (field: string, token: string): boolean => {
+  if (!field || !token) return false;
+  return ` ${field} `.includes(` ${token} `);
 };
 
 const CORNER_VENUE_ALIASES: Array<{ round: number; tokens: string[] }> = [
-  { round: 1, tokens: ['albert park', 'melbourne', 'australian grand prix'] },
-  { round: 2, tokens: ['shanghai', 'chinese grand prix'] },
-  { round: 3, tokens: ['suzuka', 'japanese grand prix'] },
-  { round: 4, tokens: ['miami'] },
-  { round: 5, tokens: ['montreal', 'gilles villeneuve', 'canadian grand prix'] },
-  { round: 6, tokens: ['monte carlo', 'monaco'] },
-  { round: 7, tokens: ['barcelona', 'catalunya', 'montmelo'] },
-  { round: 8, tokens: ['spielberg', 'red bull ring', 'austrian grand prix', 'styrian'] },
-  { round: 9, tokens: ['silverstone', 'british grand prix'] },
-  { round: 10, tokens: ['spa', 'francorchamps', 'belgian grand prix'] },
-  { round: 11, tokens: ['budapest', 'hungaroring', 'mogyorod', 'hungarian grand prix'] },
-  { round: 12, tokens: ['zandvoort', 'dutch grand prix'] },
+  { round: 1, tokens: ['albert park', 'melbourne', 'australian grand prix', 'australia'] },
+  { round: 2, tokens: ['shanghai', 'chinese grand prix', 'china'] },
+  { round: 3, tokens: ['suzuka', 'japanese grand prix', 'japan'] },
+  { round: 4, tokens: ['miami', 'miami gardens', 'miami grand prix'] },
+  { round: 5, tokens: ['montreal', 'gilles villeneuve', 'canadian grand prix', 'canada'] },
+  { round: 6, tokens: ['monte carlo', 'monaco', 'monaco grand prix'] },
+  { round: 7, tokens: ['barcelona', 'catalunya', 'montmelo', 'barcelona grand prix'] },
+  { round: 8, tokens: ['spielberg', 'red bull ring', 'austrian grand prix', 'styrian', 'austria'] },
+  { round: 9, tokens: ['silverstone', 'british grand prix', 'great britain'] },
+  { round: 10, tokens: ['spa', 'francorchamps', 'spa francorchamps', 'belgian grand prix', 'belgium'] },
+  { round: 11, tokens: ['budapest', 'hungaroring', 'mogyorod', 'hungarian grand prix', 'hungary'] },
+  { round: 12, tokens: ['zandvoort', 'dutch grand prix', 'netherlands'] },
   { round: 13, tokens: ['monza', 'italian grand prix'] },
-  { round: 14, tokens: ['madrid', 'madring'] },
-  { round: 15, tokens: ['baku', 'azerbaijan grand prix'] },
-  { round: 16, tokens: ['sakhir', 'bahrain'] },
-  { round: 17, tokens: ['marina bay', 'singapore'] },
+  { round: 14, tokens: ['madrid', 'madring', 'ifema', 'ifema madring', 'spanish grand prix'] },
+  { round: 15, tokens: ['baku', 'azerbaijan grand prix', 'azerbaijan'] },
+  { round: 16, tokens: ['sakhir', 'bahrain', 'bahrain grand prix'] },
+  { round: 17, tokens: ['marina bay', 'singapore', 'singapore grand prix'] },
   { round: 18, tokens: ['austin', 'cota', 'circuit of the americas', 'united states grand prix', 'texas'] },
-  { round: 19, tokens: ['mexico', 'hermanos rodriguez'] },
-  { round: 20, tokens: ['sao paulo', 'interlagos', 'jose carlos pace', 'brazilian grand prix'] },
-  { round: 21, tokens: ['las vegas', 'vegas', 'las vegas strip'] },
-  { round: 22, tokens: ['lusail', 'losail', 'qatar'] },
-  { round: 23, tokens: ['yas marina', 'yas island', 'abu dhabi'] },
-  { round: 24, tokens: ['jeddah', 'saudi'] },
+  { round: 19, tokens: ['mexico', 'mexico city', 'hermanos rodriguez', 'mexican grand prix'] },
+  { round: 20, tokens: ['sao paulo', 'interlagos', 'jose carlos pace', 'brazilian grand prix', 'brazil'] },
+  { round: 21, tokens: ['las vegas', 'vegas', 'las vegas strip', 'las vegas grand prix'] },
+  { round: 22, tokens: ['lusail', 'losail', 'qatar', 'qatar grand prix'] },
+  { round: 23, tokens: ['yas marina', 'yas island', 'abu dhabi', 'abu dhabi grand prix'] },
+  { round: 24, tokens: ['jeddah', 'saudi', 'saudi arabia', 'saudi arabian grand prix'] },
   { round: 25, tokens: ['imola', 'emilia romagna', 'enzo e dino ferrari'] },
+  { round: 26, tokens: ['portimao', 'algarve', 'autodromo internacional do algarve', 'portuguese grand prix', 'portugal'] },
+  { round: 27, tokens: ['istanbul', 'istanbul park', 'intercity istanbul park', 'turkish grand prix', 'turkey', 'turkiye'] },
 ];
 
 /**
- * Resolve the numbered corners for a circuit payload. Specific venue text
- * (location, name, aliases) wins over numeric round and circuitKey so multi-season
- * calendars and shared keys (Barcelona/Madrid key 15) resolve accurately.
+ * Resolve the numbered corners for a circuit payload. Venue identity
+ * (location, name, aliases, circuitKey, country) ALWAYS wins over legacy
+ * numeric round fallback so multi-season calendars (e.g. 2027) and shared keys
+ * (Barcelona/Madrid key 15) resolve accurately.
  */
 export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[] {
   if (!lookup) return [];
 
-  const name = normalise(lookup.name);
+  const nameRaw = normalise(lookup.name);
+  const name = stripSponsors(nameRaw) || nameRaw;
   const location = normalise(lookup.location);
   const country = normalise(lookup.country);
 
@@ -103,7 +134,7 @@ export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[
   if (location) {
     const byLocation = CIRCUIT_CORNERS.find((entry) => {
       const aliases = [normalise(entry.location), normalise(entry.apiName), normalise(entry.name)];
-      return aliases.some((alias) => matchesText(location, alias));
+      return aliases.some((alias) => alias && (location === alias || hasToken(location, alias)));
     });
     if (byLocation) return byLocation.corners;
   }
@@ -112,16 +143,16 @@ export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[
   if (name) {
     const byName = CIRCUIT_CORNERS.find((entry) => {
       const aliases = [normalise(entry.name), normalise(entry.apiName), normalise(entry.location)];
-      return aliases.some((alias) => matchesText(name, alias));
+      return aliases.some((alias) => alias && (name === alias || hasToken(name, alias)));
     });
     if (byName) return byName.corners;
   }
 
-  // 3. Venue/event aliases (check location first, then name)
+  // 3. Venue/event aliases (check location first, then sponsor-stripped name)
   for (const field of [location, name]) {
     if (!field) continue;
     const aliasMatch = CORNER_VENUE_ALIASES.find((entry) =>
-      entry.tokens.some((token) => field.includes(token)),
+      entry.tokens.some((token) => hasToken(field, token)),
     );
     if (aliasMatch) {
       const byAlias = CIRCUIT_CORNERS.find((entry) => entry.round === aliasMatch.round);
@@ -129,17 +160,8 @@ export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[
     }
   }
 
-  // 4. Round number fallback
-  if (lookup.round !== undefined && lookup.round !== null && (lookup.round as unknown) !== '') {
-    const rNum = typeof lookup.round === 'string' ? parseInt(lookup.round, 10) : lookup.round;
-    if (!isNaN(rNum)) {
-      const byRound = CIRCUIT_CORNERS.find((entry) => entry.round === rNum);
-      if (byRound) return byRound.corners;
-    }
-  }
-
-  // 5. Numeric circuit key fallback
-  if (lookup.circuitKey !== undefined && lookup.circuitKey !== null) {
+  // 4. Numeric circuit key (before legacy round fallback)
+  if (lookup.circuitKey !== undefined && lookup.circuitKey !== null && lookup.circuitKey !== '') {
     const key = Number(lookup.circuitKey);
     if (!Number.isNaN(key)) {
       const byKey = CIRCUIT_CORNERS.find((entry) => entry.circuitKey === key && entry.corners.length > 0);
@@ -147,10 +169,42 @@ export function getCircuitCorners(lookup?: CircuitLookup | null): CircuitCorner[
     }
   }
 
-  // 6. Country fallback
+  // 5. Country fallback (before legacy round fallback)
   if (country) {
-    const byCountry = CIRCUIT_CORNERS.find((entry) => matchesText(country, normalise(entry.country)));
+    if (country === 'united kingdom' || country === 'uk' || country === 'great britain') {
+      const gb = CIRCUIT_CORNERS.find((entry) => entry.round === 9);
+      if (gb) return gb.corners;
+    }
+    if (country === 'united arab emirates' || country === 'uae' || country === 'abu dhabi') {
+      const uae = CIRCUIT_CORNERS.find((entry) => entry.round === 23);
+      if (uae) return uae.corners;
+    }
+    if (country === 'turkey' || country === 'turkiye') {
+      const tr = CIRCUIT_CORNERS.find((entry) => entry.round === 27);
+      if (tr) return tr.corners;
+    }
+    if (country === 'portugal') {
+      const pt = CIRCUIT_CORNERS.find((entry) => entry.round === 26);
+      if (pt) return pt.corners;
+    }
+    if (country === 'usa' || country === 'united states') {
+      const us = CIRCUIT_CORNERS.find((entry) => entry.round === 18);
+      if (us) return us.corners;
+    }
+    const byCountry = CIRCUIT_CORNERS.find((entry) => {
+      const entryCountry = normalise(entry.country);
+      return country === entryCountry || hasToken(country, entryCountry);
+    });
     if (byCountry) return byCountry.corners;
+  }
+
+  // 6. Legacy round number fallback (last resort)
+  if (lookup.round !== undefined && lookup.round !== null && (lookup.round as unknown) !== '') {
+    const rNum = typeof lookup.round === 'string' ? parseInt(lookup.round, 10) : lookup.round;
+    if (!isNaN(rNum)) {
+      const byRound = CIRCUIT_CORNERS.find((entry) => entry.round === rNum);
+      if (byRound) return byRound.corners;
+    }
   }
 
   return [];

@@ -297,4 +297,93 @@ describe('championshipMath utilities', () => {
       expect(calc.runnerUp?.name).toBe('Driver B');
     });
   });
+
+  describe('2027 24-Round / 10-Sprint Calendar Championship Math', () => {
+    const SPRINT_ROUNDS_2027 = new Set([2, 5, 6, 7, 9, 12, 15, 19, 21, 23]);
+
+    const build2027Calendar = (completedCount: number) =>
+      Array.from({ length: 24 }, (_, idx) => {
+        const round = idx + 1;
+        return {
+          round,
+          name: `2027 Round ${round} GP`,
+          status: round <= completedCount ? 'Finished' : 'Upcoming',
+          is_sprint: SPRINT_ROUNDS_2027.has(round),
+        };
+      });
+
+    it('counts all 10 Sprint weekends across a full 24-round 2027 season with no fastest-lap bonus', () => {
+      const fullSeason = build2027Calendar(0);
+      const remaining = getSeasonRemainingRaces(fullSeason);
+
+      expect(remaining.totalRaces).toBe(24);
+      expect(remaining.completedRaces).toBe(0);
+      expect(remaining.remainingRaces).toBe(24);
+      expect(remaining.remainingSprints).toBe(10);
+
+      // 24 * 25 GP + 10 * 8 Sprint = 680 max driver pts (33 pts per Sprint weekend, 25 per GP)
+      expect(calculateMaxRemainingPoints(24, 10, false)).toBe(680);
+      // 24 * 43 GP + 10 * 15 Sprint = 1182 max constructor pts (58 pts per Sprint weekend, 43 per GP)
+      expect(calculateMaxRemainingPoints(24, 10, true)).toBe(1182);
+    });
+
+    it('evaluates WDC and WCC clinching accurately across a 24-round / 10-Sprint 2027 season', () => {
+      // After Round 14: 10 GPs + 4 Sprints remaining (R15, R19, R21, R23) -> 282 max driver pts
+      const afterRound14 = build2027Calendar(14);
+      const rem14 = getSeasonRemainingRaces(afterRound14);
+      expect(rem14.totalRaces).toBe(24);
+      expect(rem14.completedRaces).toBe(14);
+      expect(rem14.remainingRaces).toBe(10);
+      expect(rem14.remainingSprints).toBe(4);
+
+      const wdcUnclinched = evaluateChampionship(
+        [
+          { name: 'Andrea Kimi Antonelli', points: 360, wins: 8, team: 'Mercedes' },
+          { name: 'Lando Norris', points: 95, wins: 3, team: 'McLaren' },
+        ],
+        { races: afterRound14 },
+      );
+      expect(wdcUnclinched.remainingRaces).toBe(10);
+      expect(wdcUnclinched.remainingSprints).toBe(4);
+      expect(wdcUnclinched.maxPointsPerRace).toBe(25);
+      expect(wdcUnclinched.maxPointsPerSprint).toBe(8);
+      expect(wdcUnclinched.maxRemainingPoints).toBe(282);
+      // Gap is 265: > 250 (GP-only ceiling) but < 282 (with 4 Sprints) -> NOT clinched
+      expect(wdcUnclinched.gap).toBe(265);
+      expect(wdcUnclinched.isClinched).toBe(false);
+      // Rival can still tie/pass wins (3 + 10 = 13 >= 8), so leader needs 282 - 265 + 1 = 18 pts
+      expect(wdcUnclinched.magicNumber).toBe(18);
+
+      // After Round 18: 6 GPs + 3 Sprints remaining (R19, R21, R23) -> 174 max driver pts
+      const lateSeason = build2027Calendar(18);
+      const wdcClinched = evaluateChampionship(
+        [
+          { name: 'Andrea Kimi Antonelli', points: 455, wins: 11, team: 'Mercedes' },
+          { name: 'Lando Norris', points: 280, wins: 4, team: 'McLaren' },
+        ],
+        { races: lateSeason },
+      );
+      expect(wdcClinched.remainingRaces).toBe(6);
+      expect(wdcClinched.remainingSprints).toBe(3);
+      expect(wdcClinched.maxRemainingPoints).toBe(174);
+      // Gap is 175 > 174 -> mathematically clinched!
+      expect(wdcClinched.gap).toBe(175);
+      expect(wdcClinched.isClinched).toBe(true);
+      expect(wdcClinched.champion?.name).toBe('Andrea Kimi Antonelli');
+      expect(wdcClinched.magicNumber).toBe(0);
+
+      // WCC with 6 GPs + 3 Sprints remaining -> 6 * 43 + 3 * 15 = 303 max constructor pts
+      const wccClinched = evaluateChampionship(
+        [
+          { name: 'Mercedes', points: 790, wins: 13 },
+          { name: 'McLaren', points: 486, wins: 4 },
+        ],
+        { races: lateSeason, isConstructor: true },
+      );
+      expect(wccClinched.maxRemainingPoints).toBe(303);
+      expect(wccClinched.gap).toBe(304);
+      expect(wccClinched.isClinched).toBe(true);
+      expect(wccClinched.champion?.name).toBe('Mercedes');
+    });
+  });
 });

@@ -27,8 +27,9 @@ Use `openf1_status()` for the connection detail that `/health` can surface.
 
 from __future__ import annotations
 
-import json
 import atexit
+from datetime import datetime, timezone
+import json
 import logging
 import threading
 import time
@@ -485,10 +486,10 @@ def get_location(
 def openf1_status() -> dict[str, Any]:
     """Connection probe for the /health endpoint.
 
-    Deliberately uses ONE request. An earlier version probed several
-    endpoints, which tripped OpenF1's 3/sec limit and made /health flaky.
-    When the live-session paywall is cached, the probe is skipped entirely so
-    /health stays fast and the logs stay quiet.
+    Probes the current UTC season year with a single fallback to the previous
+    season if the current season is empty or unpublished (pre-season). When the
+    live-session paywall is cached, the probe is skipped entirely so /health
+    stays fast and the logs stay quiet.
     """
     if paywall_active():
         return {
@@ -497,9 +498,14 @@ def openf1_status() -> dict[str, Any]:
             "paywalled": True,
             "detail": paywall_detail(),
         }
-    sessions = get_sessions(2026)
+    current_year = datetime.now(timezone.utc).year
+    sessions = get_sessions(current_year)
+    if not sessions and not paywall_active():
+        fallback_sessions = get_sessions(current_year - 1)
+        if fallback_sessions is not None:
+            sessions = fallback_sessions
     return {
-        "connected": sessions is not None,
+        "connected": (sessions is not None) and not paywall_active(),
         "base_url": BASE_URL,
         "paywalled": paywall_active(),
     }

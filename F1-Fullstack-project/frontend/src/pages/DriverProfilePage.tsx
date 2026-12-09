@@ -41,12 +41,13 @@ import {
   AreaChart,
   Area,
 } from 'recharts';
+import { fetchChampionship, fetchDriverProfile } from '../services/api';
 import {
-  fetchChampionship,
-  fetchDriverProfile,
-  type ChampionshipPayload,
-  type DriverProfilePayload,
-} from '../services/api';
+  fetchChampionshipWithFallback,
+  fetchDriverProfileWithFallback,
+  type ChampionshipWithFallback,
+  type DriverProfileWithFallback,
+} from '../utils/seasonFallback';
 import IncidentBreakdownModal from '../components/ui/IncidentBreakdownModal';
 import { formatPoints, toNumber } from '../utils/data';
 import { incidentBreakdownLabel, incidentTooltip } from '../utils/incidents';
@@ -128,23 +129,27 @@ const DriverProfilePage = () => {
   const { id } = useParams();
   const currentYear = new Date().getFullYear();
 
-  const { data: profile, isLoading: loading, error } = useQuery<DriverProfilePayload | null>({
+  const { data: profile, isLoading: loading, error } = useQuery<DriverProfileWithFallback | null>({
     queryKey: ['driverProfile', currentYear, id],
-    queryFn: ({ signal }) => fetchDriverProfile(currentYear, id as string, signal),
+    queryFn: ({ signal }) =>
+      fetchDriverProfileWithFallback(currentYear, id as string, signal, fetchDriverProfile),
     enabled: !!id,
   });
 
-  const { data: championship } = useQuery<ChampionshipPayload | null>({
+  const { data: championship } = useQuery<ChampionshipWithFallback | null>({
     queryKey: ['championship', currentYear],
     queryFn: async ({ signal }) => {
       try {
-        return await fetchChampionship(currentYear, signal);
+        return await fetchChampionshipWithFallback(currentYear, signal, fetchChampionship);
       } catch {
         return null;
       }
     },
     staleTime: 5 * 60 * 1000,
   });
+
+  const activeYear = profile?.year ?? championship?.year ?? currentYear;
+  const isFallbackSeason = Boolean(profile?.isFallbackSeason || championship?.isFallbackSeason);
 
   const [incidentModal, setIncidentModal] = useState<'dnf' | 'dns' | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -224,14 +229,14 @@ const DriverProfilePage = () => {
     {
       label: 'Championship',
       value: formatOrdinal(profile.position),
-      sub: `${currentYear} season`,
+      sub: `${activeYear} season`,
       icon: <Trophy size={13} className="text-neutral-400" aria-hidden="true" />,
       accent: profile.position === 1 ? 'text-amber-300' : 'text-chalk',
     },
     {
       label: 'Points',
       value: formatPoints(profile.points),
-      sub: completedRounds > 0 ? `after ${completedRounds} rounds` : `${currentYear} total`,
+      sub: completedRounds > 0 ? `after ${completedRounds} rounds` : `${activeYear} total`,
       icon: <Award size={13} className="text-neutral-400" aria-hidden="true" />,
       accent: 'text-chalk',
     },
@@ -320,7 +325,7 @@ const DriverProfilePage = () => {
           .slice(0, 40) || 'Driver';
       const link = document.createElement('a');
       link.href = canvas.toDataURL('image/png');
-      link.download = `ANALYZIZ_${safeSlug}_${currentYear}.png`;
+      link.download = `ANALYZIZ_${safeSlug}_${activeYear}.png`;
       link.click();
     } catch (err: unknown) {
       console.error('Driver card export failed', err);
@@ -350,6 +355,11 @@ const DriverProfilePage = () => {
             </Link>
             <span aria-hidden="true">›</span>
             <span className="text-chalk font-bold">{profile.name}</span>
+            {isFallbackSeason && (
+              <span className="ml-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs bg-amber-500/15 border border-amber-400/35 text-amber-300">
+                {currentYear} Pre-Season · {activeYear} Final
+              </span>
+            )}
           </nav>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -543,7 +553,7 @@ const DriverProfilePage = () => {
                 </div>
                 <div className="bg-[#08090b] px-4 py-3">
                   <div className="text-[11px] font-medium text-neutral-400 mb-1">
-                    World titles · through {currentYear - 1}
+                    World titles
                   </div>
                   <div className="text-sm font-bold text-chalk tabular-nums">{bio?.worldTitles ?? '-'}</div>
                 </div>
@@ -553,7 +563,7 @@ const DriverProfilePage = () => {
             <div className="mt-5 space-y-2 text-sm text-neutral-300 leading-relaxed">
               <p>
                 {profile.name} drives for <strong className="text-chalk">{profile.team}</strong> in the{' '}
-                {currentYear} Formula 1 season, {formatOrdinal(profile.position)} in the championship on{' '}
+                {activeYear} Formula 1 season, {formatOrdinal(profile.position)} in the championship on{' '}
                 <strong className="text-chalk">{formatPoints(profile.points)}</strong> points.
               </p>
               <p>
@@ -617,12 +627,12 @@ const DriverProfilePage = () => {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
           {/* Left Column (8 cols): Results Table + Points Progression */}
           <div className="xl:col-span-8 flex flex-col gap-6">
-            {/* 2026 Results Table */}
+            {/* Season Results Table */}
             <section className="pit-panel rounded-xs overflow-hidden">
               <div className="px-5 h-13 border-b border-white/10 flex items-center justify-between">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
                   <Flag size={18} className="text-red-500" aria-hidden="true" />
-                  {currentYear} results
+                  {activeYear} results
                 </h2>
                 <span className="text-xs text-neutral-400 font-mono tabular-nums">
                   {progression.length} Races Completed
@@ -662,7 +672,7 @@ const DriverProfilePage = () => {
                           </td>
                           <td className="py-2.5 px-4">
                             <Link
-                              to={`/race/${currentYear}/${row.round}`}
+                              to={`/race/${activeYear}/${row.round}`}
                               className="inline-flex items-center gap-2.5 font-bold text-chalk hover:text-red-400 transition-colors"
                             >
                               {gpFlagCode && (
@@ -958,7 +968,7 @@ const DriverProfilePage = () => {
             kind={incidentModal}
             incidents={incidentModal === 'dnf' ? dnfDetails : dnsDetails}
             onClose={() => setIncidentModal(null)}
-            year={currentYear}
+            year={activeYear}
           />
         )}
       </div>

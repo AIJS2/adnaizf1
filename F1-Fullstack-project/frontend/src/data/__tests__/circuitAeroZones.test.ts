@@ -28,9 +28,9 @@ function angleDiffRad(a: number, b: number): number {
   return Math.abs(((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
 }
 
-describe('2026 Active Aero Straight Mode Zones across all 25 canonical circuits', () => {
+describe('Active Aero Straight Mode Zones across all 27 canonical circuits', () => {
   it('verifies every canonical circuit has straight, chord-free, collision-free Aero zones', () => {
-    expect(CANONICAL_CIRCUITS).toHaveLength(25);
+    expect(CANONICAL_CIRCUITS).toHaveLength(27);
 
     for (const geom of CANONICAL_CIRCUITS) {
       const { maxDim, flipY } = getBounds(geom.points);

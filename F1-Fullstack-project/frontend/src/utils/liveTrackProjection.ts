@@ -67,15 +67,39 @@ export function parseGapToSeconds(
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function isActiveTrackCar(line: LiveTimingLine): boolean {
-  if (line.retired) return false;
+const OUT_STATUS_TOKENS = new Set(['OUT', 'RET', 'STOP', 'DNF', 'DNS', 'DSQ']);
+
+/**
+ * Returns true when a driver is retired or knocked out (Q1/Q2 eliminated)
+ * and therefore should not be rendered on the live circuit map.
+ */
+export function isExcludedFromTrackMap(line: LiveTimingLine): boolean {
+  if (line.retired === true || line.knocked_out === true) return true;
   const status = (line.status || '').trim().toUpperCase();
-  return status !== 'PIT' && status !== 'PIT OUT' && status !== 'OUT' && status !== 'KO';
+  if (status === 'KO') return true;
+  const gap = (line.gap || '').trim().toUpperCase();
+  const lap = (line.lastLap || line.last_lap || '').trim().toUpperCase();
+  if (status === 'OUT' && (OUT_STATUS_TOKENS.has(gap) || OUT_STATUS_TOKENS.has(lap) || gap === '' || gap === '-')) {
+    return true;
+  }
+  return false;
+}
+
+/** Returns true when an eligible driver is currently parked/stopped in pit lane. */
+export function isPitLaneCar(line: LiveTimingLine): boolean {
+  if (isExcludedFromTrackMap(line)) return false;
+  return (line.status || '').trim().toUpperCase() === 'PIT';
+}
+
+/** Returns true when a driver is actively circulating on track (`TRACK` or `PIT OUT`). */
+export function isOnTrackCar(line: LiveTimingLine): boolean {
+  return !isExcludedFromTrackMap(line) && !isPitLaneCar(line);
 }
 
 /**
  * Estimates the current representative lap duration (in seconds) from live
- * timing rows and track flag status. Returns `0` when cars are stopped (RED/FINISH).
+ * timing rows and track flag status. Returns `0` when cars are stopped
+ * (RED/FINISH) or when zero cars are currently on track.
  */
 export function estimateLiveLapSeconds(
   lines: LiveTimingLine[],
@@ -90,7 +114,15 @@ export function estimateLiveLapSeconds(
     return 0;
   }
 
-  const activeSample = lines.filter(isActiveTrackCar).slice(0, 6);
+  const onTrackCars = lines.filter(isOnTrackCar);
+  if (onTrackCars.length === 0) {
+    return 0;
+  }
+
+  const flyingSample = onTrackCars.filter(
+    (line) => (line.status || '').trim().toUpperCase() !== 'PIT OUT',
+  );
+  const activeSample = (flyingSample.length > 0 ? flyingSample : onTrackCars).slice(0, 6);
   const lastLaps = activeSample
     .map((line) => parseLapTimeToSeconds(line.lastLap || line.last_lap))
     .filter((val): val is number => val !== null);
@@ -124,11 +156,12 @@ export function estimateLiveLapSeconds(
 
 /**
  * Detects when the live feed lacks real GPS coordinates (SignalR `Position.z`)
- * and therefore pins the leader at `progress = 0`.
+ * and therefore pins the on-track leader at `progress = 0`.
  */
 export function isGapFallbackMode(lines: LiveTimingLine[]): boolean {
-  if (lines.length === 0) return false;
-  const p0 = lines[0].progress;
+  const onTrack = lines.filter(isOnTrackCar);
+  if (onTrack.length === 0) return false;
+  const p0 = onTrack[0].progress;
   return typeof p0 !== 'number' || !Number.isFinite(p0) || Math.abs(p0) < 0.0005;
 }
 
@@ -139,7 +172,9 @@ export function wrapProgress(value: number): number {
 
 /**
  * Projects every active car onto `[0, 1)` along the forward racing direction
- * using `leaderPhase` and live gap seconds behind the leader.
+ * using `leaderPhase` and live gap seconds behind the on-track leader.
+ * Knocked-out / retired cars are skipped; `PIT` cars (including P1) remain
+ * stationary in the pit lane.
  */
 export function computeProjectedCarProgress(
   lines: LiveTimingLine[],
@@ -151,15 +186,15 @@ export function computeProjectedCarProgress(
   const effectiveLapSec = estLapSeconds > 0 ? estLapSeconds : 94;
   let runningGapSec = 0;
   let pitIndex = 0;
+  let assignedTrackLeader = false;
+  let leaderGapOffset = 0;
 
-  lines.forEach((line, index) => {
-    if (index === 0) {
-      result.set(line.driver, wrapProgress(leaderPhase));
+  lines.forEach((line) => {
+    if (isExcludedFromTrackMap(line)) {
       return;
     }
 
-    const statusUpper = (line.status || '').trim().toUpperCase();
-    if (statusUpper === 'PIT') {
+    if (isPitLaneCar(line)) {
       result.set(line.driver, wrapProgress(0.985 - pitIndex * 0.007));
       pitIndex += 1;
       return;
@@ -171,9 +206,23 @@ export function computeProjectedCarProgress(
         ? smoothed
         : parseGapToSeconds(line.gap, line.gap_seconds);
 
+    if (!assignedTrackLeader) {
+      assignedTrackLeader = true;
+      leaderGapOffset =
+        String(line.position) === '1'
+          ? 0
+          : gapSec !== null
+            ? gapSec
+            : 0;
+      runningGapSec = 0;
+      result.set(line.driver, wrapProgress(leaderPhase));
+      return;
+    }
+
     if (gapSec !== null) {
-      runningGapSec = gapSec;
-      result.set(line.driver, wrapProgress(leaderPhase - gapSec / effectiveLapSec));
+      const relativeGap = Math.max(0, gapSec - leaderGapOffset);
+      runningGapSec = relativeGap;
+      result.set(line.driver, wrapProgress(leaderPhase - relativeGap / effectiveLapSec));
       return;
     }
 

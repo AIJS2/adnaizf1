@@ -499,7 +499,7 @@ function DashboardPage() {
                           type="button"
                           role="tab"
                           aria-selected={isActive}
-                          title={mode === 'Aero' ? '2026 Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
+                          title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                           onClick={() => setDashTrackMode(mode)}
                           className={`min-h-7 px-3 py-1 rounded-xs text-[10px] font-mono font-bold uppercase tracking-wider text-center whitespace-nowrap transition-colors cursor-pointer ${
                             isActive

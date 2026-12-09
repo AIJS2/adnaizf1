@@ -30,7 +30,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { fetchTeamProfile } from '../services/api';
-import type { TeamProfilePayload } from '../services/api';
+import {
+  fetchTeamProfileWithFallback,
+  type TeamProfileWithFallback,
+} from '../utils/seasonFallback';
 import IncidentBreakdownModal from '../components/ui/IncidentBreakdownModal';
 import { formatPoints } from '../utils/data';
 import { incidentBreakdownLabel } from '../utils/incidents';
@@ -50,13 +53,16 @@ const TeamProfilePage = () => {
   const { id } = useParams();
   const currentYear = new Date().getFullYear();
 
-  const { data, isLoading: loading, error } = useQuery<TeamProfilePayload>({
+  const { data, isLoading: loading, error } = useQuery<TeamProfileWithFallback>({
     queryKey: ['teamProfile', currentYear, id],
-    queryFn: ({ signal }) => fetchTeamProfile(currentYear, id as string, signal),
+    queryFn: ({ signal }) =>
+      fetchTeamProfileWithFallback(currentYear, id as string, signal, fetchTeamProfile),
     enabled: !!id,
   });
 
   const profile = data ?? null;
+  const activeYear = profile?.year ?? currentYear;
+  const isFallbackSeason = Boolean(profile?.isFallbackSeason);
   useDocumentTitle(profile?.name ? `${profile.name} · Constructor Profile` : 'Constructor Profile');
 
   const [incidentModal, setIncidentModal] = useState<'dnf' | 'dns' | null>(null);
@@ -154,9 +160,14 @@ const TeamProfilePage = () => {
           </Link>
           <span aria-hidden="true">›</span>
           <span className="text-chalk font-bold">{profile.name}</span>
+          {isFallbackSeason && (
+            <span className="ml-1 px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs bg-amber-500/15 border border-amber-400/35 text-amber-300">
+              {currentYear} Pre-Season · {activeYear} Final
+            </span>
+          )}
         </nav>
 
-        {/* Split Hero with 2026 Car Showcase */}
+        {/* Split Hero with Car Showcase */}
         <section
           className="pit-panel rounded-xs border-l-2 p-6 sm:p-8 relative overflow-hidden"
           style={{ borderLeftColor: teamColor }}
@@ -174,7 +185,7 @@ const TeamProfilePage = () => {
                   />
                 )}
                 <div className="h-6 w-px bg-white/15" aria-hidden="true" />
-                <span className="pit-kicker text-neutral-400">Constructor · {currentYear}</span>
+                <span className="pit-kicker text-neutral-400">Constructor · {activeYear}</span>
               </div>
 
               <h1 className="text-4xl sm:text-6xl font-black italic font-display tracking-tight text-chalk pr-2">
@@ -193,7 +204,7 @@ const TeamProfilePage = () => {
                   P{profile.position ?? '-'} · {formatPoints(profile.points)} Points
                 </span>
                 <span className="inline-flex h-8 items-center px-3 bg-[#08090b] text-neutral-300 text-xs font-mono font-bold rounded-xs border border-white/15">
-                  {currentYear} FIA F1 World Championship
+                  {activeYear} FIA F1 World Championship
                 </span>
               </div>
             </div>
@@ -451,7 +462,7 @@ const TeamProfilePage = () => {
                         </td>
                         <td className="py-2.5 px-4 font-bold text-chalk">
                           <Link
-                            to={`/race/${currentYear}/${row.round}`}
+                            to={`/race/${activeYear}/${row.round}`}
                             className="inline-flex items-center gap-2.5 hover:text-red-400 transition-colors"
                           >
                             {gpFlagCode && (
@@ -483,7 +494,7 @@ const TeamProfilePage = () => {
             kind={incidentModal}
             incidents={incidentModal === 'dnf' ? dnfDetails : dnsDetails}
             onClose={() => setIncidentModal(null)}
-            year={currentYear}
+            year={activeYear}
             showDriver
           />
         )}

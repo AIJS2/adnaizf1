@@ -1,6 +1,6 @@
 // src/data/teamData.ts
 // ─────────────────────────────────────────────────────────────
-// SINGLE SOURCE OF TRUTH untuk logo & warna semua tim F1 musim 2026.
+// SINGLE SOURCE OF TRUTH untuk logo & warna semua tim F1.
 // ─────────────────────────────────────────────────────────────
 
 import alpineLogo      from '../assets/logos/alpine.svg';
@@ -94,7 +94,7 @@ export const teamLogos: Record<string, string> = new Proxy(baseTeamLogos, {
   },
 });
 
-export const TEAM_COLORS_2026: Record<string, string> = {
+export const TEAM_COLORS: Record<string, string> = {
   // Ferrari
   "ferrari": "#E8002D",
   "scuderia ferrari": "#E8002D",
@@ -137,12 +137,17 @@ export const TEAM_COLORS_2026: Record<string, string> = {
   // Haas F1 Team
   "haas f1 team": "#B6BABD",
   "haas": "#B6BABD",
+  "haas ferrari": "#B6BABD",
   "moneygram haas f1 team": "#B6BABD",
+  "tgr haas f1 team": "#B6BABD",
   // Cadillac F1 Team
   "cadillac": "#D4AF37",
   "cadillac f1 team": "#D4AF37",
   "andretti cadillac": "#D4AF37",
 };
+
+/** Backward-compatible alias for season-agnostic TEAM_COLORS. */
+export const TEAM_COLORS_2026: Record<string, string> = TEAM_COLORS;
 
 export interface DriverColorConfig {
   primary: string;
@@ -151,7 +156,7 @@ export interface DriverColorConfig {
   isTeammate2?: boolean;
 }
 
-export const DRIVER_TEAM_COLORS_2026: Record<string, DriverColorConfig> = {
+export const DRIVER_TEAM_COLORS: Record<string, DriverColorConfig> = {
   // Ferrari
   LEC: { primary: "#E8002D", secondary: "#FF5C77", team: "Ferrari" },
   HAM: { primary: "#E8002D", secondary: "#FF5C77", team: "Ferrari", isTeammate2: true },
@@ -179,19 +184,22 @@ export const DRIVER_TEAM_COLORS_2026: Record<string, DriverColorConfig> = {
   // Audi
   HUL: { primary: "#00E701", secondary: "#69FF69", team: "Audi" },
   BOR: { primary: "#00E701", secondary: "#69FF69", team: "Audi", isTeammate2: true },
-  // Haas F1 Team
-  OCO: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team" },
-  BEA: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
+  // Haas F1 Team (2027 lineup: BEA & CAM; OCO kept for 2026 archive)
+  BEA: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team" },
   CAM: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
+  OCO: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
   HIR: { primary: "#B6BABD", secondary: "#E5E7EB", team: "Haas F1 Team", isTeammate2: true },
   // Cadillac
   PER: { primary: "#D4AF37", secondary: "#FACC15", team: "Cadillac" },
   BOT: { primary: "#D4AF37", secondary: "#FACC15", team: "Cadillac", isTeammate2: true },
-  // Other / reserves / potential entries
+  // Other / reserves / archive entries
   TSU: { primary: "#6692FF", secondary: "#A3BFFA", team: "Racing Bulls" },
   SAR: { primary: "#64C4FF", secondary: "#38BDF8", team: "Williams" },
   ZHO: { primary: "#00E701", secondary: "#69FF69", team: "Audi" },
 };
+
+/** Backward-compatible alias for season-agnostic DRIVER_TEAM_COLORS. */
+export const DRIVER_TEAM_COLORS_2026: Record<string, DriverColorConfig> = DRIVER_TEAM_COLORS;
 
 const baseTeamColorsRecord: Record<string, string> = {
   "Red Bull Racing": "#3671C6",
@@ -223,19 +231,19 @@ export function getTeamColor(teamName?: string | null): string {
   if (!teamName || typeof teamName !== 'string') return '#888888';
   const clean = teamName.trim().toLowerCase();
   if (!clean) return '#888888';
-  if (clean in TEAM_COLORS_2026) return TEAM_COLORS_2026[clean];
+  if (clean in TEAM_COLORS) return TEAM_COLORS[clean];
 
-  if (clean.includes('ferrari') && !clean.includes('haas')) return TEAM_COLORS_2026['ferrari'];
-  if (clean.includes('mclaren')) return TEAM_COLORS_2026['mclaren'];
-  if (clean.includes('red bull') || clean.includes('redbull')) return TEAM_COLORS_2026['red bull racing'];
-  if (clean.includes('mercedes')) return TEAM_COLORS_2026['mercedes'];
-  if (clean.includes('aston')) return TEAM_COLORS_2026['aston martin'];
-  if (clean.includes('alpine')) return TEAM_COLORS_2026['alpine'];
-  if (clean.includes('williams')) return TEAM_COLORS_2026['williams'];
-  if (clean.includes('racing bulls') || clean.includes('vcarb') || /\brb\b/.test(clean)) return TEAM_COLORS_2026['racing bulls'];
-  if (clean.includes('audi') || clean.includes('sauber')) return TEAM_COLORS_2026['audi'];
-  if (clean.includes('haas')) return TEAM_COLORS_2026['haas'];
-  if (clean.includes('cadillac') || clean.includes('andretti')) return TEAM_COLORS_2026['cadillac'];
+  if (clean.includes('ferrari') && !clean.includes('haas')) return TEAM_COLORS['ferrari'];
+  if (clean.includes('mclaren')) return TEAM_COLORS['mclaren'];
+  if (clean.includes('red bull') || clean.includes('redbull')) return TEAM_COLORS['red bull racing'];
+  if (clean.includes('mercedes')) return TEAM_COLORS['mercedes'];
+  if (clean.includes('aston')) return TEAM_COLORS['aston martin'];
+  if (clean.includes('alpine')) return TEAM_COLORS['alpine'];
+  if (clean.includes('williams')) return TEAM_COLORS['williams'];
+  if (clean.includes('racing bulls') || clean.includes('vcarb') || /\brb\b/.test(clean)) return TEAM_COLORS['racing bulls'];
+  if (clean.includes('audi') || clean.includes('sauber')) return TEAM_COLORS['audi'];
+  if (clean.includes('haas')) return TEAM_COLORS['haas'];
+  if (clean.includes('cadillac') || clean.includes('andretti')) return TEAM_COLORS['cadillac'];
 
   return '#888888';
 }
@@ -259,7 +267,7 @@ export function getDriverColor(
 ): string {
   const resolved = resolveDriverCode(driverCode);
   if (resolved) {
-    const config = DRIVER_TEAM_COLORS_2026[resolved];
+    const config = DRIVER_TEAM_COLORS[resolved];
     if (config) {
       return useSecondary ? config.secondary : config.primary;
     }
@@ -290,10 +298,12 @@ const DRIVER_NAME_TO_CODE: Record<string, string> = {
   'alexander albon': 'ALB',
   'alex albon': 'ALB',
   'carlos sainz': 'SAI',
+  'carlos sainz jr': 'SAI',
   'liam lawson': 'LAW',
   'arvid lindblad': 'LIN',
   'yuki tsunoda': 'TSU',
   'oliver bearman': 'BEA',
+  'ollie bearman': 'BEA',
   'rafael camara': 'CAM',
   'esteban ocon': 'OCO',
   'ryo hirakawa': 'HIR',
@@ -319,7 +329,7 @@ function foldAssetLookup(value?: string | null): string {
 export function resolveDriverCode(codeOrName?: string | null): string | null {
   if (!codeOrName || typeof codeOrName !== 'string') return null;
   const upper = codeOrName.trim().toUpperCase();
-  if (upper in DRIVER_TEAM_COLORS_2026 || KNOWN_DRIVER_PORTRAIT_CODES.has(upper)) {
+  if (upper in DRIVER_TEAM_COLORS || KNOWN_DRIVER_PORTRAIT_CODES.has(upper)) {
     return upper;
   }
   const normalized = foldAssetLookup(codeOrName);
@@ -337,7 +347,7 @@ const POSE_DIRECTORY_MAP: Record<DriverPortraitPose, string> = {
 };
 
 /**
- * Local public URL for a driver's 2026 official WebP portrait in the requested pose,
+ * Local public URL for a driver's official WebP portrait in the requested pose,
  * defaulting to `'right'` (`/assets/drivers/{CODE}.webp`), or null when unknown.
  */
 export function getDriverPortraitUrl(
@@ -373,7 +383,7 @@ export function resolveTeamAssetKey(teamName?: string | null): string | null {
 }
 
 /**
- * Local public URL for a constructor's 2026 F1 car side-profile WebP render, or null.
+ * Local public URL for a constructor's F1 car side-profile WebP render, or null.
  */
 export function getTeamCarUrl(teamName?: string | null): string | null {
   const key = resolveTeamAssetKey(teamName);
@@ -388,10 +398,10 @@ export const teamColors: Record<string, string> = new Proxy(baseTeamColorsRecord
     if (prop in target) return target[prop];
     const clean = prop.trim().toLowerCase();
     if (!clean) return '#888888';
-    if (clean in TEAM_COLORS_2026) return TEAM_COLORS_2026[clean];
+    if (clean in TEAM_COLORS) return TEAM_COLORS[clean];
     const driverUpper = prop.trim().toUpperCase();
-    if (driverUpper in DRIVER_TEAM_COLORS_2026) {
-      return DRIVER_TEAM_COLORS_2026[driverUpper].primary;
+    if (driverUpper in DRIVER_TEAM_COLORS) {
+      return DRIVER_TEAM_COLORS[driverUpper].primary;
     }
     const derived = getTeamColor(clean);
     if (derived !== '#888888') return derived;

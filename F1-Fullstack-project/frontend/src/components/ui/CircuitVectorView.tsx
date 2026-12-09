@@ -178,7 +178,7 @@ export function CircuitVectorView({
     };
   }, [geom, geomMetrics]);
 
-  // Active Aero straight-line zones for Aero mode (2026 Active Aero Straight Mode)
+  // Active Aero straight-line zones for Aero mode (Active Aero Straight Mode)
   const activeAeroZones = useMemo(() => {
     if (!geom || !geomMetrics) return [];
     return computeAeroZoneRenderData(
@@ -353,7 +353,7 @@ export function CircuitVectorView({
               {/* Glowing Active Aero straights */}
               {activeAeroZones.map((z, idx) => (
                 <g key={idx}>
-                  <title>{`${z.label}: ${z.name} (2026 Straight Mode)`}</title>
+                  <title>{`${z.label}: ${z.name} — Active Aero (Straight Mode)`}</title>
                   <polyline
                     points={z.polyline}
                     fill="none"
@@ -474,8 +474,8 @@ export function CircuitVectorView({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
             <span className="font-mono font-bold text-emerald-300 uppercase tracking-wider">Straight Mode</span>
             <span className="text-neutral-400" aria-hidden="true">·</span>
-            <span className="hidden sm:inline">2026 Active Aero (low-drag wings on designated straights)</span>
-            <span className="sm:hidden">2026 Active Aero</span>
+            <span className="hidden sm:inline">Active Aero (low-drag wings on designated straights)</span>
+            <span className="sm:hidden">Active Aero</span>
           </div>
         )}
 

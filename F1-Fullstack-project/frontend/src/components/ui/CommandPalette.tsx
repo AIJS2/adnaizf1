@@ -67,7 +67,7 @@ const defaultSearchItems: SearchItem[] = [
     id: 'page-drivers',
     type: 'Pages',
     title: 'F1 Drivers Grid',
-    subtitle: 'Official 2026 driver portraits, race numbers & career bios',
+    subtitle: `Official ${year} driver portraits, race numbers & career bios`,
     link: '/drivers',
     icon: User,
     keywords: ['drivers', 'roster', 'grid', 'portraits', 'pembalap', 'foto']
@@ -76,7 +76,7 @@ const defaultSearchItems: SearchItem[] = [
     id: 'page-teams',
     type: 'Pages',
     title: 'F1 Teams & Cars',
-    subtitle: '2026 constructor liveries, F1 car renders & driver lineups',
+    subtitle: `${year} constructor liveries, F1 car renders & driver lineups`,
     link: '/teams',
     icon: Factory,
     keywords: ['teams', 'constructors', 'konstruktor', 'cars', 'liveries', 'tim', 'mobil']

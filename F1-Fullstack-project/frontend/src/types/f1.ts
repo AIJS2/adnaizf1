@@ -187,6 +187,8 @@ export type LiveTimingStatus = 'live' | 'no_session' | 'unavailable_subscription
 export interface LiveTimingData {
   lines: LiveTimingLine[];
   trackStatus: string;
+  yellow_sectors?: number[];
+  double_yellow_sectors?: number[];
   weather: LiveTimingWeather;
   messages: LiveTimingMessage[];
   radio?: LiveTimingRadioItem[];
@@ -194,6 +196,9 @@ export interface LiveTimingData {
   reason?: string;
   isLiveSession?: boolean;
   session_state?: LiveTimingSessionState | string;
+  session_paused?: boolean;
+  pause_reason?: string | null;
+  pause_detail?: string | null;
   session_title?: string;
   session_status?: string;
   archive_status?: string;

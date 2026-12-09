@@ -1,9 +1,14 @@
+from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
 import sqlite3
 import tempfile
 from typing import Any, Dict, List, Optional
+
+
+def _default_year() -> int:
+    return datetime.now(timezone.utc).year
 
 
 def _is_allowed_db_path(db_path: Path, backend_dir: Path) -> bool:
@@ -53,7 +58,8 @@ def get_sqlite_conn() -> Optional[sqlite3.Connection]:
         return None
 
 
-def get_driver_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
+def get_driver_standings_from_db(year: Optional[int] = None) -> List[Dict[str, Any]]:
+    target_year = _default_year() if year is None else year
     conn = get_sqlite_conn()
     if not conn:
         return []
@@ -84,7 +90,7 @@ def get_driver_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
             WHERE s.year = ? AND s.type = 'DRIVER'
             ORDER BY s.position ASC
         """,
-            (year,),
+            (target_year,),
         )
         rows = cursor.fetchall()
 
@@ -117,7 +123,8 @@ def get_driver_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
         conn.close()
 
 
-def get_constructor_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
+def get_constructor_standings_from_db(year: Optional[int] = None) -> List[Dict[str, Any]]:
+    target_year = _default_year() if year is None else year
     conn = get_sqlite_conn()
     if not conn:
         return []
@@ -144,7 +151,7 @@ def get_constructor_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
             WHERE s.year = ? AND s.type = 'CONSTRUCTOR'
             ORDER BY s.position ASC
         """,
-            (year,),
+            (target_year,),
         )
         rows = cursor.fetchall()
 
@@ -174,13 +181,14 @@ def get_constructor_standings_from_db(year: int = 2026) -> List[Dict[str, Any]]:
         conn.close()
 
 
-def get_championship_from_db(year: int = 2026) -> Optional[Dict[str, Any]]:
-    drivers = get_driver_standings_from_db(year)
-    teams = get_constructor_standings_from_db(year)
+def get_championship_from_db(year: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    target_year = _default_year() if year is None else year
+    drivers = get_driver_standings_from_db(target_year)
+    teams = get_constructor_standings_from_db(target_year)
     if not drivers and not teams:
         return None
     return {
-        "year": year,
+        "year": target_year,
         "total_completed_rounds": None,
         "drivers": drivers,
         "teams": teams,

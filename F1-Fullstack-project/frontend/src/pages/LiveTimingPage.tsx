@@ -62,24 +62,13 @@ import {
 } from '../utils/stewardsStatus';
 import { applyNavigationDirection, preloadRouteChunk } from '../utils/routeTransitions';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import {
+  computeExtrapolatedClock,
+  resolveLiveSessionPauseState,
+} from '../utils/liveSessionState';
 
 type TowerFilter = 'all' | 'top10' | 'pit_out' | 'contenders';
 type TowerDensity = 'full' | 'focus';
-
-function parseDurationSeconds(hms?: string): number | null {
-  if (!hms) return null;
-  const parts = hms.trim().split(':').map(Number);
-  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
-  return parts[0] * 3600 + parts[1] * 60 + parts[2];
-}
-
-function formatDurationSeconds(totalSeconds: number): string {
-  const clamped = Math.max(0, Math.floor(totalSeconds));
-  const hrs = Math.floor(clamped / 3600);
-  const mins = Math.floor((clamped % 3600) / 60);
-  const secs = clamped % 60;
-  return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
-}
 
 function formatRcTimestamp(raw?: string): string {
   if (!raw) return '--:--:--';
@@ -97,32 +86,26 @@ function isLineOut(row: LiveTimingLine): boolean {
   );
 }
 
-const SessionClockDisplay: React.FC<{ clock?: LiveTimingClock; isFinished: boolean }> = ({
-  clock,
-  isFinished,
-}) => {
+const SessionClockDisplay: React.FC<{
+  clock?: LiveTimingClock;
+  isFinished: boolean;
+  isPaused?: boolean;
+}> = ({ clock, isFinished, isPaused = false }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const extrapolating = Boolean(clock?.extrapolating && !isFinished);
+  const extrapolating = Boolean(clock?.extrapolating && !isFinished && !isPaused);
 
   useEffect(() => {
     if (!extrapolating) return;
+    setNowMs(Date.now());
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [extrapolating]);
+  }, [extrapolating, clock?.utc, clock?.remaining]);
 
   if (!clock?.remaining) {
     return <span className="text-neutral-400 tabular-nums">{isFinished ? '00:00:00' : '--:--:--'}</span>;
   }
 
-  let display = clock.remaining;
-  if (extrapolating && clock.utc) {
-    const baseSec = parseDurationSeconds(clock.remaining);
-    const refMs = Date.parse(clock.utc);
-    if (baseSec !== null && !Number.isNaN(refMs)) {
-      const elapsedSec = Math.max(0, (nowMs - refMs) / 1000);
-      display = formatDurationSeconds(baseSec - elapsedSec);
-    }
-  }
+  const display = computeExtrapolatedClock(clock, nowMs, isFinished || isPaused);
 
   return <span className="text-chalk font-black tabular-nums tracking-wider">{display}</span>;
 };
@@ -487,6 +470,27 @@ const LiveTimingPage: React.FC = () => {
     !isViewingSimulation &&
     activeData.status === 'unavailable_subscription';
   const isNoSession = activeData.session_state === 'no_session' && !isViewingSimulation;
+  const pauseState = useMemo(
+    () =>
+      isViewingSimulation || isViewingPrevious || isFinished || isNoSession
+        ? {
+            isPaused: false,
+            badgeLabel: null,
+            detailLabel: null,
+            allCarsInPit: false,
+            onTrackCount: sortedLines.length,
+          }
+        : resolveLiveSessionPauseState(activeData),
+    [isViewingSimulation, isViewingPrevious, isFinished, isNoSession, activeData, sortedLines.length],
+  );
+  const isSessionPaused = pauseState.isPaused;
+  const hideTrackMarkers = Boolean(
+    !isViewingSimulation &&
+      !isViewingPrevious &&
+      activeData.circuit &&
+      (isSessionPaused || pauseState.allCarsInPit) &&
+      pauseState.onTrackCount === 0,
+  );
   const sessionTitleText = activeData.session_title || '';
   const isQualifyingSession =
     /qualifying|shootout/i.test(sessionTitleText) ||
@@ -512,7 +516,11 @@ const LiveTimingPage: React.FC = () => {
     ? 'bg-neutral-100 text-neutral-950 border-amber-400/70 text-sm'
     : isNoSession
       ? 'bg-neutral-900 text-neutral-300 border-white/15 text-sm'
-      : `text-base ${getStatusColor(activeData.trackStatus)}`;
+      : isSessionPaused
+        ? (activeData.trackStatus || '').toUpperCase().includes('RED')
+          ? 'bg-red-600 text-white border-red-400 text-sm motion-safe:animate-pulse'
+          : 'bg-amber-500/20 text-amber-200 border-amber-400/50 text-sm'
+        : `text-base ${getStatusColor(activeData.trackStatus)}`;
 
   const trackCircuit = activeData.circuit ?? previewCircuit;
   const lapProgressPct =
@@ -525,10 +533,9 @@ const LiveTimingPage: React.FC = () => {
 
   const overlayHref = useMemo(() => {
     const params = new URLSearchParams({ preview: '1' });
-    if (!showMapCorners) params.set('turns', '0');
     if (satelliteView) params.set('sat', '1');
     return `/overlay/live?${params.toString()}`;
-  }, [showMapCorners, satelliteView]);
+  }, [satelliteView]);
 
   return (
     <div
@@ -556,9 +563,11 @@ const LiveTimingPage: React.FC = () => {
                           ? 'bg-amber-400/10 border-amber-400/35 text-amber-300'
                           : isUnavailable
                             ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                            : activeData.isLiveSession
-                              ? 'bg-red-600/15 border-red-500/40 text-red-300'
-                              : 'bg-[#08090b] border-white/10 text-neutral-300'
+                            : isSessionPaused
+                              ? 'bg-amber-500/15 border-amber-400/45 text-amber-200'
+                              : activeData.isLiveSession
+                                ? 'bg-red-600/15 border-red-500/40 text-red-300'
+                                : 'bg-[#08090b] border-white/10 text-neutral-300'
                         : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                   }`}
                 >
@@ -566,6 +575,8 @@ const LiveTimingPage: React.FC = () => {
                     <Zap size={12} aria-hidden="true" />
                   ) : isViewingPrevious || isFinished ? (
                     <Flag size={12} aria-hidden="true" />
+                  ) : isSessionPaused ? (
+                    <Pause size={12} aria-hidden="true" />
                   ) : (
                     <Activity size={12} aria-hidden="true" />
                   )}
@@ -583,9 +594,11 @@ const LiveTimingPage: React.FC = () => {
                             ? 'SESSION FINISHED · FINAL CLASSIFICATION'
                             : isUnavailable
                               ? 'LIVE TIMING UNAVAILABLE'
-                              : activeData.isLiveSession
-                                ? 'LIVE SIGNAL DETECTED'
-                                : 'NO LIVE SESSION'}
+                              : isSessionPaused
+                                ? pauseState.badgeLabel || 'SESSION PAUSED'
+                                : activeData.isLiveSession
+                                  ? 'LIVE SIGNAL DETECTED'
+                                  : 'NO LIVE SESSION'}
                 </div>
 
                 {sessionSubBadge && (
@@ -708,7 +721,11 @@ const LiveTimingPage: React.FC = () => {
                 <div>
                   <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Session Clock</div>
                   <div className="mt-0.5 text-base font-mono telemetry-readout">
-                    <SessionClockDisplay clock={activeData.clock} isFinished={isFinished} />
+                    <SessionClockDisplay
+                      clock={activeData.clock}
+                      isFinished={isFinished}
+                      isPaused={isSessionPaused}
+                    />
                   </div>
                 </div>
                 <Clock size={16} className="text-red-500 shrink-0" aria-hidden="true" />
@@ -839,7 +856,13 @@ const LiveTimingPage: React.FC = () => {
                 >
                   <LiveCircuitMap
                     circuit={trackCircuit}
-                    lines={activeData.circuit || isViewingSimulation ? sortedLines : []}
+                    lines={
+                      hideTrackMarkers
+                        ? []
+                        : activeData.circuit || isViewingSimulation
+                          ? sortedLines
+                          : []
+                    }
                     preview={Boolean(previewCircuit) && !isViewingSimulation}
                     showCorners={showMapCorners}
                     satellite={satelliteView}
@@ -847,7 +870,9 @@ const LiveTimingPage: React.FC = () => {
                       !isViewingSimulation &&
                         !isViewingPrevious &&
                         activeData.isLiveSession &&
-                        activeData.session_state === 'live',
+                        activeData.session_state === 'live' &&
+                        !isSessionPaused &&
+                        !pauseState.allCarsInPit,
                     )}
                     trackStatus={activeData.trackStatus}
                     lap={activeData.lap}
@@ -870,6 +895,27 @@ const LiveTimingPage: React.FC = () => {
                   <p className="truncate text-center text-[9px] font-mono font-bold uppercase tracking-[0.2em] text-neutral-200">
                     Next · {heroRaceName ?? 'Grand Prix'}
                   </p>
+                </div>
+              )}
+              {!previewCircuit && hideTrackMarkers && (
+                <div
+                  data-testid="pitwall-track-status-banner"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/50 to-transparent px-3 pb-2.5 pt-7 text-center"
+                >
+                  <p
+                    className={`truncate text-[10px] font-mono font-black uppercase tracking-[0.18em] ${
+                      isSessionPaused ? 'text-amber-300' : 'text-neutral-200'
+                    }`}
+                  >
+                    {isSessionPaused
+                      ? pauseState.badgeLabel || 'SESSION PAUSED'
+                      : 'ALL CARS IN PIT LANE · NO CARS ON TRACK'}
+                  </p>
+                  {isSessionPaused && pauseState.detailLabel && (
+                    <p className="mt-0.5 truncate text-[9px] font-mono font-bold uppercase tracking-[0.14em] text-neutral-300">
+                      {pauseState.detailLabel}
+                    </p>
+                  )}
                 </div>
               )}
               {isUnavailable && activeData.circuit && (
@@ -902,7 +948,9 @@ const LiveTimingPage: React.FC = () => {
                     ? 'CHEQUERED FLAG (SESSION ENDED)'
                     : isNoSession
                       ? 'NO SESSION'
-                      : normalizeTrackStatusLabel(activeData.trackStatus)}
+                      : isSessionPaused
+                        ? pauseState.badgeLabel || 'SESSION PAUSED'
+                        : normalizeTrackStatusLabel(activeData.trackStatus)}
                 </div>
               </div>
             </div>

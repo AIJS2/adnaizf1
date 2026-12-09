@@ -295,7 +295,7 @@ describe('Driver & Team UI redesign + 2026 assets', () => {
     expect(screen.getByText('Australian GP')).toBeInTheDocument();
     expect(screen.getByText('View team')).toBeInTheDocument();
 
-    const carImg = screen.getByAltText('Mercedes 2026 F1 car') as HTMLImageElement;
+    const carImg = screen.getByAltText('Mercedes F1 car') as HTMLImageElement;
     expect(carImg.getAttribute('src')).toBe('/assets/cars/mercedes.webp');
 
     expect(screen.getByRole('link', { name: /compare h2h/i })).toHaveAttribute(
@@ -329,7 +329,7 @@ describe('Driver & Team UI redesign + 2026 assets', () => {
         expect(screen.getByText('Mercedes')).toBeInTheDocument();
       });
 
-      const mercCar = screen.getByAltText('Mercedes 2026 F1 car') as HTMLImageElement;
+      const mercCar = screen.getByAltText('Mercedes F1 car') as HTMLImageElement;
       expect(mercCar.getAttribute('src')).toBe('/assets/cars/mercedes.webp');
       expect(screen.getByText('George Russell')).toBeInTheDocument();
     });
@@ -340,7 +340,7 @@ describe('Driver & Team UI redesign + 2026 assets', () => {
         expect(screen.getByRole('heading', { name: 'Mercedes' })).toBeInTheDocument();
       });
 
-      const heroCar = screen.getByAltText('Mercedes 2026 F1 car') as HTMLImageElement;
+      const heroCar = screen.getByAltText('Mercedes F1 car') as HTMLImageElement;
       expect(heroCar.getAttribute('src')).toBe('/assets/cars/mercedes.webp');
       expect(screen.getByAltText('George Russell portrait')).toBeInTheDocument();
     });

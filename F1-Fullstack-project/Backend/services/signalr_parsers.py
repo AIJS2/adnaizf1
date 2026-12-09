@@ -88,6 +88,41 @@ TRACK_STATUS_MAP: dict[str, str] = {
     "7": "VSC ENDING",
 }
 
+TRACK_STATUS_MESSAGE_MAP: dict[str, str] = {
+    "allclear": "GREEN",
+    "green": "GREEN",
+    "trackclear": "GREEN",
+    "yellow": "YELLOW",
+    "doubleyellow": "DOUBLE YELLOW",
+    "scdeployed": "SC",
+    "safetycar": "SC",
+    "sc": "SC",
+    "red": "RED",
+    "redflag": "RED",
+    "vscdeployed": "VSC",
+    "virtualsafetycar": "VSC",
+    "vsc": "VSC",
+    "vscending": "VSC ENDING",
+}
+
+_GLOBAL_CLEAR_RE = re.compile(
+    r"\b(?:TRACK\s+CLEAR|GREEN\s+LIGHT|CHE(?:QU|CK)ERED\s+FLAG)\b",
+    re.IGNORECASE,
+)
+_CLEAR_SECTOR_RE = re.compile(
+    r"\bCLEAR\s+IN\s+(?:TRACK\s+)?SECTORS?\s+(\d+(?:\s*(?:,|AND|&)\s*\d+)*)\b",
+    re.IGNORECASE,
+)
+_DOUBLE_YELLOW_SECTOR_RE = re.compile(
+    r"\bDOUBLE\s+(?:WAVED\s+)?YELLOW\s+IN\s+(?:TRACK\s+)?SECTORS?\s+(\d+(?:\s*(?:,|AND|&)\s*\d+)*)\b",
+    re.IGNORECASE,
+)
+_SINGLE_YELLOW_SECTOR_RE = re.compile(
+    r"\bYELLOW\s+IN\s+(?:TRACK\s+)?SECTORS?\s+(\d+(?:\s*(?:,|AND|&)\s*\d+)*)\b",
+    re.IGNORECASE,
+)
+_SECTOR_NUM_RE = re.compile(r"\d+")
+
 FINISHED_SESSION_STATUSES = {
     "finalised",
     "finalized",
@@ -288,11 +323,177 @@ def extract_mini_sectors(
     return colors
 
 
-def resolve_track_status(payload: dict) -> str:
-    """Map SignalR TrackStatus payload to frontend status string."""
-    status_val = payload.get("Status", "1")
-    msg = payload.get("Message", "")
-    return TRACK_STATUS_MAP.get(str(status_val), msg or "GREEN")
+def _normalize_track_status_token(value: Any) -> str | None:
+    """Resolve a SignalR TrackStatus numeric code or text message token."""
+    if value is None or isinstance(value, bool):
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if text in TRACK_STATUS_MAP:
+        return TRACK_STATUS_MAP[text]
+    normalized = re.sub(r"[\s_-]+", "", text.lower())
+    return TRACK_STATUS_MESSAGE_MAP.get(normalized)
+
+
+def resolve_track_status(payload: Any, current: str = "GREEN") -> str:
+    """Map SignalR TrackStatus payload (or StatusSeries token) to frontend status string.
+
+    Handles both numeric Status codes (1..7) and SignalR text Messages
+    (AllClear, Yellow, DoubleYellow, SCDeployed, Red, VSCDeployed, VSCEnding).
+    Preserves *current* when an incremental payload lacks Status and has no
+    recognized Message.
+    """
+    fallback = str(current or "").strip() or "GREEN"
+    if payload is None or isinstance(payload, bool):
+        return fallback
+    if not isinstance(payload, dict):
+        return _normalize_track_status_token(payload) or fallback
+
+    raw_status = payload.get("Status")
+    raw_msg = payload.get("Message")
+
+    status_text = (
+        str(raw_status).strip()
+        if raw_status is not None and not isinstance(raw_status, bool)
+        else ""
+    )
+    msg_text = (
+        str(raw_msg).strip()
+        if raw_msg is not None and not isinstance(raw_msg, bool)
+        else ""
+    )
+
+    status_resolved = (
+        _normalize_track_status_token(status_text) if status_text else None
+    )
+    msg_resolved = (
+        _normalize_track_status_token(msg_text) if msg_text else None
+    )
+
+    if status_resolved:
+        if status_resolved == "YELLOW" and msg_resolved == "DOUBLE YELLOW":
+            return "DOUBLE YELLOW"
+        return status_resolved
+
+    if msg_resolved:
+        return msg_resolved
+
+    if status_text and msg_text:
+        return msg_text
+
+    return fallback
+
+
+def _extract_rc_timestamp(item: Any) -> str:
+    if not isinstance(item, dict):
+        return ""
+    return str(item.get("time") or item.get("Utc") or "").strip()
+
+
+def _is_chronological_rc_order(items: list[Any]) -> bool:
+    timestamps = [ts for ts in (_extract_rc_timestamp(m) for m in items) if ts]
+    if len(timestamps) < 2:
+        return False
+    return timestamps[0] < timestamps[-1] and all(
+        timestamps[idx] <= timestamps[idx + 1]
+        for idx in range(len(timestamps) - 1)
+    )
+
+
+def _parse_sector_numbers(fragment: str) -> list[int]:
+    return [
+        num
+        for num in (int(match) for match in _SECTOR_NUM_RE.findall(fragment))
+        if num > 0
+    ]
+
+
+def extract_active_yellow_sectors(
+    messages: Any, *, newest_first: bool | None = None
+) -> tuple[list[int], list[int]]:
+    """Extract active single-yellow and double-yellow marshalling sector numbers.
+
+    Scans newest-first (auto-detecting chronological RaceControlMessages by
+    ascending timestamps unless *newest_first* is explicitly specified).
+    Sector flags are cleared by ``CLEAR IN TRACK SECTOR N`` and globally reset
+    by ``TRACK CLEAR``, ``GREEN LIGHT``, or ``CHEQUERED FLAG``.
+    """
+    if not isinstance(messages, (list, tuple)) or not messages:
+        return [], []
+
+    items = list(messages)
+    if newest_first is False or (
+        newest_first is None and _is_chronological_rc_order(items)
+    ):
+        ordered = list(reversed(items))
+    else:
+        ordered = items
+
+    decided: set[int] = set()
+    yellow: set[int] = set()
+    double_yellow: set[int] = set()
+
+    for item in ordered:
+        if isinstance(item, str):
+            text = item.strip().upper()
+            flag_field = ""
+            scope_field = ""
+            sector_field = None
+        elif isinstance(item, dict):
+            text = str(item.get("msg") or item.get("Message") or "").strip().upper()
+            flag_field = str(item.get("Flag") or "").strip().upper()
+            scope_field = str(item.get("Scope") or "").strip().upper()
+            sector_field = to_int(item.get("Sector"))
+        else:
+            continue
+
+        if text:
+            if _GLOBAL_CLEAR_RE.search(text):
+                break
+
+            clear_match = _CLEAR_SECTOR_RE.search(text)
+            if clear_match:
+                for num in _parse_sector_numbers(clear_match.group(1)):
+                    decided.add(num)
+                continue
+
+            double_match = _DOUBLE_YELLOW_SECTOR_RE.search(text)
+            if double_match:
+                for num in _parse_sector_numbers(double_match.group(1)):
+                    if num not in decided:
+                        double_yellow.add(num)
+                        decided.add(num)
+                continue
+
+            single_match = _SINGLE_YELLOW_SECTOR_RE.search(text)
+            if single_match:
+                for num in _parse_sector_numbers(single_match.group(1)):
+                    if num not in decided:
+                        yellow.add(num)
+                        decided.add(num)
+                continue
+
+        if flag_field:
+            if (
+                flag_field in {"CLEAR", "GREEN", "CHEQUERED"}
+                and scope_field in {"", "TRACK"}
+                and sector_field is None
+            ):
+                break
+            if sector_field is not None and sector_field > 0:
+                if flag_field == "CLEAR":
+                    decided.add(sector_field)
+                elif flag_field == "DOUBLE YELLOW":
+                    if sector_field not in decided:
+                        double_yellow.add(sector_field)
+                        decided.add(sector_field)
+                elif flag_field == "YELLOW":
+                    if sector_field not in decided:
+                        yellow.add(sector_field)
+                        decided.add(sector_field)
+
+    return sorted(yellow), sorted(double_yellow)
 
 
 def extract_driver_sectors(td: dict) -> tuple[dict, dict, dict]:

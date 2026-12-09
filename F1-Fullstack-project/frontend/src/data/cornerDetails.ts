@@ -717,15 +717,273 @@ export const ICONIC_CORNERS_DATABASE: Record<string, Record<string, Partial<Corn
       description: 'Sharp left turn unleashing drivers onto the relentless 2.2-kilometer flat-out blast along the Caspian shoreline.',
     },
   },
+
+  // Portugal - Autódromo Internacional do Algarve (Portimão)
+  portimao: {
+    '1': {
+      name: 'Primeira',
+      isIconic: true,
+      type: 'Fast Downhill Right',
+      speedCategory: 'High Speed',
+      gear: '5th',
+      speedKmh: '215 km/h',
+      description: 'Fast plunging right-hander at the end of the 970m downhill main straight. Wide track width invites bold outside overtaking moves.',
+      funFact: 'Portimão features up to 6.2% uphill and 12% downhill gradients, earning its nickname "the rollercoaster".',
+    },
+    '2': {
+      name: 'Turn 2',
+      type: 'Downhill Sweeper',
+      speedCategory: 'High Speed',
+      gear: '5th',
+      speedKmh: '230 km/h',
+      description: 'Sweeping downhill right-hander where cars build speed while setting up the braking zone for Lagos.',
+    },
+    '3': {
+      name: 'Lagos',
+      isIconic: true,
+      type: 'Downhill Hairpin',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '95 km/h',
+      description: 'Heavy-braking right-hand hairpin at the valley floor. Major overtaking zone with a tricky off-camber exit.',
+    },
+    '4': {
+      name: 'Turn 4',
+      type: 'Blind Uphill Left',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '140 km/h',
+      description: 'Climbing left-hander launching over a blind crest directly onto Portimão\'s second Active Aero straight.',
+    },
+    '5': {
+      name: 'Torre VIP',
+      isIconic: true,
+      type: 'Heavy Braking Hairpin',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '85 km/h',
+      description: 'Steep downhill left-hand hairpin at the end of the second straight. Prime late-braking divebomb battleground.',
+      funFact: 'Brake stability over the preceding crest makes Torre VIP one of the easiest places on the lap to lock a front tyre.',
+    },
+    '6': {
+      name: 'Turn 6',
+      type: 'Uphill Flat-Out Kink',
+      speedCategory: 'Flat Out',
+      gear: '6th',
+      speedKmh: '260 km/h',
+      description: 'Full-throttle slight left kink charging steeply uphill out of Torre VIP.',
+    },
+    '7': {
+      name: 'Turn 7',
+      type: 'Blind Crest Right',
+      speedCategory: 'High Speed',
+      gear: '5th',
+      speedKmh: '215 km/h',
+      description: 'Fast blind right-hander over the hillcrest where drivers commit early before seeing the exit kerb.',
+    },
+    '8': {
+      name: 'Craig Jones',
+      isIconic: true,
+      type: 'Technical Downhill Right',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '125 km/h',
+      description: 'Named in tribute to British Supersport rider Craig Jones. Blind entry plunging sharply downward with zero margin for understeer.',
+    },
+    '9': {
+      name: 'Turn 9 (Rollercoaster Crest)',
+      isIconic: true,
+      type: 'Blind High-Speed Left',
+      speedCategory: 'High Speed',
+      gear: '5th',
+      speedKmh: '220 km/h',
+      description: 'Signature Algarve blind left-hander over a dramatic crest where cars briefly go light before dropping into Turn 10.',
+    },
+    '10': {
+      name: 'Portimão (Turn 10)',
+      type: 'Double-Apex Downhill Right',
+      speedCategory: 'Medium',
+      gear: '4th',
+      speedKmh: '160 km/h',
+      description: 'Long plunging right-hander loading the front-left tyre heavily under valley compression.',
+    },
+    '11': {
+      name: 'Turn 11',
+      type: 'Sweeping Right Exit',
+      speedCategory: 'Medium',
+      gear: '4th',
+      speedKmh: '170 km/h',
+      description: 'Continuation of the sweeping downhill right arc feeding into the uphill infield complex.',
+    },
+    '12': {
+      name: 'Turn 12',
+      type: 'Uphill Sweeping Left',
+      speedCategory: 'Medium',
+      gear: '4th',
+      speedKmh: '175 km/h',
+      description: 'Flowing uphill left-hander requiring a patient late apex to align cleanly for Turn 13.',
+    },
+    '13': {
+      name: 'Turn 13',
+      type: 'Slow Uphill Hairpin',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '95 km/h',
+      description: 'Tight left-hand hairpin climbing back toward the main grandstand ridge.',
+    },
+    '14': {
+      name: 'Turn 14',
+      type: 'Infield Right-Hander',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '115 km/h',
+      description: 'Tight right-hander where strong traction sets up maximum momentum into the final corner.',
+    },
+    '15': {
+      name: 'Galp',
+      isIconic: true,
+      type: 'Flat-Out Downhill Sweeper',
+      speedCategory: 'Flat Out',
+      gear: '7th',
+      speedKmh: '265 km/h',
+      description: 'Blind, ultra-fast plunging right-hander launching onto the start-finish straight. Relentless test of downforce and track-limits discipline.',
+    },
+  },
+
+  // Turkey - Istanbul Park
+  istanbul: {
+    '1': {
+      name: 'Turkish Corkscrew',
+      isIconic: true,
+      type: 'Blind Downhill Left',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '130 km/h',
+      description: 'Steep blind downhill left-hander immediately after the start-finish line, dropping sharply off a crest like Laguna Seca\'s Corkscrew.',
+      funFact: 'Running anti-clockwise, Istanbul Park subjects drivers\' necks to opposite lateral loading compared to most European circuits.',
+    },
+    '2': {
+      name: 'Turn 2',
+      type: 'Flat-Out Downhill Left',
+      speedCategory: 'Flat Out',
+      gear: '6th',
+      speedKmh: '275 km/h',
+      description: 'Rapid sweeping left-hander plunging further downhill toward the fast Turn 3 braking zone.',
+    },
+    '3': {
+      name: 'Turn 3',
+      type: 'Uphill Compression Left',
+      speedCategory: 'Medium',
+      gear: '4th',
+      speedKmh: '175 km/h',
+      description: 'Fast uphill left-hander initiating the technical four-corner sequence through the valley floor.',
+    },
+    '4': {
+      name: 'Turn 4',
+      type: 'Off-Camber Right',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '135 km/h',
+      description: 'Medium-speed right-hander climbing over an off-camber rise that easily unloads the inside front wheel.',
+    },
+    '5': {
+      name: 'Turn 5',
+      type: 'Technical Uphill Left',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '130 km/h',
+      description: 'Tightening uphill left-hander linking the mid-sector switchback toward Turn 6.',
+    },
+    '6': {
+      name: 'Turn 6',
+      type: 'Accelerating Sweeper',
+      speedCategory: 'Medium',
+      gear: '4th',
+      speedKmh: '180 km/h',
+      description: 'Long left-hander accelerating downhill toward the critical Turn 7 braking point.',
+    },
+    '7': {
+      name: 'Turn 7',
+      type: 'Heavy Braking Right',
+      speedCategory: 'Slow',
+      gear: '3rd',
+      speedKmh: '120 km/h',
+      description: 'Heavy-braking right-hander over a slight brow. Clean exit traction is crucial for the uphill run into Turn 8.',
+    },
+    '8': {
+      name: 'Diabolica (Turn 8)',
+      isIconic: true,
+      type: 'Quadruple-Apex High-Speed Left',
+      speedCategory: 'High Speed',
+      gear: '6th',
+      speedKmh: '265 km/h',
+      description: 'One of Formula 1\'s most iconic modern corners: a ferocious four-apex left-hander generating sustained 5G lateral forces for over six continuous seconds.',
+      funFact: 'Modern high-downforce cars can take Turn 8 virtually flat-out in qualifying, placing extreme thermal load on the front-right tyre.',
+    },
+    '9': {
+      name: 'Turn 9',
+      type: 'Chicane Entry Left',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '95 km/h',
+      description: 'Heavy braking left-hander immediately following the Turn 8 exit straight, demanding rapid front-tyre recovery.',
+    },
+    '10': {
+      name: 'Turn 10',
+      type: 'Chicane Exit Right',
+      speedCategory: 'Medium',
+      gear: '3rd',
+      speedKmh: '150 km/h',
+      description: 'Right-hand exit of the Turn 9–10 chicane launching cars onto the long back straight.',
+    },
+    '11': {
+      name: 'Turn 11',
+      isIconic: true,
+      type: 'Flat-Out 300+ km/h Kink',
+      speedCategory: 'Flat Out',
+      gear: '8th',
+      speedKmh: '305 km/h',
+      description: 'High-speed flat-out right kink halfway down the back straight where cars jostle in the slipstream approaching Turn 12.',
+    },
+    '12': {
+      name: 'Turn 12',
+      isIconic: true,
+      type: 'Premier Overtaking Hairpin',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '85 km/h',
+      description: 'Heavy deceleration left-hand hairpin at the end of the back straight Active Aero zone. Scene of countless late-braking overtakes and the famous 2010 Red Bull clash.',
+      funFact: 'Cars drop from over 325 km/h down to 85 km/h under maximum braking entering the final stadium complex.',
+    },
+    '13': {
+      name: 'Turn 13',
+      type: 'Stadium Right',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '90 km/h',
+      description: 'Slow right-hander linking Turn 12 and Turn 14 inside the final stadium complex.',
+    },
+    '14': {
+      name: 'Turn 14',
+      type: 'Final Corner',
+      speedCategory: 'Slow',
+      gear: '2nd',
+      speedKmh: '105 km/h',
+      description: 'Tight final left-hander demanding smooth throttle application onto the start-finish straight.',
+    },
+  },
 };
 
 function matchCircuitKey(circuit?: CircuitLookup | null): string | null {
   if (!circuit) return null;
-  const raw = `${circuit.name || ''} ${circuit.location || ''} ${circuit.country || ''}`.toLowerCase();
+  const raw = `${circuit.name || ''} ${circuit.location || ''} ${circuit.country || ''}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
   if (raw.includes('melbourne') || raw.includes('albert park')) return 'melbourne';
   if (raw.includes('monaco') || raw.includes('monte carlo')) return 'monaco';
-  if (raw.includes('spa') || raw.includes('francorchamps')) return 'spa';
+  if (/\bspa\b/.test(raw) || raw.includes('francorchamps')) return 'spa';
   if (raw.includes('monza')) return 'monza';
   if (raw.includes('silverstone')) return 'silverstone';
   if (raw.includes('suzuka')) return 'suzuka';
@@ -734,6 +992,8 @@ function matchCircuitKey(circuit?: CircuitLookup | null): string | null {
   if (raw.includes('mexico') || raw.includes('rodriguez')) return 'mexico';
   if (raw.includes('montreal') || raw.includes('villeneuve') || raw.includes('canada')) return 'montreal';
   if (raw.includes('baku') || raw.includes('azerbaijan')) return 'baku';
+  if (raw.includes('portimao') || raw.includes('algarve') || raw.includes('portugal') || raw.includes('portuguese')) return 'portimao';
+  if (raw.includes('istanbul') || raw.includes('turkey') || raw.includes('turkiye') || raw.includes('turkish')) return 'istanbul';
 
   return null;
 }

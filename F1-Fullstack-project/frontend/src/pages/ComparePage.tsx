@@ -12,8 +12,13 @@ import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import { getDriverBio } from '../data/driverBio';
 import { teamLogos, getDriverColor, getTeamLogoToneClass } from '../data/teamData';
-import { fetchChampionship, fetchDriverProfile } from '../services/api';
-import type { ChampionshipPayload, DriverProfilePayload } from '../services/api';
+import { fetchChampionship, fetchDriverProfile, type DriverProfilePayload } from '../services/api';
+import {
+  fetchChampionshipWithFallback,
+  fetchDriverProfileWithFallback,
+  type ChampionshipWithFallback,
+  type DriverProfileWithFallback,
+} from '../utils/seasonFallback';
 import { toNumber } from '../utils/data';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import DriverRadarChart from '../components/DriverRadarChart';
@@ -425,7 +430,7 @@ const ComparePage = () => {
   const currentYear = new Date().getFullYear();
   const [activeTab, setActiveTab] = useState('overview');
 
-  const { data, isLoading, error, refetch } = useQuery<ChampionshipPayload>({
+  const { data, isLoading, error, refetch } = useQuery<ChampionshipWithFallback>({
     // Dedicated championship key: StatsPage caches the SQLite standings
     // (no session_results) under ['standings', year], and with the global
     // 5-minute staleTime that payload used to satisfy this query without a
@@ -433,12 +438,11 @@ const ComparePage = () => {
     // Simulator page, so the championship payload is shared and never
     // confused with the relational standings.
     queryKey: ['championship', currentYear],
-    queryFn: async ({ signal }) => {
-      // Championship endpoint includes session_results needed for real
-      // per-race progression; standings endpoint (SQLite) does not.
-      return await fetchChampionship(currentYear, signal);
-    },
+    queryFn: ({ signal }) => fetchChampionshipWithFallback(currentYear, signal, fetchChampionship),
   });
+
+  const activeYear = data?.year ?? currentYear;
+  const isFallbackSeason = Boolean(data?.isFallbackSeason);
 
   const drivers: CompareDriver[] = useMemo(() => {
     if (!data?.drivers) return [];
@@ -510,14 +514,16 @@ const ComparePage = () => {
   // DNF/DNS numbers are byte-identical with the driver profile pages and
   // /stats (same endpoint, same Sprint-aware predicates). Failures are
   // tolerated: the championship values remain as fallback.
-  const { data: profile1 } = useQuery<DriverProfilePayload>({
-    queryKey: ['driverProfile', currentYear, driver1Id],
-    queryFn: () => fetchDriverProfile(currentYear, driver1Id),
+  const { data: profile1 } = useQuery<DriverProfileWithFallback>({
+    queryKey: ['driverProfile', activeYear, driver1Id],
+    queryFn: ({ signal }) =>
+      fetchDriverProfileWithFallback(activeYear, driver1Id, signal, fetchDriverProfile),
     enabled: !!driver1Id,
   });
-  const { data: profile2 } = useQuery<DriverProfilePayload>({
-    queryKey: ['driverProfile', currentYear, driver2Id],
-    queryFn: () => fetchDriverProfile(currentYear, driver2Id),
+  const { data: profile2 } = useQuery<DriverProfileWithFallback>({
+    queryKey: ['driverProfile', activeYear, driver2Id],
+    queryFn: ({ signal }) =>
+      fetchDriverProfileWithFallback(activeYear, driver2Id, signal, fetchDriverProfile),
     enabled: !!driver2Id,
   });
 
@@ -776,7 +782,14 @@ const ComparePage = () => {
         <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div>
-              <span className="pit-kicker text-red-400 mb-1.5 block">HEAD-TO-HEAD TELEMETRY</span>
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className="pit-kicker text-red-400">HEAD-TO-HEAD TELEMETRY</span>
+                {isFallbackSeason && (
+                  <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs bg-amber-500/15 border border-amber-400/35 text-amber-300">
+                    {currentYear} Pre-Season · Showing {activeYear} Final
+                  </span>
+                )}
+              </div>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight italic font-display uppercase text-chalk leading-tight">
                 Driver <span className="text-red-500">Comparison</span>
               </h1>
@@ -834,7 +847,7 @@ const ComparePage = () => {
 
             {driver1 && driver2 && (
               <span className="text-[11px] font-mono text-neutral-400 tabular-nums">
-                {driver1.abbreviation || driver1.name} vs {driver2.abbreviation || driver2.name} · {currentYear} Season
+                {driver1.abbreviation || driver1.name} vs {driver2.abbreviation || driver2.name} · {activeYear} Season
               </span>
             )}
           </div>
@@ -957,7 +970,7 @@ const ComparePage = () => {
                 </div>
 
                 <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 relative z-10">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">2026 Chassis</span>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">{activeYear} Chassis</span>
                   <TeamCarImage teamName={driver1.team} className="w-32 sm:w-40" imgClassName="max-h-10 object-contain" />
                 </div>
               </div>
@@ -1062,7 +1075,7 @@ const ComparePage = () => {
 
                 <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 relative z-10">
                   <TeamCarImage teamName={driver2.team} className="w-32 sm:w-40" imgClassName="max-h-10 object-contain" />
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">2026 Chassis</span>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">{activeYear} Chassis</span>
                 </div>
               </div>
             </div>

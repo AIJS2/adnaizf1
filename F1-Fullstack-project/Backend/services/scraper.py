@@ -43,7 +43,7 @@ FALLBACK_DIR = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache"),
 )
 
-# Explicit list of FIA driver abbreviations across 2018-2026 seasons.
+# Explicit list of FIA driver abbreviations across 2018-2027 seasons.
 KNOWN_DRIVER_ABBREVIATIONS = frozenset(
     {
         "AIT",
@@ -136,8 +136,10 @@ _TEAM_NAME_ALIASES = {
     "scuderia ferrari": "ferrari",
     "mercedes amg petronas": "mercedes",
     "cadillac": "cadillac f1 team",
+    "cadillac formula 1 team": "cadillac f1 team",
     "audi": "audi",
     "audi f1 team": "audi",
+    "audi revolut f1 team": "audi",
 }
 
 

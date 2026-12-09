@@ -19,7 +19,7 @@ export interface SimDriverConfig {
 }
 
 export const SIMULATION_DRIVERS_GRID: SimDriverConfig[] = [
-  { number: '1', code: 'NOR', name: 'Lando Norris', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.10 },
+  { number: '4', code: 'NOR', name: 'Lando Norris', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.10 },
   { number: '3', code: 'VER', name: 'Max Verstappen', team: 'Red Bull Racing', teamColor: '#3671C6', baseLapSeconds: 72.14 },
   { number: '16', code: 'LEC', name: 'Charles Leclerc', team: 'Ferrari', teamColor: '#E8002D', baseLapSeconds: 72.20 },
   { number: '81', code: 'PIA', name: 'Oscar Piastri', team: 'McLaren', teamColor: '#F47600', baseLapSeconds: 72.26 },
@@ -33,7 +33,7 @@ export const SIMULATION_DRIVERS_GRID: SimDriverConfig[] = [
   { number: '27', code: 'HUL', name: 'Nico Hulkenberg', team: 'Audi', teamColor: '#52E252', baseLapSeconds: 72.79 },
   { number: '10', code: 'GAS', name: 'Pierre Gasly', team: 'Alpine', teamColor: '#FF87BC', baseLapSeconds: 72.86 },
   { number: '30', code: 'LAW', name: 'Liam Lawson', team: 'Racing Bulls', teamColor: '#6692FF', baseLapSeconds: 72.93 },
-  { number: '31', code: 'OCO', name: 'Esteban Ocon', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.00 },
+  { number: '50', code: 'CAM', name: 'Rafael Camara', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.00 },
   { number: '87', code: 'BEA', name: 'Oliver Bearman', team: 'Haas F1 Team', teamColor: '#B6BABD', baseLapSeconds: 73.07 },
   { number: '18', code: 'STR', name: 'Lance Stroll', team: 'Aston Martin', teamColor: '#229971', baseLapSeconds: 73.14 },
   { number: '41', code: 'LIN', name: 'Arvid Lindblad', team: 'Racing Bulls', teamColor: '#6692FF', baseLapSeconds: 73.21 },
@@ -88,7 +88,7 @@ export function createInitialSimulation(options: SimulationStateOptions = {}): L
     const firstCode = tyreCode === 'H' ? 'M' : 'S';
     const currentAge = 14 + (idx % 8);
     const firstLaps = Math.max(12, currentLap - currentAge);
-    const gridPos = ((idx + 2) % 20) + 1;
+    const gridPos = ((idx + 2) % SIMULATION_DRIVERS_GRID.length) + 1;
 
     const stints: LiveTimingStint[] = [
       { tyre: firstCode, compound: compoundNameFromCode(firstCode), laps: firstLaps, new: true },
@@ -148,7 +148,7 @@ export function createInitialSimulation(options: SimulationStateOptions = {}): L
 
   const messages: LiveTimingMessage[] = [
     { time: '14:55:04', msg: 'ACTIVE AERO STRAIGHT MODE ENABLED', type: 'system' },
-    { time: '14:48:22', msg: 'CAR 1 (NOR) - LAP TIME 1:12.115 DELETED - TRACK LIMITS TURN 4', type: 'system' },
+    { time: '14:48:22', msg: 'CAR 4 (NOR) - LAP TIME 1:12.115 DELETED - TRACK LIMITS TURN 4', type: 'system' },
     { time: '14:38:15', msg: 'PIT LANE INCIDENT NOTED - NO FURTHER INVESTIGATION', type: 'pit' },
     { time: '14:30:00', msg: 'GREEN LIGHT - PIT EXIT OPEN', type: 'flag' },
   ];
@@ -165,7 +165,7 @@ export function createInitialSimulation(options: SimulationStateOptions = {}): L
     status: 'live',
     isLiveSession: true,
     session_state: 'live',
-    session_title: '2026 Brazilian Grand Prix - LIVE SIMULATION',
+    session_title: `${new Date().getFullYear()} Brazilian Grand Prix - LIVE SIMULATION`,
     circuit: resolvedCircuit,
     lap: currentLap,
     total_laps: totalLaps,

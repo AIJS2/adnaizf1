@@ -109,6 +109,6 @@ describe('StatsPage WORM tab', () => {
     expect(screen.getByTestId('summary-top-points')).toHaveTextContent('578 PTS');
     expect(screen.getByTestId('summary-total-wins')).toHaveTextContent('15');
     expect(screen.getByTestId('summary-total-podiums')).toHaveTextContent('46');
-    expect(screen.getAllByAltText('Mercedes 2026 F1 car').length).toBeGreaterThan(0);
+    expect(screen.getAllByAltText('Mercedes F1 car').length).toBeGreaterThan(0);
   });
 });

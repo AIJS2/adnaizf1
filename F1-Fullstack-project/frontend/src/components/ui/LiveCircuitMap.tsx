@@ -7,10 +7,14 @@ import {
   blendPhaseForward,
   computeProjectedCarProgress,
   estimateLiveLapSeconds,
+  isExcludedFromTrackMap,
   isGapFallbackMode,
+  isOnTrackCar,
+  isPitLaneCar,
   parseGapToSeconds,
   wrapProgress,
 } from '../../utils/liveTrackProjection';
+import { classifyTrackStatusKind, type TrackFlagKind } from '../../utils/trackFlagStatus';
 import { CircuitCornerMarkers } from './CircuitCornerMarkers';
 
 export interface LiveCircuitMapProps {
@@ -51,6 +55,85 @@ interface StartFinishMarker {
   ny: number;
 }
 
+interface TrackSurfaceTreatment {
+  haloStroke: string | null;
+  haloWidth: number;
+  haloPulse: boolean;
+  kerbStroke: string;
+  tarmacStroke: string;
+  grooveStroke: string;
+  isAlert: boolean;
+}
+
+function resolveTrackSurface(
+  flagKind: TrackFlagKind,
+  preview: boolean,
+): TrackSurfaceTreatment {
+  switch (flagKind) {
+    case 'yellow':
+      return {
+        haloStroke: 'rgba(250, 204, 21, 0.16)',
+        haloWidth: 34,
+        haloPulse: false,
+        kerbStroke: 'rgba(250, 204, 21, 0.65)',
+        tarmacStroke: '#15181e',
+        grooveStroke: 'rgba(250, 204, 21, 0.36)',
+        isAlert: true,
+      };
+    case 'double_yellow':
+      return {
+        haloStroke: 'rgba(250, 204, 21, 0.24)',
+        haloWidth: 36,
+        haloPulse: true,
+        kerbStroke: 'rgba(253, 224, 71, 0.82)',
+        tarmacStroke: '#15181e',
+        grooveStroke: 'rgba(250, 204, 21, 0.48)',
+        isAlert: true,
+      };
+    case 'vsc':
+    case 'vsc_ending':
+      return {
+        haloStroke: 'rgba(245, 158, 11, 0.19)',
+        haloWidth: 35,
+        haloPulse: flagKind === 'vsc_ending',
+        kerbStroke: 'rgba(251, 191, 36, 0.72)',
+        tarmacStroke: '#16171d',
+        grooveStroke: 'rgba(245, 158, 11, 0.4)',
+        isAlert: true,
+      };
+    case 'sc':
+      return {
+        haloStroke: 'rgba(249, 115, 22, 0.22)',
+        haloWidth: 36,
+        haloPulse: true,
+        kerbStroke: 'rgba(249, 115, 22, 0.78)',
+        tarmacStroke: '#16171d',
+        grooveStroke: 'rgba(251, 146, 60, 0.44)',
+        isAlert: true,
+      };
+    case 'red':
+      return {
+        haloStroke: 'rgba(225, 6, 0, 0.26)',
+        haloWidth: 36,
+        haloPulse: true,
+        kerbStroke: 'rgba(239, 68, 68, 0.84)',
+        tarmacStroke: '#181316',
+        grooveStroke: 'rgba(239, 68, 68, 0.45)',
+        isAlert: true,
+      };
+    default:
+      return {
+        haloStroke: null,
+        haloWidth: 0,
+        haloPulse: false,
+        kerbStroke: preview ? 'rgba(34, 211, 238, 0.35)' : 'rgba(255, 255, 255, 0.24)',
+        tarmacStroke: preview ? '#0b1a22' : '#14171f',
+        grooveStroke: preview ? '#64748b' : '#3b4252',
+        isAlert: false,
+      };
+  }
+}
+
 const CIRCUIT_GEO_COORDS: Record<string, { lat: number; lon: number; zoom?: number }> = {
   sakhir: { lat: 26.0325, lon: 50.5106, zoom: 15 },
   bahrain: { lat: 26.0325, lon: 50.5106, zoom: 15 },
@@ -66,6 +149,9 @@ const CIRCUIT_GEO_COORDS: Record<string, { lat: number; lon: number; zoom?: numb
   montreal: { lat: 45.5, lon: -73.5228, zoom: 15 },
   barcelona: { lat: 41.57, lon: 2.2611, zoom: 15 },
   catalunya: { lat: 41.57, lon: 2.2611, zoom: 15 },
+  madrid: { lat: 40.4658, lon: -3.6169, zoom: 15 },
+  madring: { lat: 40.4658, lon: -3.6169, zoom: 15 },
+  ifema: { lat: 40.4658, lon: -3.6169, zoom: 15 },
   spielberg: { lat: 47.2197, lon: 14.7647, zoom: 15 },
   silverstone: { lat: 52.0786, lon: -1.0169, zoom: 15 },
   budapest: { lat: 47.5789, lon: 19.2486, zoom: 15 },
@@ -85,8 +171,13 @@ const CIRCUIT_GEO_COORDS: Record<string, { lat: number; lon: number; zoom?: numb
   lusail: { lat: 25.49, lon: 51.4542, zoom: 15 },
   'yas marina': { lat: 24.4672, lon: 54.6031, zoom: 15 },
   'abu dhabi': { lat: 24.4672, lon: 54.6031, zoom: 15 },
-  madrid: { lat: 40.4658, lon: -3.6169, zoom: 15 },
-  madring: { lat: 40.4658, lon: -3.6169, zoom: 15 },
+  portimao: { lat: 37.2319, lon: -8.6267, zoom: 15 },
+  algarve: { lat: 37.2319, lon: -8.6267, zoom: 15 },
+  portugal: { lat: 37.2319, lon: -8.6267, zoom: 15 },
+  istanbul: { lat: 40.9517, lon: 29.405, zoom: 15 },
+  'istanbul park': { lat: 40.9517, lon: 29.405, zoom: 15 },
+  turkey: { lat: 40.9517, lon: 29.405, zoom: 15 },
+  turkiye: { lat: 40.9517, lon: 29.405, zoom: 15 },
 };
 
 function resolveSatelliteTiles(
@@ -186,18 +277,6 @@ function padViewBox(value: string): string {
   return `${x - padding} ${y - padding} ${width + padding * 2} ${height + padding * 2}`;
 }
 
-function isDriverRetired(line: LiveTimingLine): boolean {
-  if (line.retired === true) return true;
-  const status = (line.status || '').toUpperCase();
-  const gap = (line.gap || '').toUpperCase().trim();
-  const lap = (line.lastLap || '').toUpperCase().trim();
-  const outTokens = new Set(['OUT', 'RET', 'STOP', 'DNF', 'DNS', 'DSQ']);
-  if (status === 'OUT' && (outTokens.has(gap) || outTokens.has(lap))) {
-    return true;
-  }
-  return false;
-}
-
 /**
  * Draws the top-down circuit outline synchronized to canonical F1 Start/Finish
  * geometry and places every running car on it with SVGPathElement.getPointAtLength().
@@ -223,6 +302,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
 
     const hasRealGpsRef = useRef<boolean>(false);
     const leaderPhaseRef = useRef<number>(0.12);
+    const prevHadOnTrackRef = useRef<boolean>(false);
     const lastTickMsRef = useRef<number>(0);
     const prevLapRef = useRef<number | null>(null);
     const prevLeaderS1Ref = useRef<string>('');
@@ -234,6 +314,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
 
     useEffect(() => {
       hasRealGpsRef.current = false;
+      prevHadOnTrackRef.current = false;
       prevLapRef.current = null;
       prevLeaderS1Ref.current = '';
       prevLeaderS2Ref.current = '';
@@ -244,20 +325,33 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
       linesRef.current = lines;
       trackStatusRef.current = trackStatus;
 
-      const active = lines.filter((line) => !isDriverRetired(line));
-      const leader = active[0];
+      const onTrack = lines.filter(isOnTrackCar);
+      const trackLeader = onTrack[0];
       if (
-        leader &&
-        typeof leader.progress === 'number' &&
-        Number.isFinite(leader.progress) &&
-        leader.progress > 0.01 &&
-        leader.progress < 0.99
+        trackLeader &&
+        typeof trackLeader.progress === 'number' &&
+        Number.isFinite(trackLeader.progress) &&
+        trackLeader.progress > 0.01 &&
+        trackLeader.progress < 0.99
       ) {
         hasRealGpsRef.current = true;
+        prevHadOnTrackRef.current = true;
         return;
       }
 
-      if (!liveMotion || preview || hasRealGpsRef.current || !leader) return;
+      if (!liveMotion || preview || hasRealGpsRef.current || !trackLeader) {
+        if (onTrack.length === 0) {
+          prevHadOnTrackRef.current = false;
+        }
+        return;
+      }
+
+      if (!prevHadOnTrackRef.current) {
+        prevHadOnTrackRef.current = true;
+        if ((trackLeader.status || '').trim().toUpperCase() === 'PIT OUT') {
+          leaderPhaseRef.current = 0.01;
+        }
+      }
 
       if (typeof lap === 'number') {
         if (prevLapRef.current !== null && lap > prevLapRef.current) {
@@ -266,8 +360,8 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         prevLapRef.current = lap;
       }
 
-      const s1 = (leader.sector1 || leader.s1 || '').trim();
-      const s2 = (leader.sector2 || leader.s2 || '').trim();
+      const s1 = (trackLeader.sector1 || trackLeader.s1 || '').trim();
+      const s2 = (trackLeader.sector2 || trackLeader.s2 || '').trim();
       const s1Changed = Boolean(s1 && s1 !== '-' && s1 !== prevLeaderS1Ref.current);
       const s2Changed = Boolean(s2 && s2 !== '-' && s2 !== prevLeaderS2Ref.current);
       if (s1 && s1 !== '-') prevLeaderS1Ref.current = s1;
@@ -285,7 +379,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
       lastTickMsRef.current = Date.now();
       const id = window.setInterval(() => {
         if (hasRealGpsRef.current) return;
-        const active = linesRef.current.filter((line) => !isDriverRetired(line));
+        const active = linesRef.current.filter((line) => !isExcludedFromTrackMap(line));
         if (active.length === 0 || !isGapFallbackMode(active)) return;
 
         const now = Date.now();
@@ -293,13 +387,19 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         lastTickMsRef.current = now;
 
         const estLap = estimateLiveLapSeconds(active, trackStatusRef.current);
-        if (estLap > 0) {
-          leaderPhaseRef.current = wrapProgress(leaderPhaseRef.current + dtSec / estLap);
+        if (estLap <= 0) {
+          return;
         }
 
+        leaderPhaseRef.current = wrapProgress(leaderPhaseRef.current + dtSec / estLap);
+
         const gapsMap = smoothedGapsRef.current;
-        for (let i = 1; i < active.length; i += 1) {
+        for (let i = 0; i < active.length; i += 1) {
           const line = active[i];
+          if (!isOnTrackCar(line)) {
+            gapsMap.delete(line.driver);
+            continue;
+          }
           const targetGap = parseGapToSeconds(line.gap, line.gap_seconds);
           if (targetGap !== null) {
             const prevGap = gapsMap.get(line.driver);
@@ -424,37 +524,42 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         return;
       }
 
-      const activeLines = lines.filter((line) => !isDriverRetired(line));
-      const sourceLines = activeLines.length > 0 ? activeLines : lines;
+      const sourceLines = lines.filter((line) => !isExcludedFromTrackMap(line));
 
+      const estLapSec = estimateLiveLapSeconds(sourceLines, trackStatus);
       const useProjectedMotion =
         liveMotion &&
         !preview &&
         !hasRealGpsRef.current &&
+        estLapSec > 0 &&
         isGapFallbackMode(sourceLines);
 
       const projectedMap = useProjectedMotion
         ? computeProjectedCarProgress(
             sourceLines,
             leaderPhaseRef.current,
-            estimateLiveLapSeconds(sourceLines, trackStatus),
+            estLapSec,
             smoothedGapsRef.current,
           )
         : null;
 
       const next: TrackMapPoint[] = [];
+      let staticPitIndex = 0;
       sourceLines.forEach((line, index) => {
+        const inPit = isPitLaneCar(line);
         const projected = projectedMap?.get(line.driver);
-        const rawProgress =
-          projected !== undefined
-            ? projected
-            : typeof line.progress === 'number' && Number.isFinite(line.progress)
-              ? line.progress
-              : index === 0
-                ? 0
-                : index * 0.02;
+        let rawProgress: number;
+        if (projected !== undefined) {
+          rawProgress = projected;
+        } else if (inPit && !hasRealGpsRef.current) {
+          rawProgress = wrapProgress(0.985 - staticPitIndex * 0.007);
+          staticPitIndex += 1;
+        } else if (typeof line.progress === 'number' && Number.isFinite(line.progress)) {
+          rawProgress = line.progress;
+        } else {
+          rawProgress = index === 0 ? 0 : index * 0.02;
+        }
         const progress = Math.max(0, Math.min(rawProgress, useProjectedMotion ? 0.999 : 0.985));
-        const inPit = (line.status || '').toUpperCase() === 'PIT';
         try {
           const point = path.getPointAtLength(progress * total);
           // Prevent complete label overlap when cars are nose-to-tail in DRS range
@@ -484,6 +589,8 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
 
     // Render leader last so P1 is always on top of the SVG z-order
     const orderedPoints = useMemo(() => [...points].reverse(), [points]);
+    const flagKind = useMemo(() => classifyTrackStatusKind(trackStatus), [trackStatus]);
+    const surface = useMemo(() => resolveTrackSurface(flagKind, preview), [flagKind, preview]);
 
     return (
       <svg
@@ -492,6 +599,7 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         role="img"
         aria-label={`${circuit.name} track map`}
         data-testid="circuit-track-map"
+        data-track-flag={flagKind}
       >
         {/* Top-down aerial satellite tiles or subtle telemetry radar grid */}
         {satellite && satelliteTiles.length > 0 ? (
@@ -542,6 +650,21 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
           </g>
         )}
 
+        {/* Layer 0: Subtle ambient track-flag halo during Yellow / SC / VSC / Red */}
+        {surface.haloStroke && (
+          <path
+            d={effectivePath}
+            fill="none"
+            stroke={surface.haloStroke}
+            strokeWidth={surface.haloWidth * scaleFactor}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            data-testid="circuit-track-flag-halo"
+            className={surface.haloPulse ? 'motion-safe:animate-pulse' : undefined}
+            style={{ transition: 'stroke 240ms ease' }}
+          />
+        )}
+
         {/* Layer 1: Outer track runoff shadow */}
         <path
           d={effectivePath}
@@ -556,34 +679,38 @@ export const LiveCircuitMap = memo<LiveCircuitMapProps>(
         <path
           d={effectivePath}
           fill="none"
-          stroke={preview ? 'rgba(34, 211, 238, 0.35)' : 'rgba(255, 255, 255, 0.24)'}
+          stroke={surface.kerbStroke}
           strokeWidth={18 * scaleFactor}
           strokeLinejoin="round"
           strokeLinecap="round"
+          data-testid="circuit-track-kerb"
+          style={{ transition: 'stroke 240ms ease' }}
         />
 
         {/* Layer 3: Tarmac / asphalt ribbon */}
         <path
           d={effectivePath}
           fill="none"
-          stroke={preview ? '#0b1a22' : '#14171f'}
+          stroke={surface.tarmacStroke}
           strokeWidth={13 * scaleFactor}
           strokeLinejoin="round"
           strokeLinecap="round"
+          style={{ transition: 'stroke 240ms ease' }}
         />
 
         {/* Layer 4: Centerline racing groove */}
         <path
           d={effectivePath}
           fill="none"
-          stroke={preview ? '#64748b' : '#3b4252'}
+          stroke={surface.grooveStroke}
           strokeWidth={3.5 * scaleFactor}
           strokeLinejoin="round"
           strokeLinecap="round"
-          vectorEffect={preview ? 'non-scaling-stroke' : undefined}
+          vectorEffect={preview && !surface.isAlert ? 'non-scaling-stroke' : undefined}
+          style={{ transition: 'stroke 240ms ease' }}
         />
 
-        {preview && (
+        {preview && !surface.isAlert && (
           <path
             d={effectivePath}
             fill="none"

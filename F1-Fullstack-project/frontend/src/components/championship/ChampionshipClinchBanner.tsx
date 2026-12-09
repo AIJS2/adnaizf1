@@ -230,7 +230,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
   teams,
   races = [],
   totalRaces,
-  currentYear = 2026,
+  currentYear = new Date().getFullYear(),
   activeFocus = 'both',
   compact = false,
 }) => {

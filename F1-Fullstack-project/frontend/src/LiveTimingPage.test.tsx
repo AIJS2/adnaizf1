@@ -691,4 +691,79 @@ describe('LiveTimingPage empty state & countdown integration', () => {
     fireEvent.click(clearFocusBtn);
     expect(screen.getByText(/22 \/ 22 cars shown/i)).toBeInTheDocument();
   });
+
+  it('displays qualifying break status and pauses live track motion between Q1 and Q2', () => {
+    renderLiveTiming();
+    const socket = MockWebSocket.instances[0];
+    expect(socket).toBeDefined();
+
+    act(() => {
+      socket.emitOpen();
+      socket.emitMessage({
+        type: 'TimingData',
+        status: 'live',
+        is_live_session: true,
+        session_state: 'live',
+        session_status: 'Finished',
+        session_title: 'Abu Dhabi Grand Prix - Qualifying',
+        qualifying_part: 1,
+        clock: {
+          utc: '2026-12-05T14:20:00Z',
+          remaining: '00:00:00',
+          extrapolating: false,
+        },
+        circuit: {
+          key: 'yas-marina',
+          name: 'Yas Marina Circuit',
+          location: 'Abu Dhabi',
+          country: 'UAE',
+          viewBox: '0 0 500 500',
+          path: 'M 10 10 L 100 10 L 100 100 Z',
+        },
+        lines: [
+          {
+            position: 1,
+            driver: 'HAD',
+            team: 'Red Bull Racing',
+            status: 'PIT',
+            gap: 'LEADER',
+            interval: '-',
+            best_lap: '1:23.100',
+            lastLap: '1:23.100',
+            pits: 1,
+            tyre: 'S',
+            tyre_age: 3,
+            progress: 0.99,
+          },
+          {
+            position: 16,
+            driver: 'BOR',
+            team: 'Audi',
+            status: 'KO',
+            knocked_out: true,
+            gap: '+0.932',
+            interval: '+0.120',
+            best_lap: '1:24.032',
+            lastLap: '1:24.032',
+            pits: 2,
+            tyre: 'S',
+            tyre_age: 6,
+            progress: 0,
+          },
+        ],
+        trackStatus: 'GREEN',
+        weather: { air: '25°C', track: '28°C', humidity: '68%', rain: 'DRY' },
+        messages: [{ time: '2026-12-05T14:21:00', msg: 'Q2 WILL START AT 18:27', type: 'system' }],
+        radio: [],
+      });
+    });
+
+    expect(screen.getAllByText('Q1 → Q2 BREAK').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('pitwall-track-status-banner')).toHaveTextContent(
+      'Q2 WILL START AT 18:27',
+    );
+    expect(screen.queryByText('LIVE SIGNAL DETECTED')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('driver-marker-HAD')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('driver-marker-BOR')).not.toBeInTheDocument();
+  });
 });

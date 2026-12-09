@@ -1,6 +1,6 @@
 import {
-  CANONICAL_CIRCUITS,
   CircuitGeometry,
+  getCircuitGeometry,
   sampleCircuitPosition,
 } from './circuitPaths';
 
@@ -26,8 +26,8 @@ export interface RenderedAeroZone {
 }
 
 /**
- * Curvature-verified 2026 Active Aero Straight Mode zones for all 25 canonical circuits,
- * keyed by canonical calendar round (1..25).
+ * Curvature-verified Active Aero Straight Mode zones for all 27 canonical circuits,
+ * keyed by canonical circuit ID (1..27, including 2027 venues Portimão & Istanbul Park).
  *
  * Zones wrapping across Start/Finish intentionally specify start > end and are assembled
  * in track-travel order by buildOrderedZonePoints so SVG polylines never draw chords.
@@ -141,16 +141,17 @@ export const CIRCUIT_AERO_ZONES: Record<number, StraightModeZoneDef[]> = {
   25: [
     { start: 0.992, end: 0.165, name: 'Main Pit Straight' },
   ],
+  // 26: Autódromo Internacional do Algarve (Portimão, Portugal)
+  26: [
+    { start: 0.938, end: 0.100, name: 'Main Pit Straight' },
+    { start: 0.268, end: 0.343, name: 'Turn 4 to Turn 5' },
+  ],
+  // 27: Istanbul Park (Istanbul, Türkiye)
+  27: [
+    { start: 0.975, end: 0.062, name: 'Main Pit Straight' },
+    { start: 0.787, end: 0.887, name: 'Back Straight (Turn 11 to Turn 12)' },
+  ],
 };
-
-function normaliseText(value?: string | null): string {
-  return (value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
 
 function detectFallbackStraightZones(geom: CircuitGeometry): StraightModeZoneDef[] {
   if (!geom.points || geom.points.length < 20) {
@@ -216,30 +217,30 @@ function detectFallbackStraightZones(geom: CircuitGeometry): StraightModeZoneDef
 }
 
 /**
- * Resolve verified 2026 Active Aero Straight Mode zones for a circuit geometry.
+ * Resolve verified Active Aero Straight Mode zones for a circuit geometry.
+ * Matches by canonical venue identity (location, name, aliases, circuitKey, country)
+ * BEFORE falling back to legacy numeric `round` so shifted multi-season calendars
+ * (e.g. 2027 R1 Bahrain vs 2026 R1 Melbourne) always map to the true circuit zones.
  */
 export function getCircuitAeroZones(geom: CircuitGeometry): StraightModeZoneDef[] {
-  const byRound = CIRCUIT_AERO_ZONES[geom.round];
-  if (byRound && CANONICAL_CIRCUITS.some((c) => c.round === geom.round && c.name === geom.name)) {
-    return byRound;
-  }
-
-  const geomLoc = normaliseText(geom.location);
-  const geomName = normaliseText(geom.name);
-  const canonicalMatch = CANONICAL_CIRCUITS.find((c) => {
-    const cLoc = normaliseText(c.location);
-    const cName = normaliseText(c.name);
-    return (
-      (geomLoc && (cLoc === geomLoc || cLoc.includes(geomLoc) || geomLoc.includes(cLoc))) ||
-      (geomName && (cName === geomName || cName.includes(geomName) || geomName.includes(cName)))
-    );
+  const canonicalMatch = getCircuitGeometry({
+    circuitKey: geom.circuitKey,
+    name: geom.name,
+    location: geom.location,
+    country: geom.country,
   });
 
   if (canonicalMatch && CIRCUIT_AERO_ZONES[canonicalMatch.round]) {
     return CIRCUIT_AERO_ZONES[canonicalMatch.round];
   }
 
-  if (byRound) {
+  const hasIdentityText = Boolean(
+    (geom.location && geom.location.trim()) ||
+      (geom.name && geom.name.trim()) ||
+      (geom.country && geom.country.trim()),
+  );
+  const byRound = CIRCUIT_AERO_ZONES[geom.round];
+  if (byRound && !hasIdentityText) {
     return byRound;
   }
 

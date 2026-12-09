@@ -47,7 +47,7 @@ function calculateAverageSpeed(lengthStr: string, lapRecordStr?: string): string
  * - High-fidelity Vector Circuit Path with glowing outline
  * - Clean Turn Markers (apex anchor dots + compact badges, no long leader lines)
  * - Sector 1 / 2 / 3 segment highlighting
- * - Active Aero straight-line zones (2026 Straight Mode)
+ * - Active Aero straight-line zones (Active Aero Straight Mode)
  * - Telemetry Footer: Average Speed, Circuit Length, Lap Record
  */
 export function TrackMap({
@@ -116,7 +116,7 @@ export function TrackMap({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    title={mode === 'Aero' ? '2026 Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
+                    title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                     onClick={() => setActiveMode(mode)}
                     data-testid={`circuit-tab-${mode.toLowerCase()}`}
                     className={`inline-flex h-full items-center justify-center px-3 sm:px-3.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${

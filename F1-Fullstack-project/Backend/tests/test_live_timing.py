@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import json
 import os
 import time
@@ -25,11 +26,16 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import main  # noqa: E402
 import routers.livetiming as livetiming  # noqa: E402
-from services import circuit_map_service, openf1_service  # noqa: E402
+from services import canonical_circuits, circuit_map_service, openf1_service  # noqa: E402
 from services.livetiming_service import (  # noqa: E402
     LiveTimingState,
     clear_radio_cache,
     get_cached_radio,
+)
+from services.signalr_parsers import (  # noqa: E402
+    TEAM_LOOKUP,
+    extract_active_yellow_sectors,
+    resolve_track_status,
 )
 
 SESSION_PATH = (
@@ -423,6 +429,90 @@ class CircuitMapTests(unittest.TestCase):
             )
         )
 
+    def test_resolves_2027_portimao_istanbul_and_all_24_venues(self):
+        for alias in (
+            "portimao",
+            "Portimão",
+            "Algarve",
+            "Portuguese Grand Prix",
+            "Portugal",
+            "Autódromo Internacional do Algarve",
+        ):
+            portimao = circuit_map_service.resolve_circuit({"Meeting": {"Name": alias}})
+            self.assertIsNotNone(portimao, f"Expected Portimão match for {alias!r}")
+            assert portimao is not None
+            self.assertEqual(portimao["key"], "portimao")
+            self.assertEqual(portimao["circuitKey"], 147)
+            self.assertEqual(portimao["viewBox"], "0 0 500 500")
+            self.assertTrue(str(portimao["path"]).startswith("M"))
+
+        for alias in (
+            "istanbul",
+            "Istanbul Park",
+            "Turkish Grand Prix",
+            "Turkey",
+            "Türkiye",
+            "Intercity Istanbul Park",
+        ):
+            istanbul = circuit_map_service.resolve_circuit({"Meeting": {"Name": alias}})
+            self.assertIsNotNone(istanbul, f"Expected Istanbul match for {alias!r}")
+            assert istanbul is not None
+            self.assertEqual(istanbul["key"], "istanbul")
+            self.assertEqual(istanbul["circuitKey"], 59)
+            self.assertEqual(istanbul["viewBox"], "0 0 500 500")
+            self.assertTrue(str(istanbul["path"]).startswith("M"))
+
+        venues_2027 = [
+            ("bahrain", {"Meeting": {"Name": "Bahrain Grand Prix", "Location": "Sakhir", "Circuit": {"ShortName": "Sakhir"}}}),
+            ("jeddah", {"Meeting": {"Name": "Saudi Arabian Grand Prix", "Location": "Jeddah", "Circuit": {"ShortName": "Jeddah"}}}),
+            ("melbourne", {"Meeting": {"Name": "Australian Grand Prix", "Location": "Melbourne", "Circuit": {"ShortName": "Melbourne"}}}),
+            ("suzuka", {"Meeting": {"Name": "Japanese Grand Prix", "Location": "Suzuka", "Circuit": {"ShortName": "Suzuka"}}}),
+            ("shanghai", {"Meeting": {"Name": "Chinese Grand Prix", "Location": "Shanghai", "Circuit": {"ShortName": "Shanghai"}}}),
+            ("miami", {"Meeting": {"Name": "Miami Grand Prix", "Location": "Miami", "Circuit": {"ShortName": "Miami"}}}),
+            ("montreal", {"Meeting": {"Name": "Canadian Grand Prix", "Location": "Montréal", "Circuit": {"ShortName": "Montreal"}}}),
+            ("monaco", {"Meeting": {"Name": "Monaco Grand Prix", "Location": "Monaco", "Circuit": {"ShortName": "Monte Carlo"}}}),
+            ("portimao", {"Meeting": {"Name": "Portuguese Grand Prix", "Location": "Portimão", "Circuit": {"ShortName": "Portimao"}}}),
+            ("silverstone", {"Meeting": {"Name": "British Grand Prix", "Location": "Silverstone", "Circuit": {"ShortName": "Silverstone"}}}),
+            ("spielberg", {"Meeting": {"Name": "Austrian Grand Prix", "Location": "Spielberg", "Circuit": {"ShortName": "Spielberg"}}}),
+            ("spa-francorchamps", {"Meeting": {"Name": "Belgian Grand Prix", "Location": "Spa-Francorchamps", "Circuit": {"ShortName": "Spa-Francorchamps"}}}),
+            ("hungaroring", {"Meeting": {"Name": "Hungarian Grand Prix", "Location": "Budapest", "Circuit": {"ShortName": "Hungaroring"}}}),
+            ("monza", {"Meeting": {"Name": "Italian Grand Prix", "Location": "Monza", "Circuit": {"ShortName": "Monza"}}}),
+            ("madrid", {"Meeting": {"Name": "Spanish Grand Prix", "Location": "Madrid", "Circuit": {"ShortName": "IFEMA Madring"}}}),
+            ("baku", {"Meeting": {"Name": "Azerbaijan Grand Prix", "Location": "Baku", "Circuit": {"ShortName": "Baku"}}}),
+            ("istanbul", {"Meeting": {"Name": "Turkish Grand Prix", "Location": "Istanbul", "Circuit": {"ShortName": "Istanbul Park"}}}),
+            ("marina-bay", {"Meeting": {"Name": "Singapore Grand Prix", "Location": "Marina Bay", "Circuit": {"ShortName": "Marina Bay"}}}),
+            ("austin", {"Meeting": {"Name": "United States Grand Prix", "Location": "Austin", "Circuit": {"ShortName": "Austin"}}}),
+            ("mexico-city", {"Meeting": {"Name": "Mexico City Grand Prix", "Location": "Mexico City", "Circuit": {"ShortName": "Mexico City"}}}),
+            ("interlagos", {"Meeting": {"Name": "São Paulo Grand Prix", "Location": "São Paulo", "Circuit": {"ShortName": "Interlagos"}}}),
+            ("las-vegas", {"Meeting": {"Name": "Las Vegas Grand Prix", "Location": "Las Vegas", "Circuit": {"ShortName": "Las Vegas"}}}),
+            ("lusail", {"Meeting": {"Name": "Qatar Grand Prix", "Location": "Lusail", "Circuit": {"ShortName": "Lusail"}}}),
+            ("yas-marina", {"Meeting": {"Name": "Abu Dhabi Grand Prix", "Location": "Yas Island", "Circuit": {"ShortName": "Yas Marina Circuit"}}}),
+        ]
+        self.assertEqual(len(venues_2027), 24)
+        for expected_key, session_info in venues_2027:
+            resolved = circuit_map_service.resolve_circuit(session_info)
+            self.assertIsNotNone(resolved, f"2027 venue {expected_key} returned None")
+            assert resolved is not None
+            self.assertEqual(resolved["key"], expected_key)
+            self.assertTrue(str(resolved["path"]).startswith("M"))
+
+        # Canonical geometry lookup resolves 2027 round 9 (Portimão) & round 17 (Istanbul) without colliding with 2026 rounds
+        can_portimao = canonical_circuits.get_canonical_circuit(
+            9, location="Portimão", country="Portugal"
+        )
+        self.assertIsNotNone(can_portimao)
+        assert can_portimao is not None
+        self.assertEqual(can_portimao["circuit_key"], 147)
+        self.assertEqual(can_portimao["location"], "Portimão")
+
+        can_istanbul = canonical_circuits.get_canonical_circuit(
+            17, location="Istanbul", country="Türkiye"
+        )
+        self.assertIsNotNone(can_istanbul)
+        assert can_istanbul is not None
+        self.assertEqual(can_istanbul["circuit_key"], 59)
+        self.assertEqual(can_istanbul["location"], "Istanbul")
+
 
 class TeamRadioFallbackTests(unittest.TestCase):
     def setUp(self):
@@ -589,6 +679,121 @@ class OpenF1PaywallTests(unittest.TestCase):
         self.assertEqual(payload["status"], "unavailable_subscription")
         self.assertEqual(payload["data"], [])
         self.assertIn("paid", payload["warning"].lower())
+
+    def test_openf1_status_probes_current_utc_year_with_preseason_fallback(self):
+        class FakeDatetime2027:
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2027, 1, 15, 12, 0, tzinfo=tz or timezone.utc)
+
+        # In-season: current year has sessions -> single call, no fallback needed
+        with (
+            patch("services.openf1_service.datetime", FakeDatetime2027),
+            patch(
+                "services.openf1_service.get_sessions",
+                return_value=[{"session_key": 20001}],
+            ) as mock_sessions,
+        ):
+            status = openf1_service.openf1_status()
+        self.assertTrue(status["connected"])
+        self.assertFalse(status["paywalled"])
+        mock_sessions.assert_called_once_with(2027)
+
+        # Pre-season: current year empty -> gracefully falls back to current_year - 1
+        with (
+            patch("services.openf1_service.datetime", FakeDatetime2027),
+            patch(
+                "services.openf1_service.get_sessions",
+                side_effect=lambda yr: [] if yr == 2027 else [{"session_key": 11430}],
+            ) as mock_sessions,
+        ):
+            status = openf1_service.openf1_status()
+        self.assertTrue(status["connected"])
+        self.assertEqual(
+            [c.args[0] for c in mock_sessions.call_args_list], [2027, 2026]
+        )
+
+        # Pre-season 404 (None) -> gracefully falls back to current_year - 1
+        with (
+            patch("services.openf1_service.datetime", FakeDatetime2027),
+            patch(
+                "services.openf1_service.get_sessions",
+                side_effect=lambda yr: None if yr == 2027 else [{"session_key": 11430}],
+            ) as mock_sessions,
+        ):
+            status = openf1_service.openf1_status()
+        self.assertTrue(status["connected"])
+        self.assertEqual(
+            [c.args[0] for c in mock_sessions.call_args_list], [2027, 2026]
+        )
+
+        # Paywall triggered during current year probe -> does NOT retry previous year
+        def paywall_on_probe(yr: int):
+            openf1_service.note_paywall(401, '{"detail": "live paywall"}')
+            return None
+
+        with (
+            patch("services.openf1_service.datetime", FakeDatetime2027),
+            patch(
+                "services.openf1_service.get_sessions",
+                side_effect=paywall_on_probe,
+            ) as mock_sessions,
+        ):
+            status = openf1_service.openf1_status()
+        self.assertFalse(status["connected"])
+        self.assertTrue(status["paywalled"])
+        mock_sessions.assert_called_once_with(2027)
+
+    def test_2027_car_numbers_team_lookup_and_live_state_fallback(self):
+        expected = {
+            "50": "Haas F1 Team",
+            "51": "Haas F1 Team",
+            "87": "Haas F1 Team",
+            "4": "McLaren",
+            "1": "McLaren",
+            "12": "Mercedes",
+            "3": "Red Bull Racing",
+            "6": "Red Bull Racing",
+            "41": "Racing Bulls",
+            "30": "Racing Bulls",
+            "11": "Cadillac",
+            "77": "Cadillac",
+            "5": "Audi",
+            "27": "Audi",
+            "10": "Alpine",
+            "43": "Alpine",
+        }
+        for number, team in expected.items():
+            self.assertEqual(TEAM_LOOKUP.get(number), team)
+
+        # Verify LiveTimingState falls back to TEAM_LOOKUP when TeamName is omitted
+        state = LiveTimingState()
+        state.update(
+            "DriverList",
+            {
+                "12": {"RacingNumber": "12", "Tla": "ANT"},
+                "4": {"RacingNumber": "4", "Tla": "NOR"},
+                "50": {"RacingNumber": "50", "Tla": "CAM"},
+                "51": {"RacingNumber": "51", "Tla": "CAM"},
+            },
+        )
+        state.update(
+            "TimingData",
+            {
+                "Lines": {
+                    "12": {"Position": "1", "GapToLeader": "LAP 10"},
+                    "4": {"Position": "2", "GapToLeader": "+1.200"},
+                    "50": {"Position": "3", "GapToLeader": "+5.000"},
+                    "51": {"Position": "4", "GapToLeader": "+6.100"},
+                }
+            },
+        )
+        snap = state.snapshot()
+        by_num = {row["racing_number"]: row for row in snap["lines"]}
+        self.assertEqual(by_num["12"]["team"], "Mercedes")
+        self.assertEqual(by_num["4"]["team"], "McLaren")
+        self.assertEqual(by_num["50"]["team"], "Haas F1 Team")
+        self.assertEqual(by_num["51"]["team"], "Haas F1 Team")
 
 
 class ScheduleGateTests(unittest.TestCase):
@@ -1095,6 +1300,365 @@ class SignalRHandshakeAndFullParityTests(unittest.TestCase):
         self.assertEqual(by_drv["PER"]["gap"], "+2.719")
         self.assertEqual(by_drv["PER"]["interval"], "+1.163")
         self.assertEqual(by_drv["PER"]["best_lap"], "1:37.383")
+
+    def test_qualifying_break_marks_paused_and_parks_pit_and_ko_cars(self):
+        state = LiveTimingState()
+        state.update_batch(
+            {
+                "SessionInfo": {
+                    "Key": 11430,
+                    "Type": "Qualifying",
+                    "Name": "Qualifying",
+                    "SessionStatus": "Inactive",
+                    "ArchiveStatus": {"Status": "Generating"},
+                    "Meeting": {"Name": "Abu Dhabi Grand Prix", "Location": "Yas Marina"},
+                },
+                "SessionData": {
+                    "Series": [{"QualifyingPart": 1}, {"QualifyingPart": 2}],
+                    "StatusSeries": [
+                        {"Utc": "2026-12-05T14:40:00Z", "SessionStatus": "Started"},
+                        {"Utc": "2026-12-05T14:48:00Z", "SessionStatus": "Finished"},
+                    ],
+                },
+                "SessionStatus": {"Status": "Finished", "Started": "Finished"},
+                "ExtrapolatedClock": {
+                    "Utc": "2026-12-05T14:48:00Z",
+                    "Remaining": "00:00:00",
+                    "Extrapolating": False,
+                },
+                "TrackStatus": {"Status": "1"},
+                "RaceControlMessages": {
+                    "Messages": [
+                        {
+                            "Utc": "2026-12-05T14:48:01",
+                            "Category": "Flag",
+                            "Message": "CHEQUERED FLAG",
+                        },
+                        {
+                            "Utc": "2026-12-05T14:50:28",
+                            "Category": "Other",
+                            "Message": "Q3 WILL START AT 18:54",
+                        },
+                    ]
+                },
+                "DriverList": {
+                    "6": {"RacingNumber": "6", "Tla": "HAD", "TeamName": "Red Bull Racing"},
+                    "3": {"RacingNumber": "3", "Tla": "VER", "TeamName": "Red Bull Racing"},
+                    "10": {"RacingNumber": "10", "Tla": "GAS", "TeamName": "Alpine"},
+                },
+                "TimingData": {
+                    "Lines": {
+                        "6": {
+                            "Position": "1",
+                            "InPit": True,
+                            "KnockedOut": False,
+                            "BestLapTimes": [{"Value": "1:23.100"}, {"Value": "1:22.400"}, {}],
+                        },
+                        "3": {
+                            "Position": "2",
+                            "InPit": True,
+                            "KnockedOut": False,
+                            "BestLapTimes": [{"Value": "1:23.200"}, {"Value": "1:22.550"}, {}],
+                            "Stats": [{}, {"TimeDiffToFastest": "+0.150"}],
+                        },
+                        "10": {
+                            "Position": "11",
+                            "InPit": True,
+                            "KnockedOut": True,
+                            "BestLapTimes": [{"Value": "1:23.900"}, {"Value": "1:23.459"}, {}],
+                            "Stats": [{}, {"TimeDiffToFastest": "+1.059"}],
+                        },
+                    }
+                },
+            }
+        )
+
+        snap = state.snapshot()
+        self.assertEqual(snap["session_state"], "live")
+        self.assertTrue(snap["session_paused"])
+        self.assertEqual(snap["pause_reason"], "Q2 → Q3 BREAK")
+        self.assertEqual(snap["pause_detail"], "Q3 WILL START AT 18:54")
+
+        by_drv = {row["driver"]: row for row in snap["lines"]}
+        self.assertEqual(by_drv["HAD"]["status"], "PIT")
+        self.assertAlmostEqual(by_drv["HAD"]["progress"], 0.99, places=4)
+        self.assertAlmostEqual(by_drv["VER"]["progress"], 0.985, places=4)
+        self.assertEqual(by_drv["GAS"]["status"], "KO")
+        self.assertEqual(by_drv["GAS"]["progress"], 0.0)
+
+        # Q3 starts: green light clears pause and on-track car becomes track reference while P1 remains in PIT
+        state.update("SessionData", {"Series": [{"QualifyingPart": 3}]})
+        state.update("SessionStatus", {"Status": "Started"})
+        state.update(
+            "ExtrapolatedClock",
+            {
+                "Utc": "2026-12-05T14:54:00Z",
+                "Remaining": "00:12:00",
+                "Extrapolating": True,
+            },
+        )
+        state.update(
+            "RaceControlMessages",
+            {
+                "Messages": [
+                    {
+                        "Utc": "2026-12-05T14:54:00",
+                        "Category": "Flag",
+                        "Message": "GREEN LIGHT - PIT EXIT OPEN",
+                    }
+                ]
+            },
+        )
+        state.update("TimingData", {"Lines": {"3": {"InPit": False, "PitOut": False}}})
+
+        q3_snap = state.snapshot()
+        self.assertEqual(q3_snap["session_state"], "live")
+        self.assertFalse(q3_snap["session_paused"])
+        self.assertIsNone(q3_snap["pause_reason"])
+
+        q3_drv = {row["driver"]: row for row in q3_snap["lines"]}
+        self.assertAlmostEqual(q3_drv["HAD"]["progress"], 0.99, places=4)
+        self.assertEqual(q3_drv["VER"]["status"], "TRACK")
+        self.assertEqual(q3_drv["VER"]["progress"], 0.0)
+        self.assertEqual(q3_drv["GAS"]["progress"], 0.0)
+
+    def test_red_flag_marks_session_paused(self):
+        state = LiveTimingState()
+        state.update_batch(
+            {
+                "SessionInfo": {
+                    "Key": 11431,
+                    "Type": "Qualifying",
+                    "Name": "Qualifying",
+                    "SessionStatus": "Suspended",
+                    "Meeting": {"Name": "Abu Dhabi Grand Prix", "Location": "Yas Marina"},
+                },
+                "SessionStatus": {"Status": "Suspended"},
+                "TrackStatus": {"Status": "5"},
+                "DriverList": {"6": {"RacingNumber": "6", "Tla": "HAD", "TeamName": "Red Bull Racing"}},
+                "TimingData": {"Lines": {"6": {"Position": "1", "InPit": True}}},
+            }
+        )
+
+        snap = state.snapshot()
+        self.assertEqual(snap["session_state"], "live")
+        self.assertTrue(snap["session_paused"])
+        self.assertEqual(snap["pause_reason"], "RED FLAG · SESSION SUSPENDED")
+
+
+class TrackStatusAndYellowSectorTests(unittest.TestCase):
+    def test_resolve_track_status_codes_text_and_incremental_payloads(self):
+        # Numeric codes (str and int)
+        self.assertEqual(resolve_track_status({"Status": "1"}), "GREEN")
+        self.assertEqual(resolve_track_status({"Status": 2}), "YELLOW")
+        self.assertEqual(resolve_track_status({"Status": "4"}), "SC")
+        self.assertEqual(resolve_track_status({"Status": "5"}), "RED")
+        self.assertEqual(resolve_track_status({"Status": 6}), "VSC")
+        self.assertEqual(resolve_track_status({"Status": "7"}), "VSC ENDING")
+        self.assertEqual(
+            resolve_track_status({"Status": "2", "Message": "DoubleYellow"}),
+            "DOUBLE YELLOW",
+        )
+
+        # SignalR text Messages without Status
+        self.assertEqual(resolve_track_status({"Message": "AllClear"}, current="SC"), "GREEN")
+        self.assertEqual(resolve_track_status({"Message": "Yellow"}), "YELLOW")
+        self.assertEqual(resolve_track_status({"Message": "DoubleYellow"}), "DOUBLE YELLOW")
+        self.assertEqual(resolve_track_status({"Message": "SCDeployed"}), "SC")
+        self.assertEqual(resolve_track_status({"Message": "Red"}), "RED")
+        self.assertEqual(resolve_track_status({"Message": "VSCDeployed"}), "VSC")
+        self.assertEqual(resolve_track_status({"Message": "VSCEnding"}), "VSC ENDING")
+
+        # Incremental payloads lacking Status & recognized Message must not reset to GREEN
+        self.assertEqual(resolve_track_status({}, current="SC"), "SC")
+        self.assertEqual(resolve_track_status({"_kf": True}, current="VSC"), "VSC")
+        self.assertEqual(resolve_track_status({"Message": ""}, current="YELLOW"), "YELLOW")
+        self.assertEqual(
+            resolve_track_status({"Message": "UnrecognizedUpdate"}, current="RED"),
+            "RED",
+        )
+        self.assertEqual(
+            resolve_track_status({"Status": None, "Message": "Noise"}, current="VSC ENDING"),
+            "VSC ENDING",
+        )
+        # Explicit unknown Status + Message keeps legacy fallback behavior
+        self.assertEqual(
+            resolve_track_status({"Status": "99", "Message": "CLEAR"}),
+            "CLEAR",
+        )
+
+    def test_live_timing_state_preserves_track_status_across_incremental_updates(self):
+        state = LiveTimingState()
+        state.update("TrackStatus", {"Message": "VSCDeployed"})
+        self.assertEqual(state.snapshot()["trackStatus"], "VSC")
+
+        state.update("TrackStatus", {"_kf": True})
+        self.assertEqual(state.snapshot()["trackStatus"], "VSC")
+
+        state.update("TrackStatus", {"Message": "UnknownText"})
+        self.assertEqual(state.snapshot()["trackStatus"], "VSC")
+
+        state.update("TrackStatus", {"Message": "VSCEnding"})
+        self.assertEqual(state.snapshot()["trackStatus"], "VSC ENDING")
+
+        state.update("TrackStatus", {"Message": "AllClear"})
+        self.assertEqual(state.snapshot()["trackStatus"], "GREEN")
+
+    def test_session_data_status_series_updates_track_status_with_batch_precedence(self):
+        # StatusSeries alone updates track_status and ignores unrecognized values
+        state = LiveTimingState()
+        state.update(
+            "SessionData",
+            {
+                "StatusSeries": [
+                    {"Utc": "2026-12-06T13:00:00Z", "SessionStatus": "Started"},
+                    {"Utc": "2026-12-06T13:05:00Z", "TrackStatus": "Yellow"},
+                    {"Utc": "2026-12-06T13:06:00Z", "TrackStatus": "SCDeployed"},
+                    {"Utc": "2026-12-06T13:07:00Z", "TrackStatus": "UnrecognizedStatus"},
+                ]
+            },
+        )
+        self.assertEqual(state.snapshot()["trackStatus"], "SC")
+
+        # Incremental numeric-keyed StatusSeries dict
+        state.update(
+            "SessionData",
+            {
+                "StatusSeries": {
+                    "4": {"Utc": "2026-12-06T13:10:00Z", "TrackStatus": "VSCDeployed"},
+                    "5": {"Utc": "2026-12-06T13:12:00Z", "TrackStatus": "VSCEnding"},
+                }
+            },
+        )
+        self.assertEqual(state.snapshot()["trackStatus"], "VSC ENDING")
+
+        # In update_batch, TrackStatus runs after SessionData and overrides StatusSeries
+        batch_state = LiveTimingState()
+        batch_state.update_batch(
+            {
+                "SessionData": {
+                    "StatusSeries": [
+                        {"Utc": "2026-12-06T13:00:00Z", "TrackStatus": "SCDeployed"},
+                    ]
+                },
+                "TrackStatus": {"Status": "1", "Message": "AllClear"},
+            }
+        )
+        self.assertEqual(batch_state.snapshot()["trackStatus"], "GREEN")
+
+        # Empty/incremental TrackStatus after SessionData keeps StatusSeries value
+        batch_keep = LiveTimingState()
+        batch_keep.update_batch(
+            {
+                "SessionData": {
+                    "StatusSeries": [
+                        {"Utc": "2026-12-06T13:00:00Z", "TrackStatus": "Red"},
+                    ]
+                },
+                "TrackStatus": {"_kf": True},
+            }
+        )
+        self.assertEqual(batch_keep.snapshot()["trackStatus"], "RED")
+
+    def test_extract_active_yellow_sectors_extraction_and_clearing(self):
+        # Newest-first messages: sector 14 single yellow, sector 15 double yellow, sector 9 cleared
+        newest_first = [
+            {"time": "2026-12-06T13:10:20Z", "msg": "CLEAR IN TRACK SECTOR 9"},
+            {"time": "2026-12-06T13:10:15Z", "msg": "DOUBLE YELLOW IN TRACK SECTOR 15"},
+            {"time": "2026-12-06T13:10:10Z", "msg": "YELLOW IN TRACK SECTOR 14"},
+            {"time": "2026-12-06T13:10:05Z", "msg": "YELLOW IN TRACK SECTOR 9"},
+        ]
+        self.assertEqual(extract_active_yellow_sectors(newest_first), ([14], [15]))
+
+        # Chronological (oldest-first) messages with ascending timestamps auto-detected
+        chronological = list(reversed(newest_first))
+        self.assertEqual(extract_active_yellow_sectors(chronological), ([14], [15]))
+
+        # Upgrade from single yellow to double yellow in the same sector
+        upgraded = [
+            {"time": "2026-12-06T13:11:10Z", "msg": "DOUBLE YELLOW IN TRACK SECTOR 14"},
+            {"time": "2026-12-06T13:11:00Z", "msg": "YELLOW IN TRACK SECTOR 14"},
+        ]
+        self.assertEqual(extract_active_yellow_sectors(upgraded), ([], [14]))
+
+        # Downgrade from double yellow to single yellow in the same sector
+        downgraded = [
+            {"time": "2026-12-06T13:12:10Z", "msg": "YELLOW IN TRACK SECTOR 14"},
+            {"time": "2026-12-06T13:12:00Z", "msg": "DOUBLE YELLOW IN TRACK SECTOR 14"},
+        ]
+        self.assertEqual(extract_active_yellow_sectors(downgraded), ([14], []))
+
+        # TRACK CLEAR clears earlier sectors, while later sectors stay active
+        after_track_clear = [
+            {"time": "2026-12-06T13:15:30Z", "msg": "YELLOW IN TRACK SECTOR 3"},
+            {"time": "2026-12-06T13:15:10Z", "msg": "TRACK CLEAR"},
+            {"time": "2026-12-06T13:14:50Z", "msg": "DOUBLE YELLOW IN TRACK SECTOR 15"},
+            {"time": "2026-12-06T13:14:40Z", "msg": "YELLOW IN TRACK SECTOR 14"},
+        ]
+        self.assertEqual(extract_active_yellow_sectors(after_track_clear), ([3], []))
+
+        # GREEN LIGHT and CHEQUERED FLAG clear all prior yellow sectors
+        green_cleared = [
+            {"time": "2026-12-06T13:20:00Z", "msg": "GREEN LIGHT - PIT EXIT OPEN"},
+            {"time": "2026-12-06T13:19:30Z", "msg": "DOUBLE YELLOW IN TRACK SECTOR 15"},
+        ]
+        self.assertEqual(extract_active_yellow_sectors(green_cleared), ([], []))
+
+        chequered_cleared = [
+            {"time": "2026-12-06T14:30:00Z", "msg": "CHEQUERED FLAG"},
+            {"time": "2026-12-06T14:29:40Z", "msg": "YELLOW IN TRACK SECTOR 14"},
+        ]
+        self.assertEqual(extract_active_yellow_sectors(chequered_cleared), ([], []))
+
+    def test_snapshot_and_empty_snapshot_yellow_sectors(self):
+        empty = livetiming._empty_snapshot(livetiming.STATUS_NO_SESSION)
+        self.assertEqual(empty["yellow_sectors"], [])
+        self.assertEqual(empty["double_yellow_sectors"], [])
+
+        state = LiveTimingState()
+        state.update("SessionInfo", {"Name": "Race", "SessionStatus": "Started"})
+        state.update("SessionStatus", {"Status": "Started"})
+        state.update("TimingData", {"Lines": {"1": {"Position": "1"}}})
+        state.update("TrackStatus", {"Status": "2", "Message": "Yellow"})
+        state.update(
+            "RaceControlMessages",
+            {
+                "Messages": [
+                    {
+                        "Utc": "2026-12-06T13:10:00Z",
+                        "Category": "Flag",
+                        "Message": "YELLOW IN TRACK SECTOR 9",
+                    },
+                    {
+                        "Utc": "2026-12-06T13:10:05Z",
+                        "Category": "Flag",
+                        "Message": "YELLOW IN TRACK SECTOR 14",
+                    },
+                    {
+                        "Utc": "2026-12-06T13:10:10Z",
+                        "Category": "Flag",
+                        "Message": "DOUBLE YELLOW IN TRACK SECTOR 15",
+                    },
+                    {
+                        "Utc": "2026-12-06T13:10:15Z",
+                        "Category": "Flag",
+                        "Message": "CLEAR IN TRACK SECTOR 9",
+                    },
+                ]
+            },
+        )
+
+        yellow_snap = state.snapshot()
+        self.assertEqual(yellow_snap["trackStatus"], "YELLOW")
+        self.assertEqual(yellow_snap["yellow_sectors"], [14])
+        self.assertEqual(yellow_snap["double_yellow_sectors"], [15])
+
+        # Once TrackStatus returns to GREEN/AllClear, yellow sectors must be empty
+        state.update("TrackStatus", {"Status": "1", "Message": "AllClear"})
+        green_snap = state.snapshot()
+        self.assertEqual(green_snap["trackStatus"], "GREEN")
+        self.assertEqual(green_snap["yellow_sectors"], [])
+        self.assertEqual(green_snap["double_yellow_sectors"], [])
 
 
 if __name__ == "__main__":

@@ -25,8 +25,13 @@ import { teamLogos, getTeamColor, getDriverColor, getTeamLogoToneClass } from '.
 import { getDriverBio } from '../data/driverBio';
 import { DriverPortrait, TeamCarImage } from '../components/ui/F1Media';
 import { CountryFlag } from '../components/ui/CountryFlag';
-import { fetchChampionship, fetchStandings, fetchAllRaces } from '../services/api';
+import { fetchAllRaces, fetchChampionship, fetchStandings } from '../services/api';
 import type { ChampionshipPayload } from '../services/api';
+import {
+  fetchChampionshipWithFallback,
+  fetchStandingsWithFallback,
+  type ChampionshipWithFallback,
+} from '../utils/seasonFallback';
 import { SessionResultEntry } from '../types/f1';
 import ChampionshipWorm from '../components/ChampionshipWorm';
 import ChampionshipClinchBanner from '../components/championship/ChampionshipClinchBanner';
@@ -44,6 +49,9 @@ type ChampionshipView = {
   teams: NonNullable<ChampionshipPayload['teams']>;
   session_results: SessionResultEntry[];
   source?: string;
+  year?: number;
+  requestedYear?: number;
+  isFallbackSeason?: boolean;
 };
 
 const EMPTY_CHAMPIONSHIP: ChampionshipView = {
@@ -173,7 +181,7 @@ const PodiumCard = ({
           )}
         </div>
 
-        {/* Name & Team + Official 2026 Headshot Cutout / F1 Car Showcase */}
+        {/* Name & Team + Official Headshot Cutout / F1 Car Showcase */}
         {type === 'driver' ? (
           <div className="flex items-end justify-between gap-3 border-b border-white/[0.08] mb-3">
             <div className="min-w-0 flex-1 pb-3">
@@ -315,38 +323,38 @@ const StatsPage = () => {
   const { data, isLoading: loading, error, refetch } = useQuery<ChampionshipView>({
     queryKey: ['standings', currentYear],
     queryFn: async ({ signal }) => {
-      try {
-        const result = await fetchStandings(currentYear, signal);
-        return {
-          drivers: result.drivers ?? [],
-          teams: result.teams ?? [],
-          session_results: result.session_results ?? [],
-          source: (result as { source?: string }).source || 'sqlite_database',
-        };
-      } catch (err) {
-        if (signal?.aborted) throw err;
-        const result = await fetchChampionship(currentYear, signal);
-        return {
-          drivers: result.drivers ?? [],
-          teams: result.teams ?? [],
-          session_results: result.session_results ?? [],
-          source: 'cache_fallback',
-        };
-      }
+      const result = await fetchStandingsWithFallback(
+        currentYear,
+        signal,
+        fetchStandings,
+        fetchChampionship,
+      );
+      return {
+        drivers: result.drivers ?? [],
+        teams: result.teams ?? [],
+        session_results: result.session_results ?? [],
+        source: result.source,
+        year: result.year,
+        requestedYear: result.requestedYear,
+        isFallbackSeason: result.isFallbackSeason,
+      };
     },
   });
 
   const { drivers: rawDrivers, teams: rawTeams, session_results: sessionResults } =
     data ?? EMPTY_CHAMPIONSHIP;
 
-  const { data: championshipData } = useQuery<ChampionshipPayload>({
+  const { data: championshipData } = useQuery<ChampionshipWithFallback>({
     queryKey: ['championship', currentYear],
-    queryFn: ({ signal }) => fetchChampionship(currentYear, signal),
+    queryFn: ({ signal }) => fetchChampionshipWithFallback(currentYear, signal, fetchChampionship),
   });
 
+  const activeYear = data?.year ?? championshipData?.year ?? currentYear;
+  const isFallbackSeason = Boolean(data?.isFallbackSeason || championshipData?.isFallbackSeason);
+
   const { data: racesData } = useQuery({
-    queryKey: ['races', currentYear],
-    queryFn: ({ signal }) => fetchAllRaces(currentYear, signal),
+    queryKey: ['races', activeYear],
+    queryFn: ({ signal }) => fetchAllRaces(activeYear, signal),
   });
 
   const wormSessionResults =
@@ -515,15 +523,20 @@ const StatsPage = () => {
               <div className="flex flex-wrap items-center gap-2 mb-1.5 font-mono text-[11px] text-neutral-400">
                 <span className="inline-block w-1.5 h-4 bg-red-600 -skew-x-12 rounded-[1px]" aria-hidden="true" />
                 <span className="uppercase tracking-[0.18em] font-bold text-neutral-300">
-                  {currentYear} FIA Formula 1 World Championship
+                  {activeYear} FIA Formula 1 World Championship
                 </span>
+                {isFallbackSeason && (
+                  <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs bg-amber-500/15 border border-amber-400/35 text-amber-300">
+                    {currentYear} Pre-Season · Showing {activeYear} Final
+                  </span>
+                )}
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight italic font-display uppercase text-white leading-tight">
                 Championship <span className="text-neutral-300">Standings</span>
               </h1>
               <p className="text-neutral-400 mt-1 text-xs sm:text-sm font-medium">
-                Official {currentYear} FIA points classification, countback tie-breakers, and round-by-round telemetry.
+                Official {activeYear} FIA points classification, countback tie-breakers, and round-by-round telemetry.
               </p>
             </div>
 
@@ -692,7 +705,7 @@ const StatsPage = () => {
                   drivers={normalizedDrivers}
                   teams={normalizedTeams}
                   races={normalizedRaces}
-                  currentYear={currentYear}
+                  currentYear={activeYear}
                   activeFocus={activeTab === 'constructors' ? 'wcc' : 'wdc'}
                   compact
                 />

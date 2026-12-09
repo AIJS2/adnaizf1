@@ -9,7 +9,10 @@ Covers:
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import os
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -409,6 +412,81 @@ class Fastf1SafeAndSeasonServicesTests(unittest.TestCase):
         self.assertEqual(by_driver["Charles Leclerc"]["wins"], 1)
         self.assertEqual(by_driver["Charles Leclerc"]["podiums"], 2)
         self.assertEqual(by_driver["Charles Leclerc"]["countback"], [1, 0, 1])
+
+    def test_2027_driver_abbreviations_and_dynamic_default_years(self):
+        from scripts import generate_circuit_corners, seed_standings
+        from services import scraper, standings_db
+
+        # Verify all 22 confirmed 2027 driver TLAs are present in KNOWN_DRIVER_ABBREVIATIONS
+        expected_2027_tlas = {
+            "VER", "HAD",
+            "RUS", "ANT",
+            "LEC", "HAM",
+            "NOR", "PIA",
+            "ALO", "STR",
+            "GAS", "COL",
+            "ALB", "SAI",
+            "LAW", "LIN",
+            "BEA", "CAM",
+            "HUL", "BOR",
+            "PER", "BOT",
+        }
+        self.assertTrue(expected_2027_tlas.issubset(scraper.KNOWN_DRIVER_ABBREVIATIONS))
+        self.assertEqual(
+            scraper.strip_driver_abbreviation("Rafael CâmaraCAM"),
+            "Rafael Câmara",
+        )
+
+        # Verify standings_db & seed_standings resolve default year dynamically (UTC)
+        class FakeDatetime2027:
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2027, 3, 1, 10, 0, tzinfo=tz or timezone.utc)
+
+        with (
+            patch("services.standings_db.datetime", FakeDatetime2027),
+            patch(
+                "services.standings_db.get_driver_standings_from_db",
+                return_value=[{"name": "Andrea Kimi Antonelli"}],
+            ) as mock_drv,
+            patch(
+                "services.standings_db.get_constructor_standings_from_db",
+                return_value=[{"name": "Mercedes"}],
+            ) as mock_con,
+        ):
+            champ = standings_db.get_championship_from_db()
+        self.assertIsNotNone(champ)
+        assert champ is not None
+        self.assertEqual(champ["year"], 2027)
+        mock_drv.assert_called_once_with(2027)
+        mock_con.assert_called_once_with(2027)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cache_2027 = Path(tmpdir) / "championship_cache_2027.json"
+            cache_2027.write_text(
+                '{"year": 2027, "teams": [{"name": "Mercedes"}], "drivers": []}',
+                encoding="utf-8",
+            )
+            with (
+                patch("scripts.seed_standings.datetime", FakeDatetime2027),
+                patch.dict(os.environ, {"F1_CACHE_DIR": tmpdir}, clear=False),
+            ):
+                loaded = seed_standings.load_seed_payload()
+            self.assertIsNotNone(loaded)
+            assert loaded is not None
+            self.assertEqual(loaded["year"], 2027)
+
+        # Verify generate_circuit_corners probes 2027 first
+        probed_years: list[int] = []
+
+        def fake_request(_key: int, year: int):
+            probed_years.append(year)
+            return {"corners": [{"number": 1, "length": 100}]} if year == 2027 else None
+
+        with patch.object(generate_circuit_corners, "_request_json", side_effect=fake_request):
+            payload = generate_circuit_corners.fetch_circuit(147)
+        self.assertIsNotNone(payload)
+        self.assertEqual(probed_years, [2027])
 
 
 if __name__ == "__main__":

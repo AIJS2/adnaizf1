@@ -91,4 +91,37 @@ describe('liveTrackProjection', () => {
     expect(wrapProgress(1.25)).toBeCloseTo(0.25, 4);
     expect(blendPhaseForward(0.98, 0.02, 0.22)).toBeCloseTo(0.998, 3);
   });
+
+  it('stops motion when all cars are in PIT or KO and keeps P1 in pit lane', () => {
+    const pitAndKoLines = [
+      makeLine({ driver: 'HAD', position: 1, status: 'PIT', gap: '-', progress: 0.99 }),
+      makeLine({ driver: 'VER', position: 2, status: 'PIT', gap: '-', progress: 0.985 }),
+      makeLine({ driver: 'GAS', position: 11, status: 'KO', knocked_out: true, gap: '+1.059', progress: 0 }),
+    ];
+
+    expect(estimateLiveLapSeconds(pitAndKoLines, 'GREEN')).toBe(0);
+    expect(isGapFallbackMode(pitAndKoLines)).toBe(false);
+
+    const parkedMap = computeProjectedCarProgress(pitAndKoLines, 0.35, 0);
+    expect(parkedMap.get('HAD')).toBeCloseTo(0.985, 4);
+    expect(parkedMap.get('VER')).toBeCloseTo(0.978, 4);
+    expect(parkedMap.has('GAS')).toBe(false);
+
+    // When P1 is in PIT and P2/P3 are on track, P1 stays in pit lane while P2 anchors leaderPhase
+    const mixedLines = [
+      makeLine({ driver: 'HAD', position: 1, status: 'PIT', gap: 'LEADER', gap_seconds: 0, progress: 0.99 }),
+      makeLine({ driver: 'RUS', position: 2, status: 'TRACK', gap: '+0.200', gap_seconds: 0.2, progress: 0 }),
+      makeLine({ driver: 'PIA', position: 3, status: 'TRACK', gap: '+10.200', gap_seconds: 10.2, progress: 0.1 }),
+      makeLine({ driver: 'GAS', position: 11, status: 'KO', knocked_out: true, gap: '+1.059', progress: 0 }),
+    ];
+
+    expect(isGapFallbackMode(mixedLines)).toBe(true);
+    expect(estimateLiveLapSeconds(mixedLines, 'GREEN')).toBeGreaterThan(0);
+
+    const mixedMap = computeProjectedCarProgress(mixedLines, 0.4, 100);
+    expect(mixedMap.get('HAD')).toBeCloseTo(0.985, 4);
+    expect(mixedMap.get('RUS')).toBeCloseTo(0.4, 4);
+    expect(mixedMap.get('PIA')).toBeCloseTo(0.3, 4);
+    expect(mixedMap.has('GAS')).toBe(false);
+  });
 });

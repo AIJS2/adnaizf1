@@ -90,7 +90,7 @@ const NAV_ITEMS = [
   {
     id: 'simulator',
     label: 'Championship Sim',
-    sublabel: '2026 FIA points & countback',
+    sublabel: 'FIA points & countback',
   },
 ] as const;
 
@@ -99,7 +99,7 @@ const TIMING_CODES = [
   { code: 'DNS', label: 'Did not start', tone: 'text-amber-300' },
   { code: 'SC', label: 'Safety Car deployed', tone: 'text-yellow-300' },
   { code: 'VSC', label: 'Virtual Safety Car', tone: 'text-yellow-300' },
-  { code: 'AERO', label: '2026 Active Aero (Straight / Corner)', tone: 'text-emerald-300' },
+  { code: 'AERO', label: 'Active Aero (Straight / Corner)', tone: 'text-emerald-300' },
   { code: 'OT', label: 'Overtake Mode (<1.0s boost)', tone: 'text-cyan-300' },
   { code: 'FL', label: 'Fastest lap of the race', tone: 'text-purple-300' },
 ] as const;
@@ -146,7 +146,7 @@ const GuidePage: React.FC = () => {
                 </h1>
               </div>
               <p className="mt-2.5 text-xs sm:text-sm text-neutral-300 max-w-2xl leading-relaxed">
-                How to read timing towers, lap-by-lap gap traces, synchronized telemetry channels, Pirelli tyre stints, and 2026 championship math across Analyziz. All historical and live views pull directly from FastF1 and OpenF1 session feeds.
+                How to read timing towers, lap-by-lap gap traces, synchronized telemetry channels, Pirelli tyre stints, and FIA championship math across Analyziz. All historical and live views pull directly from FastF1 and OpenF1 session feeds.
               </p>
             </div>
 
@@ -479,7 +479,7 @@ const GuidePage: React.FC = () => {
 
               <div>
                 <span className="block text-[11px] font-mono font-black uppercase tracking-[0.18em] text-neutral-400 mb-2">
-                  2026 FIA Grand Prix Points Scale (Top 10)
+                  FIA Grand Prix Points Scale (Top 10)
                 </span>
                 <div className="grid grid-cols-5 sm:grid-cols-10 border border-white/10 bg-[#08090b] divide-x divide-y sm:divide-y-0 divide-white/[0.07] tabular-nums">
                   {GP_POINTS.map(({ pos, pts }) => (
@@ -494,7 +494,7 @@ const GuidePage: React.FC = () => {
               </div>
 
               <p className="text-xs text-neutral-300 leading-relaxed">
-                Sprint rounds award points to the top eight finishers (<strong className="text-white tabular-nums">8-7-6-5-4-3-2-1</strong>). Under 2026 FIA Sporting Regulations there is no bonus point for Fastest Lap, and tied championship totals are broken by FIA countback starting from Grand Prix wins, second places, and third places downward.
+                Sprint rounds award points to the top eight finishers (<strong className="text-white tabular-nums">8-7-6-5-4-3-2-1</strong>). Under FIA Sporting Regulations there is no bonus point for Fastest Lap, and tied championship totals are broken by FIA countback starting from Grand Prix wins, second places, and third places downward.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">

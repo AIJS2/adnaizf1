@@ -26,6 +26,7 @@ const toolLinks: FooterLink[] = [
 
 export function SiteFooter() {
   const location = useLocation();
+  const currentYear = new Date().getFullYear();
   return (
     <footer
       style={{ viewTransitionName: 'persistent-footer' }}
@@ -49,7 +50,7 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="mt-3 max-w-md text-xs leading-relaxed text-neutral-400">
-              Formula 1 telemetry, lap strategy, and championship standings sourced from official FastF1 and OpenF1 session archives (2018–2026).
+              Formula 1 telemetry, lap strategy, and championship standings sourced from official FastF1 and OpenF1 session archives (2018–{currentYear}).
             </p>
           </div>
 
@@ -96,7 +97,7 @@ export function SiteFooter() {
 
         <div className="mt-8 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-neutral-500">
-            © 2026 Analyziz · Unofficial F1 telemetry project
+            © {currentYear} Analyziz · Unofficial F1 telemetry project
           </p>
           <div className="flex items-center gap-4">
             <a

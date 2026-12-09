@@ -11,6 +11,11 @@ export interface LiveTimingFeed {
   gaveUp: boolean;
 }
 
+function parseSectorNumbers(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0);
+}
+
 const EMPTY_DATA: LiveTimingData = {
   lines: [],
   trackStatus: 'GREEN',
@@ -30,6 +35,9 @@ const EMPTY_DATA: LiveTimingData = {
   status: 'no_session',
   isLiveSession: false,
   session_state: 'no_session',
+  session_paused: false,
+  pause_reason: null,
+  pause_detail: null,
   session_title: '',
   qualifying_part: null,
   circuit: null,
@@ -86,7 +94,18 @@ export function useLiveTimingFeed(): LiveTimingFeed {
       const applyDataUpdate = (msg: Record<string, unknown>) => {
         setData((prev) => ({
           lines: (msg.lines as typeof prev.lines) ?? prev.lines,
-          trackStatus: (msg.trackStatus as typeof prev.trackStatus) ?? prev.trackStatus,
+          trackStatus:
+            (msg.trackStatus as typeof prev.trackStatus) ??
+            (msg.track_status as typeof prev.trackStatus) ??
+            prev.trackStatus,
+          yellow_sectors:
+            'yellow_sectors' in msg
+              ? parseSectorNumbers(msg.yellow_sectors)
+              : prev.yellow_sectors,
+          double_yellow_sectors:
+            'double_yellow_sectors' in msg
+              ? parseSectorNumbers(msg.double_yellow_sectors)
+              : prev.double_yellow_sectors,
           weather: (msg.weather as typeof prev.weather) ?? prev.weather,
           messages: (msg.messages as typeof prev.messages) ?? prev.messages,
           radio: (msg.radio as typeof prev.radio) ?? prev.radio,
@@ -97,6 +116,18 @@ export function useLiveTimingFeed(): LiveTimingFeed {
             'session_state' in msg
               ? (msg.session_state as typeof prev.session_state)
               : prev.session_state,
+          session_paused:
+            'session_paused' in msg
+              ? Boolean(msg.session_paused)
+              : prev.session_paused,
+          pause_reason:
+            'pause_reason' in msg
+              ? (msg.pause_reason as typeof prev.pause_reason)
+              : prev.pause_reason,
+          pause_detail:
+            'pause_detail' in msg
+              ? (msg.pause_detail as typeof prev.pause_detail)
+              : prev.pause_detail,
           session_title:
             'session_title' in msg
               ? (msg.session_title as typeof prev.session_title)

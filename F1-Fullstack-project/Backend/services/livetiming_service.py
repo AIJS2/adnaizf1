@@ -25,6 +25,7 @@ from services.signalr_parsers import (
     build_radio_entries,
     classify_rc_msg,
     deep_merge,
+    extract_active_yellow_sectors,
     extract_driver_gap_and_interval,
     extract_driver_lap_time,
     extract_driver_sectors,
@@ -45,6 +46,10 @@ from services.signalr_parsers import (
 logger = logging.getLogger(__name__)
 
 _HEX_COLOR_RE = re.compile(r"^[0-9A-Fa-f]{6}$")
+_NEXT_SEGMENT_RE = re.compile(
+    r"\b(?:S?Q[123]|SESSION)\s+WILL\s+(?:START|RESUME)\s+AT\s+\d{1,2}:\d{2}\b",
+    re.IGNORECASE,
+)
 _MAX_COMPRESSED_B64_CHARS = 2 * 1024 * 1024
 _MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024
 
@@ -263,7 +268,9 @@ class LiveTimingState:
 
     def _handle_track_status(self, payload: Any) -> None:
         if isinstance(payload, dict):
-            self.track_status = resolve_track_status(payload)
+            self.track_status = resolve_track_status(
+                payload, current=self.track_status
+            )
 
     def _handle_session_info(self, payload: Any) -> None:
         if isinstance(payload, dict):
@@ -280,13 +287,25 @@ class LiveTimingState:
                 part = to_int(entry.get("QualifyingPart"))
                 if part in (1, 2, 3):
                     self.qualifying_part = part
+        for entry in normalize_indexed_dicts(payload.get("StatusSeries")):
+            sess_status = str(entry.get("SessionStatus") or "").strip()
+            if sess_status:
+                self.session_status = sess_status
+                self.session_started = ""
+            if "TrackStatus" in entry:
+                self.track_status = resolve_track_status(
+                    entry.get("TrackStatus"), current=self.track_status
+                )
 
     def _handle_session_status(self, payload: Any) -> None:
         if isinstance(payload, dict):
-            self.session_status = str(payload.get("Status", "") or "")
-            started = payload.get("Started")
-            if started:
-                self.session_started = str(started)
+            status = str(payload.get("Status", "") or "")
+            if status:
+                self.session_status = status
+            if "Started" in payload:
+                self.session_started = str(payload.get("Started") or "")
+            elif status:
+                self.session_started = ""
 
     def _handle_archive_status(self, payload: Any) -> None:
         if isinstance(payload, dict):
@@ -528,6 +547,118 @@ class LiveTimingState:
             "CHEQUERED FLAG" in str(message.get("msg") or "").upper()
             for message in self.race_control_messages
         )
+
+    def _is_qualifying_session_locked(self) -> bool:
+        session_kind = (
+            f"{self.session_info.get('Type') or ''} "
+            f"{self.session_info.get('Name') or ''}"
+        ).lower()
+        return any(tok in session_kind for tok in ("qualifying", "shootout"))
+
+    def _pause_state_locked(
+        self,
+        session_state: str,
+        clock: dict[str, Any],
+        lines: list[dict[str, Any]],
+    ) -> tuple[bool, str | None, str | None]:
+        """Detect qualifying inter-segment breaks, red flags, and inactive holds."""
+        if session_state != "live":
+            return False, None, None
+
+        session_kind = (
+            f"{self.session_info.get('Type') or ''} "
+            f"{self.session_info.get('Name') or ''}"
+        ).lower()
+        is_qualifying = self._is_qualifying_session_locked()
+        is_sprint = "sprint" in session_kind
+        q_prefix = "SQ" if is_sprint else "Q"
+
+        status_lower = str(self.session_status or "").strip().lower()
+        info_status_lower = str(
+            self.session_info.get("SessionStatus") or ""
+        ).strip().lower()
+        effective_status = status_lower or info_status_lower
+        track_upper = str(self.track_status or "").strip().upper()
+
+        has_active_track_car = any(
+            str(line.get("status") or "").upper() in {"TRACK", "PIT OUT"}
+            for line in lines
+        )
+        clock_remaining = str(clock.get("remaining") or "").strip()
+        clock_extrapolating = bool(clock.get("extrapolating"))
+        clock_zero = clock_remaining in {"00:00:00", "0:00:00", "00:00"}
+        has_part_lap = any(
+            not line.get("knocked_out")
+            and not line.get("retired")
+            and str(line.get("best_lap") or "-") not in {"", "-"}
+            for line in lines
+        )
+
+        next_start_msg: str | None = None
+        for rc in self.race_control_messages:
+            text = str(rc.get("msg") or "").strip()
+            upper = text.upper()
+            if "GREEN LIGHT" in upper:
+                break
+            if _NEXT_SEGMENT_RE.search(text):
+                next_start_msg = text
+                break
+
+        if effective_status == "suspended" or "RED" in track_upper:
+            return (
+                True,
+                "RED FLAG · SESSION SUSPENDED",
+                next_start_msg or "Session suspended by Race Control",
+            )
+
+        if is_qualifying and not has_active_track_car and not clock_extrapolating:
+            qualifying_stopped = (
+                effective_status in {"inactive", "finished"}
+                or bool(clock_remaining)
+                or next_start_msg is not None
+            )
+            if qualifying_stopped:
+                if self.qualifying_part == 1:
+                    if (
+                        effective_status == "finished"
+                        or clock_zero
+                        or has_part_lap
+                        or next_start_msg is not None
+                    ):
+                        label = f"{q_prefix}1 → {q_prefix}2 BREAK"
+                    else:
+                        label = f"AWAITING {q_prefix}1 START"
+                elif self.qualifying_part == 2:
+                    if has_part_lap and (
+                        effective_status == "finished"
+                        or clock_zero
+                        or next_start_msg is not None
+                    ):
+                        label = f"{q_prefix}2 → {q_prefix}3 BREAK"
+                    else:
+                        label = f"{q_prefix}1 → {q_prefix}2 BREAK"
+                elif self.qualifying_part == 3:
+                    label = f"{q_prefix}2 → {q_prefix}3 BREAK"
+                else:
+                    label = f"AWAITING {q_prefix}1 START"
+                return (
+                    True,
+                    label,
+                    next_start_msg or "All cars in pit lane · awaiting next segment",
+                )
+
+        if (
+            effective_status == "inactive"
+            and not has_active_track_car
+            and not clock_extrapolating
+        ):
+            return (
+                True,
+                "SESSION PAUSED",
+                next_start_msg or "Waiting for session to start",
+            )
+
+        return False, None, None
 
     def _session_state_locked(self) -> str:
         if self._is_finished_locked():
@@ -980,16 +1111,39 @@ class LiveTimingState:
             cos_a = sin_a = 0.0
 
         running_gap = 0.0
+        pit_index = 0
+        assigned_track_leader = False
+        leader_gap_offset = 0.0
         for index, line in enumerate(lines):
-            position_int = line["position"]
+            status_val = str(line.get("status") or "").upper()
             gap_seconds = line.get("gap_seconds")
             interval_sec = self._parse_gap_seconds(line.get("interval"))
-            if position_int == 1:
-                line["gap_seconds"] = 0.0
+
+            if (
+                line.get("retired")
+                or line.get("knocked_out")
+                or status_val in {"OUT", "KO"}
+            ):
+                line["progress"] = 0.0
+                continue
+
+            if status_val == "PIT":
+                line["progress"] = round(max(0.90, 0.99 - pit_index * 0.005), 4)
+                pit_index += 1
+            elif not assigned_track_leader:
+                assigned_track_leader = True
+                if line["position"] == 1:
+                    line["gap_seconds"] = 0.0
+                    leader_gap_offset = 0.0
+                else:
+                    leader_gap_offset = (
+                        float(gap_seconds) if gap_seconds is not None else 0.0
+                    )
                 line["progress"] = 0.0
                 running_gap = 0.0
             elif gap_seconds is not None:
-                if gap_seconds >= AVERAGE_LAP_SECONDS:
+                rel_gap = max(0.0, float(gap_seconds) - leader_gap_offset)
+                if rel_gap >= AVERAGE_LAP_SECONDS:
                     if interval_sec is not None and 0 < interval_sec < AVERAGE_LAP_SECONDS:
                         running_gap += float(interval_sec)
                     else:
@@ -997,9 +1151,9 @@ class LiveTimingState:
                     sub_lap = (running_gap % (AVERAGE_LAP_SECONDS * 0.92)) / AVERAGE_LAP_SECONDS
                     line["progress"] = round(min(max(sub_lap, 0.05), 0.96), 4)
                 else:
-                    running_gap = float(gap_seconds)
+                    running_gap = rel_gap
                     line["progress"] = min(
-                        max(float(gap_seconds), 0.5) / AVERAGE_LAP_SECONDS,
+                        max(rel_gap, 0.5) / AVERAGE_LAP_SECONDS,
                         0.9,
                     )
             else:
@@ -1031,6 +1185,10 @@ class LiveTimingState:
                     best_i = int(np.argmin(dx * dx + dy * dy))
                     line["progress"] = float(can_d_arr[best_i])
 
+        session_paused, pause_reason, pause_detail = self._pause_state_locked(
+            session_state, clock, lines
+        )
+
         weather = format_weather(self.weather_data)
 
         _, session_key, meeting_key, radio = build_radio_entries(
@@ -1047,10 +1205,29 @@ class LiveTimingState:
                 }
             )
 
+        track_upper = str(self.track_status or "").strip().upper()
+        is_track_clear = track_upper in {
+            "",
+            "GREEN",
+            "ALL CLEAR",
+            "ALLCLEAR",
+            "CLEAR",
+        }
+        if is_track_clear or session_state == "finished":
+            yellow_sectors: list[int] = []
+            double_yellow_sectors: list[int] = []
+        else:
+            yellow_sectors, double_yellow_sectors = extract_active_yellow_sectors(
+                self.race_control_messages, newest_first=True
+            )
+
         return {
             "type": "TimingData",
             "is_live_session": self.is_live,
             "session_state": session_state,
+            "session_paused": session_paused,
+            "pause_reason": pause_reason,
+            "pause_detail": pause_detail,
             "session_title": session_title,
             "session_status": self.session_status,
             "archive_status": self.archive_status,
@@ -1061,6 +1238,8 @@ class LiveTimingState:
             "clock": clock,
             "lines": lines,
             "trackStatus": self.track_status,
+            "yellow_sectors": yellow_sectors,
+            "double_yellow_sectors": double_yellow_sectors,
             "weather": weather,
             "messages": list(self.race_control_messages[:40]),
             "radio": radio,

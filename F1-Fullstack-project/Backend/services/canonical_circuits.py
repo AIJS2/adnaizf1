@@ -50,6 +50,13 @@ _ALIAS_MAP = {
     "usa": "united states",
     "uae": "united arab emirates",
     "uk": "great britain",
+    "algarve": "portimao",
+    "portuguese": "portugal",
+    "istanbul park": "istanbul",
+    "turkiye": "turkey",
+    "turkish": "turkey",
+    "madring": "madrid",
+    "ifema": "madrid",
 }
 
 

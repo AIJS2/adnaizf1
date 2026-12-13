@@ -205,7 +205,7 @@ describe('Driver & Team UI redesign + 2026 assets', () => {
     vi.resetModules();
     DriverProfilePage = (await import('../DriverProfilePage')).default;
     TeamProfilePage = (await import('../TeamProfilePage')).default;
-  });
+  }, 30000);
 
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -1,4 +1,4 @@
-const UPSTREAM_HOST = 'physics-peter-var-jim.trycloudflare.com';
+const UPSTREAM_HOST = 'origin-f1.analyziz.web.id';
 const UPSTREAM_ORIGIN = `https://${UPSTREAM_HOST}`;
 
 const DEFAULT_ALLOWED_ORIGINS = [

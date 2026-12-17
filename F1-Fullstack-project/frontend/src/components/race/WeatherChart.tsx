@@ -145,6 +145,7 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
               strokeWidth={3}
               dot={false}
               activeDot={{ r: 6, strokeWidth: 0, fill: '#ff7300' }}
+              isAnimationActive={false}
             />
             <Line
               yAxisId="left"
@@ -155,6 +156,7 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
               strokeWidth={3}
               dot={false}
               activeDot={{ r: 6, strokeWidth: 0, fill: '#387908' }}
+              isAnimationActive={false}
             />
             <Line
               yAxisId="right"
@@ -166,6 +168,7 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
               strokeDasharray="5 5"
               dot={false}
               activeDot={{ r: 5, strokeWidth: 0, fill: '#00AEEF' }}
+              isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -174,4 +177,4 @@ export const WeatherChart: React.FC<WeatherChartProps> = ({ weatherData }) => {
   );
 };
 
-export default WeatherChart;
+export default React.memo(WeatherChart);

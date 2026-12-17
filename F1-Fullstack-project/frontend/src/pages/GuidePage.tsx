@@ -194,7 +194,7 @@ const GuidePage: React.FC = () => {
                         className={`group flex min-h-12 items-center gap-3 px-4 py-2.5 border-l-2 transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-red-500 ${
                           isActive
                             ? 'border-l-red-600 bg-[#13161b] text-chalk'
-                            : 'border-l-transparent text-neutral-300 hover:bg-white/[0.03] hover:text-white'
+                            : 'border-l-transparent text-neutral-300 hover:bg-white/[0.03] active:bg-white/[0.07] hover:text-white'
                         }`}
                       >
                         <span
@@ -213,7 +213,7 @@ const GuidePage: React.FC = () => {
                         <ChevronRight
                           size={14}
                           className={`shrink-0 transition-colors ${
-                            isActive ? 'text-red-400' : 'text-neutral-500 group-hover:text-neutral-300'
+                            isActive ? 'text-red-400' : 'text-neutral-400 group-hover:text-neutral-200'
                           }`}
                           aria-hidden="true"
                         />
@@ -406,7 +406,7 @@ const GuidePage: React.FC = () => {
                 </div>
               </div>
 
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-neutral-300">
                 Speed-trap figures come from the official FIA timing loop fixed near the end of the main straight; they measure speed at that exact detection line rather than absolute peak speed anywhere on the circuit.
               </p>
             </GuideSection>

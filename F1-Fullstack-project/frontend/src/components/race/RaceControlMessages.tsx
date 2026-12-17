@@ -13,26 +13,26 @@ const RaceControlMessagesComponent: React.FC<RaceControlFeed> = ({ messages, sta
     if (f.includes('RED')) return 'bg-red-600 text-white';
     if (f.includes('YELLOW')) return 'bg-amber-400 text-neutral-950';
     if (f.includes('GREEN')) return 'bg-emerald-500 text-neutral-950';
-    if (f.includes('BLUE')) return 'bg-sky-500 text-white';
+    if (f.includes('BLUE')) return 'bg-sky-400 text-neutral-950';
     if (f.includes('BLACK')) return 'bg-neutral-900 border border-white/20 text-white';
-    if (f.includes('CHEQUERED')) return 'bg-[url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iMTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgZmlsbD0iIzAwMCIvPjxyZWN0IHk9IjEwIiB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIGZpbGw9IiMwMDAiLz48cmVjdCB4PSIxMCIgeT0iMTAiIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==")] text-white';
+    if (f.includes('CHEQUERED')) return 'bg-neutral-950 border border-white/25 text-white';
     if (f === 'CLEAR') return 'bg-emerald-500 text-neutral-950';
     return 'bg-neutral-800 text-white';
   };
 
   const getCategoryIcon = (cat?: string) => {
     const c = cat?.toUpperCase() || '';
-    if (c.includes('FLAG')) return <Flag size={14} />;
-    if (c.includes('CAR')) return <Activity size={14} />;
-    if (c.includes('OTHER')) return <AlertTriangle size={14} />;
-    return <AlertTriangle size={14} />;
+    if (c.includes('FLAG')) return <Flag size={14} aria-hidden="true" />;
+    if (c.includes('CAR')) return <Activity size={14} aria-hidden="true" />;
+    if (c.includes('OTHER')) return <AlertTriangle size={14} aria-hidden="true" />;
+    return <AlertTriangle size={14} aria-hidden="true" />;
   };
 
   return (
     <div className="p-5 sm:p-6 h-[500px] flex flex-col">
       <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-4">
         <div className="flex items-center gap-3">
-          <Activity className="text-red-500" size={22} />
+          <Activity className="text-red-500" size={22} aria-hidden="true" />
           <div>
             <h3 className="text-xl font-black tracking-wider text-chalk">FIA RACE CONTROL</h3>
             <p className="text-[11px] text-neutral-400 font-mono tracking-widest uppercase">
@@ -71,7 +71,13 @@ const RaceControlMessagesComponent: React.FC<RaceControlFeed> = ({ messages, sta
                   </span>
                   
                   {msg.flag && (
-                    <span className={`px-2 py-0.5 text-[11px] font-black uppercase tracking-wider rounded-xs border border-black/20 ${getFlagColor(msg.flag)}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider rounded-xs border border-black/20 ${getFlagColor(msg.flag)}`}>
+                      {msg.flag.toUpperCase().includes('CHEQUERED') && (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-2.5 w-2.5 shrink-0 border border-white/30 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjUiIGhlaWdodD0iNSIgZmlsbD0iI2ZmZiIvPjxyZWN0IHg9IjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIGZpbGw9IiMwMDAiLz48cmVjdCB5PSI1IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiBmaWxsPSIjMDAwIi8+PHJlY3QgeD0iNSIgeT0iNSIgd2lkdGg9IjUiIGhlaWdodD0iNSIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==')]"
+                        />
+                      )}
                       {msg.flag} FLAG
                     </span>
                   )}

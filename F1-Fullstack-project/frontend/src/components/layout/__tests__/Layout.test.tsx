@@ -83,6 +83,13 @@ describe('Layout component page transitions and R-35 interactive controls', () =
     expect(skipLink).toHaveAttribute('href', '#main-content');
 
     const primarySidebar = screen.getByRole('complementary', { name: 'Primary' });
+    const desktopSearchBtn = within(primarySidebar).getByRole('button', {
+      name: /search drivers, teams, races/i,
+    });
+    const mainNav = within(primarySidebar).getByRole('navigation', { name: 'Main' });
+    expect(
+      desktopSearchBtn.compareDocumentPosition(mainNav) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(within(primarySidebar).getByRole('link', { name: /^drivers$/i })).toHaveAttribute('href', '/drivers');
     expect(within(primarySidebar).getByRole('link', { name: /^teams$/i })).toHaveAttribute('href', '/teams');
 
@@ -94,6 +101,21 @@ describe('Layout component page transitions and R-35 interactive controls', () =
     fireEvent.click(expandBtn);
 
     const openMenuBtn = screen.getByRole('button', { name: /open navigation/i });
+    fireEvent.click(openMenuBtn);
+    const mobileDrawer = screen.getByRole('dialog', { name: /primary navigation/i });
+    expect(mobileDrawer).toBeInTheDocument();
+    // No duplicate global search trigger inside the slide-out drawer (MobileHeader owns it).
+    expect(within(mobileDrawer).queryByText(/search drivers, teams, races/i)).not.toBeInTheDocument();
+
+    // Clicking MobileHeader's quick search closes the open mobile drawer and opens CommandPalette.
+    const headerQuickSearchBtn = screen.getByRole('button', { name: /open quick search/i });
+    fireEvent.click(headerQuickSearchBtn);
+    expect(screen.queryByRole('dialog', { name: /primary navigation/i })).not.toBeInTheDocument();
+    const headerSearchDialog = screen.getByRole('dialog', { name: /^search$/i });
+    expect(headerSearchDialog).toBeInTheDocument();
+    fireEvent.keyDown(headerSearchDialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /^search$/i })).not.toBeInTheDocument();
+
     fireEvent.click(openMenuBtn);
     expect(screen.getByRole('dialog', { name: /primary navigation/i })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });

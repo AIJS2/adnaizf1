@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Gauge, Timer, Table2 } from 'lucide-react';
 import { getTeamLogo, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
@@ -196,12 +196,12 @@ const PositionCell: React.FC<{ row: SessionResultRow }> = ({ row }) => {
 const PracticeResultTable: React.FC<RaceTableProps> = ({ data }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase">
+      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase whitespace-nowrap">
         <tr className="bg-[#08090b] border-b border-white/10">
           <th scope="col" className="p-3 w-8 text-center">POS.</th>
           <th scope="col" className="p-3 w-8 text-center">NO.</th>
           <th scope="col" className="p-3">Driver</th>
-          <th scope="col" className="p-3 hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3">Team</th>
           <th scope="col" className="p-3 text-right">Time</th>
           <th scope="col" className="p-3 text-right">Laps</th>
         </tr>
@@ -214,11 +214,11 @@ const PracticeResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <td className="p-3 font-bold text-white whitespace-nowrap">
               <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
-            <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
+            <td className="p-3 text-neutral-300 whitespace-nowrap">
               <TeamCell teamName={d.team_name} />
             </td>
-            <td className="p-3 text-right font-mono text-xs font-bold text-white">{d.time}</td>
-            <td className="p-3 text-right">{d.laps}</td>
+            <td className="p-3 text-right font-mono text-xs font-bold text-white whitespace-nowrap">{d.time}</td>
+            <td className="p-3 text-right whitespace-nowrap">{d.laps}</td>
           </tr>
         ))}
       </TableBody>
@@ -229,12 +229,12 @@ const PracticeResultTable: React.FC<RaceTableProps> = ({ data }) => (
 const QualifyingResultTable: React.FC<RaceTableProps> = ({ data }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase">
+      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase whitespace-nowrap">
         <tr className="bg-[#08090b] border-b border-white/10">
           <th scope="col" className="p-3 w-8 text-center">POS.</th>
           <th scope="col" className="p-3 w-8 text-center">NO.</th>
           <th scope="col" className="p-3">Driver</th>
-          <th scope="col" className="p-3 hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3">Team</th>
           <th scope="col" className="p-3 text-right">Time</th>
           <th scope="col" className="p-3 text-right">Q1</th>
           <th scope="col" className="p-3 text-right">Q2</th>
@@ -250,14 +250,14 @@ const QualifyingResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <td className="p-3 font-bold text-white whitespace-nowrap">
               <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
-            <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
+            <td className="p-3 text-neutral-300 whitespace-nowrap">
               <TeamCell teamName={d.team_name} />
             </td>
-            <td className="p-3 text-right font-mono text-xs font-bold text-white">{d.time}</td>
-            <td className="p-3 text-right font-mono text-xs text-neutral-300">{d.q1}</td>
-            <td className="p-3 text-right font-mono text-xs text-neutral-300">{d.q2}</td>
-            <td className="p-3 text-right font-mono text-xs text-neutral-300">{d.q3}</td>
-            <td className="p-3 text-right">{d.laps}</td>
+            <td className="p-3 text-right font-mono text-xs font-bold text-white whitespace-nowrap">{d.time}</td>
+            <td className="p-3 text-right font-mono text-xs text-neutral-300 whitespace-nowrap">{d.q1}</td>
+            <td className="p-3 text-right font-mono text-xs text-neutral-300 whitespace-nowrap">{d.q2}</td>
+            <td className="p-3 text-right font-mono text-xs text-neutral-300 whitespace-nowrap">{d.q3}</td>
+            <td className="p-3 text-right whitespace-nowrap">{d.laps}</td>
           </tr>
         ))}
       </TableBody>
@@ -271,12 +271,12 @@ const SprintQualifyingResultTable = QualifyingResultTable;
 const SprintResultTable: React.FC<RaceTableProps> = ({ data }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase">
+      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase whitespace-nowrap">
         <tr className="bg-[#08090b] border-b border-white/10">
           <th scope="col" className="p-3 w-8 text-center">POS.</th>
           <th scope="col" className="p-3 w-8 text-center">NO.</th>
           <th scope="col" className="p-3">Driver</th>
-          <th scope="col" className="p-3 hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3">Team</th>
           <th scope="col" className="p-3 text-right">Time</th>
           <th scope="col" className="p-3 text-right">Gap To Fastest</th>
           <th scope="col" className="p-3 text-right">Interval</th>
@@ -292,7 +292,7 @@ const SprintResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <td className="p-3 font-bold text-white whitespace-nowrap">
               <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
-            <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
+            <td className="p-3 text-neutral-300 whitespace-nowrap">
               <TeamCell teamName={d.team_name} />
             </td>
             <PendingAwareCells row={d} />
@@ -306,12 +306,12 @@ const SprintResultTable: React.FC<RaceTableProps> = ({ data }) => (
 const RaceResultTable: React.FC<RaceTableProps> = ({ data }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase">
+      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase whitespace-nowrap">
         <tr className="bg-[#08090b] border-b border-white/10">
           <th scope="col" className="p-3 w-8 text-center">POS.</th>
           <th scope="col" className="p-3 w-8 text-center">NO.</th>
           <th scope="col" className="p-3">Driver</th>
-          <th scope="col" className="p-3 hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3">Team</th>
           <th scope="col" className="p-3 text-right">Time</th>
           <th scope="col" className="p-3 text-right">Gap To Leader</th>
           <th scope="col" className="p-3 text-right">Interval</th>
@@ -327,7 +327,7 @@ const RaceResultTable: React.FC<RaceTableProps> = ({ data }) => (
             <td className="p-3 font-bold text-white whitespace-nowrap">
               <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
-            <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
+            <td className="p-3 text-neutral-300 whitespace-nowrap">
               <TeamCell teamName={d.team_name} />
             </td>
             <PendingAwareCells row={d} />
@@ -341,12 +341,12 @@ const RaceResultTable: React.FC<RaceTableProps> = ({ data }) => (
 const GridTable: React.FC<GridTableProps> = ({ data, posKey = 'grid_position' }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase">
+      <thead className="text-left text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase whitespace-nowrap">
         <tr className="bg-[#08090b] border-b border-white/10">
           <th scope="col" className="p-3 w-8 text-center">POS.</th>
           <th scope="col" className="p-3 w-8 text-center">NO.</th>
           <th scope="col" className="p-3">Driver</th>
-          <th scope="col" className="p-3 hidden md:table-cell">Team</th>
+          <th scope="col" className="p-3">Team</th>
           <th scope="col" className="p-3 text-right">Time</th>
         </tr>
       </thead>
@@ -360,10 +360,10 @@ const GridTable: React.FC<GridTableProps> = ({ data, posKey = 'grid_position' })
             <td className="p-3 font-bold text-white whitespace-nowrap">
               <DriverCell fullName={d.full_name} teamName={d.team_name} />
             </td>
-            <td className="p-3 text-neutral-300 whitespace-nowrap hidden md:table-cell">
+            <td className="p-3 text-neutral-300 whitespace-nowrap">
               <TeamCell teamName={d.team_name} />
             </td>
-            <td className="p-3 text-right font-mono text-xs">{d.time}</td>
+            <td className="p-3 text-right font-mono text-xs whitespace-nowrap">{d.time}</td>
           </tr>
           );
         })}
@@ -373,6 +373,11 @@ const GridTable: React.FC<GridTableProps> = ({ data, posKey = 'grid_position' })
 );
 
 const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
+  const [selectedStint, setSelectedStint] = useState<{
+    driver: string;
+    stint: TyreStint;
+  } | null>(null);
+
   const getCompoundColor = (compound?: string) => {
     switch(compound?.toUpperCase()) {
       case 'SOFT': return '#FF3333';
@@ -390,17 +395,17 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+    <div className="p-4 sm:p-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 sm:mb-6 gap-4">
         <div>
-          <h3 className="text-2xl font-black tracking-tight text-chalk">Tyre Strategy & Pit Stops</h3>
+          <h3 className="text-xl sm:text-2xl font-black tracking-tight text-chalk">Tyre Strategy & Pit Stops</h3>
           <p className="text-xs text-neutral-400 mt-1">
-            Visual breakdown of tyre choices and stint lengths
+            Visual breakdown of tyre choices and stint lengths. Tap or hover a stint for lap range.
           </p>
         </div>
         
         {/* Tyre Legend */}
-        <div className="flex flex-wrap items-center gap-3 bg-[#08090b] p-2 rounded-xs border border-white/10">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 bg-[#08090b] p-2 rounded-xs border border-white/10">
           {[
             { label: 'Soft', id: 'S', color: '#FF3333', text: '#FFFFFF' },
             { label: 'Medium', id: 'M', color: '#EAEA00', text: '#000000' },
@@ -408,9 +413,9 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
             { label: 'Inter', id: 'I', color: '#39B54A', text: '#FFFFFF' },
             { label: 'Wet', id: 'W', color: '#00AEEF', text: '#FFFFFF' }
           ].map(t => (
-            <div key={t.id} className="flex items-center gap-1.5 px-2">
+            <div key={t.id} className="flex items-center gap-1.5 px-1.5 sm:px-2">
               <span 
-                className="w-5 h-5 flex items-center justify-center rounded-full text-[11px] font-black border border-black/10"
+                className="w-5 h-5 flex items-center justify-center rounded-full text-[11px] font-black border border-black/10 shrink-0"
                 style={{ backgroundColor: t.color, color: t.text }}
               >
                 {t.id}
@@ -421,23 +426,52 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
         </div>
       </div>
 
+      {selectedStint && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xs border border-white/15 bg-[#08090b] px-3 py-2 text-xs font-mono text-neutral-200"
+        >
+          <span>
+            <strong className="text-white">{selectedStint.driver}</strong> · Stint {selectedStint.stint.stint} · {selectedStint.stint.compound} · Laps {selectedStint.stint.start_lap}-{selectedStint.stint.end_lap}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedStint(null)}
+            className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 hover:text-white px-2 py-1 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {hasItems(tyreData) ? (
         <div className="divide-y divide-white/[0.07] border-y border-white/10">
           {tyreData.map((data: TyreStrategyEntry) => (
-            <div key={data.driver} className="py-2.5 flex items-center gap-4 group">
-              <div className="w-16 font-bold text-lg text-neutral-400 group-hover:text-white transition-colors flex items-center justify-between">
+            <div key={data.driver} className="py-2.5 flex items-center gap-2.5 sm:gap-4 group">
+              <div className="w-14 sm:w-16 shrink-0 font-bold text-base sm:text-lg text-neutral-400 group-hover:text-white transition-colors flex items-center justify-between gap-1">
                 <span className="text-xs opacity-60 font-mono">
                   {toNumber(data.position) > 0 ? `P${data.position}` : (data.status || '-')}
                 </span>
                 <span>{data.driver}</span>
               </div>
-              <div className="flex-1 flex gap-1 h-8 rounded-xs overflow-hidden bg-[#08090b] border border-white/10 p-0.5 relative">
+              <div className="flex-1 flex gap-1 h-9 sm:h-8 rounded-xs overflow-hidden bg-[#08090b] border border-white/10 p-0.5 relative min-w-0">
                 {data.stints?.map((stint: TyreStint, idx) => {
                   const stintLaps = Number(stint.laps) || 0;
+                  const isSelected =
+                    selectedStint?.driver === data.driver &&
+                    selectedStint?.stint.stint === stint.stint &&
+                    selectedStint?.stint.start_lap === stint.start_lap;
                   return (
-                  <div 
-                    key={idx} 
-                    className="h-full flex items-center justify-center rounded-xs transition-colors hover:brightness-110 hover:z-10 cursor-crosshair relative group/stint border border-black/10 min-w-0"
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`${data.driver} Stint ${stint.stint}, ${stint.compound}, Laps ${stint.start_lap} to ${stint.end_lap}`}
+                    onClick={() =>
+                      setSelectedStint(isSelected ? null : { driver: data.driver, stint })
+                    }
+                    className={`h-full flex items-center justify-center rounded-xs transition-colors hover:brightness-110 hover:z-10 cursor-pointer relative group/stint border border-black/10 min-w-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                      isSelected ? 'ring-2 ring-white z-10' : ''
+                    }`}
                     style={{ 
                       flexGrow: stintLaps > 0 ? stintLaps : 1, 
                       backgroundColor: getCompoundColor(stint.compound),
@@ -445,9 +479,9 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
                     }}
                   >
                     {stintLaps > 0 ? (
-                      <div className="flex items-center gap-1.5 px-1 overflow-hidden min-w-0">
+                      <div className="flex items-center gap-1 sm:gap-1.5 px-1 overflow-hidden min-w-0">
                         <span 
-                          className="w-4 h-4 flex items-center justify-center rounded-full text-[11px] font-black"
+                          className="w-4 h-4 shrink-0 flex items-center justify-center rounded-full text-[11px] font-black"
                           style={{ 
                             backgroundColor: getCompoundTextColor(stint.compound) === '#000000' ? 'rgba(0,0,0,0.1)' : 'rgba(0,0,0,0.25)',
                             border: '1px solid currentColor',
@@ -464,7 +498,7 @@ const TyreStrategyTable: React.FC<TyreStrategyTableProps> = ({ tyreData }) => {
                     <div className="absolute opacity-0 group-hover/stint:opacity-100 bottom-full mb-2 bg-[#08090b] text-white text-[11px] py-1.5 px-3 rounded-xs border border-white/15 pointer-events-none whitespace-nowrap z-20 font-mono">
                       Stint {stint.stint} • {stint.compound} • Laps {stint.start_lap}-{stint.end_lap}
                     </div>
-                  </div>
+                  </button>
                   );
                 })}
               </div>
@@ -488,19 +522,19 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
   const maxSpeed = safeMax((speedTraps ?? []).map(s => toNumber(s.speed)), 100);
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h3 className="text-2xl font-black tracking-tight text-chalk">Speed & Sectors</h3>
+    <div className="p-4 sm:p-6">
+      <div className="mb-5 sm:mb-6">
+        <h3 className="text-xl sm:text-2xl font-black tracking-tight text-chalk">Speed & Sectors</h3>
         <p className="text-xs text-neutral-400 mt-1">
           Analyze straight-line performance and theoretical best laps (Ideal vs Actual)
         </p>
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
         {/* Speed Trap Leaderboard */}
         <div className="lg:col-span-1">
           <div className="flex items-center gap-2 mb-4">
-            <Gauge className="w-5 h-5 text-red-500" />
+            <Gauge className="w-5 h-5 text-red-500" aria-hidden="true" />
             <h4 className="text-lg font-bold text-neutral-200">Top Speeds</h4>
           </div>
           <div className="bg-[#08090b] border border-white/10 rounded-xs overflow-hidden divide-y divide-white/[0.07]">
@@ -531,9 +565,9 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
           </div>
 
           {/* Quick Insights / Track Records */}
-          <div className="mt-8">
+          <div className="mt-6 sm:mt-8">
             <div className="flex items-center gap-2 mb-4">
-              <Trophy className="w-5 h-5 text-yellow-500" />
+              <Trophy className="w-5 h-5 text-yellow-500" aria-hidden="true" />
               <h4 className="text-lg font-bold text-neutral-200">Session Bests</h4>
             </div>
             <div className="bg-[#08090b] border border-white/10 rounded-xs overflow-hidden divide-y divide-white/[0.07]">
@@ -559,28 +593,28 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
         </div>
 
         {/* Purple Sector Matrix */}
-        <div className="lg:col-span-2 overflow-x-auto">
+        <div className="lg:col-span-2 min-w-0">
           <div className="flex items-center gap-2 mb-4">
-            <Timer className="w-5 h-5 text-purple-500" />
+            <Timer className="w-5 h-5 text-purple-500" aria-hidden="true" />
             <h4 className="text-lg font-bold text-neutral-200">Sector Matrix</h4>
           </div>
-          <div className="bg-[#08090b] border border-white/10 rounded-xs overflow-hidden">
+          <div className="bg-[#08090b] border border-white/10 rounded-xs overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#0b0d10] text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase text-left border-b border-white/10">
+              <thead className="bg-[#0b0d10] text-neutral-400 text-[11px] font-mono font-black tracking-wider uppercase text-left border-b border-white/10 whitespace-nowrap">
                 <tr>
-                  <th scope="col" className="p-4">Driver</th>
-                  <th scope="col" className="p-4 text-center">Sector 1</th>
-                  <th scope="col" className="p-4 text-center">Sector 2</th>
-                  <th scope="col" className="p-4 text-center">Sector 3</th>
-                  <th scope="col" className="p-4 text-right">Ideal Lap</th>
-                  <th scope="col" className="p-4 text-right">Actual Lap</th>
-                  <th scope="col" className="p-4 text-right">Delta (Lost)</th>
+                  <th scope="col" className="p-3 sm:p-4">Driver</th>
+                  <th scope="col" className="p-3 sm:p-4 text-center">Sector 1</th>
+                  <th scope="col" className="p-3 sm:p-4 text-center">Sector 2</th>
+                  <th scope="col" className="p-3 sm:p-4 text-center">Sector 3</th>
+                  <th scope="col" className="p-3 sm:p-4 text-right">Ideal Lap</th>
+                  <th scope="col" className="p-3 sm:p-4 text-right">Actual Lap</th>
+                  <th scope="col" className="p-3 sm:p-4 text-right">Delta (Lost)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.07]">
                 {sectorMatrix && [...sectorMatrix].sort((a, b) => (Number(a.position) || 999) - (Number(b.position) || 999)).map((d: SectorMatrixEntry) => (
                   <tr key={d.driver} className="hover:bg-white/[0.03] transition-colors">
-                    <td className="p-4">
+                    <td className="p-3 sm:p-4 whitespace-nowrap">
                       <div className="flex items-center gap-2 font-bold text-white">
                         <span className="w-1.5 h-4 rounded-xs" style={{ backgroundColor: getDriverColor(d.driver, d.team_name) }} />
                         {d.driver}
@@ -588,30 +622,30 @@ const SpeedSectorsTable: React.FC<SpeedSectorsTableProps> = ({ speedTraps, secto
                     </td>
                     
                     {/* Sectors with Pills */}
-                    <td className="p-4 text-center">
+                    <td className="p-3 sm:p-4 text-center whitespace-nowrap">
                       <span className={`inline-block px-2 py-1 rounded-xs text-xs font-mono font-bold border tabular-nums ${d.s1_purple ? 'bg-purple-900/30 text-purple-400 border-purple-500/50' : 'bg-[#0b0d10] text-neutral-300 border-white/10'}`}>
                         {d.s1}
                       </span>
                     </td>
-                    <td className="p-4 text-center">
+                    <td className="p-3 sm:p-4 text-center whitespace-nowrap">
                       <span className={`inline-block px-2 py-1 rounded-xs text-xs font-mono font-bold border tabular-nums ${d.s2_purple ? 'bg-purple-900/30 text-purple-400 border-purple-500/50' : 'bg-[#0b0d10] text-neutral-300 border-white/10'}`}>
                         {d.s2}
                       </span>
                     </td>
-                    <td className="p-4 text-center">
+                    <td className="p-3 sm:p-4 text-center whitespace-nowrap">
                       <span className={`inline-block px-2 py-1 rounded-xs text-xs font-mono font-bold border tabular-nums ${d.s3_purple ? 'bg-purple-900/30 text-purple-400 border-purple-500/50' : 'bg-[#0b0d10] text-neutral-300 border-white/10'}`}>
                         {d.s3}
                       </span>
                     </td>
                     
                     {/* Laps & Delta */}
-                    <td className="p-4 text-right font-mono text-xs text-blue-300/90 font-medium tabular-nums">
+                    <td className="p-3 sm:p-4 text-right font-mono text-xs text-blue-300/90 font-medium tabular-nums whitespace-nowrap">
                       {d.ideal_lap}
                     </td>
-                    <td className="p-4 text-right font-mono text-xs text-white font-bold tabular-nums">
+                    <td className="p-3 sm:p-4 text-right font-mono text-xs text-white font-bold tabular-nums whitespace-nowrap">
                       {d.actual_lap}
                     </td>
-                    <td className="p-4 text-right">
+                    <td className="p-3 sm:p-4 text-right whitespace-nowrap">
                       <span className="inline-block px-2 py-0.5 rounded-xs bg-red-900/20 text-red-400 border border-red-900/30 font-mono text-xs font-bold tabular-nums">
                         {d.potential_gain != null ? `+${d.potential_gain}s` : '-'}
                       </span>

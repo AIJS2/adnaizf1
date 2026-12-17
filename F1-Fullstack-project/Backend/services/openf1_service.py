@@ -31,8 +31,10 @@ import atexit
 from datetime import datetime, timezone
 import json
 import logging
+import re
 import threading
 import time
+import unicodedata
 from typing import Any, Optional
 
 import httpx
@@ -80,7 +82,7 @@ def normalize_driver_name(name: Any) -> str:
 # routers/race_details.py), so a blocking client is fine — an async client
 # would gain nothing without a caller change.
 BASE_URL = "https://api.openf1.org/v1"
-DEFAULT_TIMEOUT = 4.0
+DEFAULT_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 
 # 429 is transient, so retry it. Retry-After is honoured when present.
 MAX_RETRIES = 3
@@ -703,6 +705,77 @@ def fetch_classification(
     return mapped
 
 
+_CIRCUIT_ALIAS_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("melbourne", "albert park"),
+    ("yas island", "yas marina", "yas marina circuit", "abu dhabi"),
+    ("sao paulo", "interlagos"),
+    ("miami gardens", "miami"),
+    ("imola", "emilia romagna"),
+    ("monza",),
+    ("silverstone",),
+    ("monte carlo", "monaco"),
+    ("montreal",),
+    ("austin", "circuit of the americas", "cota"),
+    ("mexico city", "hermanos rodriguez"),
+    ("las vegas",),
+    ("lusail", "losail", "qatar"),
+    ("sakhir", "bahrain"),
+    ("jeddah",),
+    ("spielberg", "red bull ring"),
+    ("budapest", "hungaroring"),
+    ("zandvoort",),
+    ("baku",),
+    ("marina bay", "singapore"),
+    ("suzuka",),
+    ("shanghai",),
+    ("barcelona", "catalunya", "barcelona catalunya"),
+    ("spa francorchamps", "spa"),
+    ("madrid", "madring"),
+    ("portimao", "algarve"),
+    ("istanbul", "turkey"),
+)
+
+
+def _normalize_circuit_text(text: Any) -> str:
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    decomposed = unicodedata.normalize("NFKD", raw)
+    ascii_only = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", ascii_only.lower()).strip()
+
+
+def _contains_phrase(haystack_norm: str, phrase_norm: str) -> bool:
+    if not haystack_norm or not phrase_norm:
+        return False
+    return f" {phrase_norm} " in f" {haystack_norm} "
+
+
+def _circuit_needles(circuit: str) -> set[str]:
+    needle = _normalize_circuit_text(circuit)
+    if not needle:
+        return set()
+    needles = {needle}
+    if len(needle) >= 3:
+        for group in _CIRCUIT_ALIAS_GROUPS:
+            if any(
+                alias == needle
+                or _contains_phrase(needle, alias)
+                or _contains_phrase(alias, needle)
+                for alias in group
+            ):
+                needles.update(group)
+    return needles
+
+
+def _is_testing_session(session: dict[str, Any]) -> bool:
+    for field in ("session_type", "session_name", "meeting_name"):
+        text = str(session.get(field) or "").lower()
+        if "test" in text:
+            return True
+    return False
+
+
 def session_key_for(
     year: int,
     round_number: int,
@@ -712,9 +785,9 @@ def session_key_for(
     """Resolve an OpenF1 `session_key` for a FastF1 session code.
 
     OpenF1 keys sessions by meeting (circuit), not by round number, so the
-    circuit must be supplied to disambiguate: a season has 20+ sessions named
-    "Race". Without it, any name match is ambiguous and this returns None
-    rather than silently picking the wrong race.
+    circuit is matched first (with whole-word normalized location/circuit
+    aliases). Falls back to chronological `round_number - 1` only for
+    full-calendar session types when no explicit `circuit` was provided.
 
     Costs one request. Callers should cache the result.
     """
@@ -729,13 +802,27 @@ def session_key_for(
     matches = [
         s for s in sessions if s.get("session_name") == wanted and s.get("session_key")
     ]
+    if not matches:
+        return None
+
+    non_testing = [s for s in matches if not _is_testing_session(s)]
+    if not non_testing:
+        return None
+    chronological = sorted(
+        non_testing,
+        key=lambda s: str(s.get("date_start") or ""),
+    )
+
     if circuit:
-        needle = circuit.strip().lower()
+        needles = _circuit_needles(circuit)
         narrowed = [
             s
-            for s in matches
-            if needle in str(s.get("location", "")).lower()
-            or needle in str(s.get("circuit_short_name", "")).lower()
+            for s in chronological
+            if any(
+                _contains_phrase(_normalize_circuit_text(s.get("location")), n)
+                or _contains_phrase(_normalize_circuit_text(s.get("circuit_short_name")), n)
+                for n in needles
+            )
         ]
         if len(narrowed) == 1:
             return narrowed[0]["session_key"]
@@ -747,17 +834,32 @@ def session_key_for(
                 circuit,
                 year,
             )
-        matches = narrowed or matches
+            if isinstance(round_number, int) and 1 <= round_number <= len(chronological):
+                candidate = chronological[round_number - 1]
+                if candidate in narrowed:
+                    return candidate["session_key"]
+            return narrowed[0]["session_key"]
+        if session_type in ("S", "SQ"):
+            return None
 
-    if len(matches) != 1:
-        logger.debug(
-            "OpenF1: %d '%s' sessions in %s (need circuit to disambiguate)",
-            len(matches),
-            wanted,
-            year,
-        )
-        return None
-    return matches[0]["session_key"]
+    if len(chronological) == 1 and session_type not in ("S", "SQ"):
+        return chronological[0]["session_key"]
+
+    if (
+        session_type not in ("S", "SQ")
+        and isinstance(round_number, int)
+        and 1 <= round_number <= len(chronological)
+    ):
+        return chronological[round_number - 1]["session_key"]
+
+    logger.debug(
+        "OpenF1: %d '%s' sessions in %s and round %s out of range",
+        len(chronological),
+        wanted,
+        year,
+        round_number,
+    )
+    return None
 
 
 __all__ = [

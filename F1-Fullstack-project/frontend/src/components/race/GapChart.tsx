@@ -173,6 +173,7 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
                   dot={false}
                   activeDot={{ r: 4 }}
                   connectNulls={true}
+                  isAnimationActive={false}
                 />
               );
             })}
@@ -183,4 +184,4 @@ const GapChartComponent: React.FC<GapChartProps> = ({ gapChart, results }) => {
   );
 };
 
-export default GapChartComponent;
+export default React.memo(GapChartComponent);

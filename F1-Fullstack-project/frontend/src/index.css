@@ -444,11 +444,6 @@ select[aria-label="Fastest Lap"],
 select[aria-label="Sprint Winner"] {
   transition: border-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
               box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-  background-position: right 0.75rem center;
-  background-repeat: no-repeat;
-  background-size: 1.25em 1.25em;
-  padding-right: 2.5rem;
 }
 
 /* Clean border focus rings for Simulator selectors without neon glow */
@@ -896,5 +891,376 @@ html[data-vt-nav='nav-back']::view-transition-new(page-stage) {
   ::view-transition-group(*) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
+  }
+}
+
+/* ==========================================================================
+   Broadcast graphics primitives (landing page and beyond)
+   Chamfered panels, skewed caption tabs and buttons modeled on the F1 world
+   feed. Depth comes from layered matte surfaces and a real drop shadow, not
+   from glow.
+   ========================================================================== */
+.bc-shadow {
+  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.55));
+}
+
+.bc-panel {
+  --bc-cut: 14px;
+  position: relative;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.014) 0 2px,
+      transparent 2px 9px
+    ),
+    linear-gradient(180deg, #161a21 0%, #0d0f13 55%, #0b0d10 100%);
+  clip-path: polygon(
+    var(--bc-cut) 0,
+    100% 0,
+    100% calc(100% - var(--bc-cut)),
+    calc(100% - var(--bc-cut)) 100%,
+    0 100%,
+    0 var(--bc-cut)
+  );
+}
+
+/* Hairline frame that follows the chamfer: an outer layer 1px larger. */
+.bc-frame {
+  --bc-cut: 14px;
+  padding: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
+  clip-path: polygon(
+    var(--bc-cut) 0,
+    100% 0,
+    100% calc(100% - var(--bc-cut)),
+    calc(100% - var(--bc-cut)) 100%,
+    0 100%,
+    0 var(--bc-cut)
+  );
+}
+.bc-frame > .bc-panel {
+  --bc-cut: 13.6px;
+}
+
+.bc-tab {
+  display: inline-block;
+  transform: skewX(-12deg);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.bc-tab > span {
+  display: inline-block;
+  transform: skewX(12deg);
+}
+
+.bc-button {
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.bc-button:focus-visible {
+  outline: 2px solid #eef0f2;
+  outline-offset: 3px;
+  clip-path: none;
+}
+
+/* Circuit outline drawn once, right after the start lights go out. */
+@keyframes trackDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.track-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: trackDraw 1.8s cubic-bezier(0.55, 0, 0.2, 1) forwards;
+}
+
+/* The hero sits on a slightly lifted band so it reads as the first zone of
+   the page. Its bottom edge is a red-and-white kerb segment. */
+.hero-band {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(225, 6, 0, 0.05) 0%, rgba(225, 6, 0, 0) 38%),
+    linear-gradient(180deg, #0f1216 0%, #0b0d10 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hero-band::after {
+  content: '';
+  position: absolute;
+  left: max(1.25rem, calc((100% - 80rem) / 2 + 2rem));
+  bottom: 0;
+  width: min(192px, 40%);
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    #e10600 0 24px,
+    #eef0f2 24px 48px
+  );
+}
+
+/* Featured circuit drawn huge and faint behind the headline. */
+.hero-watermark {
+  position: absolute;
+  left: -6%;
+  top: 50%;
+  width: min(760px, 70%);
+  height: 120%;
+  transform: translateY(-50%) rotate(-8deg);
+  pointer-events: none;
+}
+
+/* Three skewed speed bars in the top-right corner of the band, the same
+   motif the F1 world feed uses on its caption graphics. */
+.hero-speed {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 14px;
+  transform: skewX(-24deg) translateX(40px);
+  pointer-events: none;
+}
+.hero-speed span {
+  display: block;
+  width: 56px;
+  height: 260px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
+}
+.hero-speed span:first-child {
+  background: linear-gradient(180deg, rgba(225, 6, 0, 0.35), rgba(225, 6, 0, 0));
+  width: 18px;
+}
+@media (max-width: 767px) {
+  .hero-speed {
+    opacity: 0.6;
+    transform: skewX(-24deg) translateX(90px);
+  }
+  .hero-watermark {
+    left: -30%;
+    width: 120%;
+    opacity: 0.8;
+  }
+}
+
+/* Driver cut-outs fade into the panel instead of ending on a hard edge. */
+.portrait-fade {
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Single-element chamfered card for dense dashboard panels (no nested frame
+   needed): inset hairline + matte gradient, same cut as .bc-panel. */
+.bc-card {
+  --bc-cut: 14px;
+  position: relative;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.012) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #14181e 0%, #0c0e12 60%, #0b0d10 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  clip-path: polygon(
+    var(--bc-cut) 0,
+    100% 0,
+    100% calc(100% - var(--bc-cut)),
+    calc(100% - var(--bc-cut)) 100%,
+    0 100%,
+    0 var(--bc-cut)
+  );
+}
+
+/* Season timeline: one segment per round. Finished rounds are red, the
+   most recent one brightest; the finale carries a chequered flag; sprint
+   weekends get a small marker above the segment. */
+.season-progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.season-progress > span {
+  position: relative;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  transition: transform 0.15s ease;
+}
+.season-progress > span:hover {
+  transform: scaleY(1.6);
+}
+.season-progress > span[data-state='done'] {
+  background: linear-gradient(180deg, #e10600, #a80400);
+}
+.season-progress > span[data-latest] {
+  background: #ff3b2f;
+}
+.season-progress > span[data-state='next'] {
+  background: #eef0f2;
+}
+.season-progress > span[data-final] {
+  background:
+    repeating-conic-gradient(#eef0f2 0 25%, #0b0d10 0 50%) 0 0 / 4px 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.season-progress > span[data-sprint]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  background: #eef0f2;
+}
+
+/* Dashboard page backdrop: lifted top band with faint speed bars, then the
+   tarmac base. Keeps the pages in one family with the landing hero. */
+.dash-backdrop {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(225, 6, 0, 0.05) 0, rgba(225, 6, 0, 0) 320px),
+    linear-gradient(180deg, #0f1216 0, #0b0d10 560px, #08090b 100%);
+  overflow-x: hidden;
+}
+.dash-backdrop::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 4%;
+  width: 180px;
+  height: 340px;
+  transform: skewX(-24deg);
+  background:
+    linear-gradient(90deg, rgba(225, 6, 0, 0.32) 0 14px, transparent 14px 30px, rgba(255, 255, 255, 0.045) 30px 82px, transparent 82px 98px, rgba(255, 255, 255, 0.03) 98px 150px, transparent 150px);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+  mask-image: linear-gradient(180deg, #000, transparent);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Live timing (pit wall) broadcast styling
+   ========================================================================== */
+.lt-heading {
+  font-size: 0.8125rem;
+  line-height: 1.1rem;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #eef0f2;
+}
+
+/* Parallelogram chip for status labels. */
+.bc-chip {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* Headline numbers in the session ribbon, each with its own accent edge. */
+.lt-stat {
+  position: relative;
+  background: linear-gradient(180deg, #13171d, #0c0e12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+.lt-stat::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--lt-accent, #e10600);
+}
+.lt-stat--red { --lt-accent: #e10600; }
+.lt-stat--neutral { --lt-accent: #eef0f2; }
+.lt-stat--purple { --lt-accent: #a855f7; }
+.lt-stat--amber { --lt-accent: #f2c94c; }
+
+/* Lap progress ends on a chequered cell. */
+.lt-lapbar {
+  position: relative;
+}
+.lt-lapbar::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background: repeating-conic-gradient(#eef0f2 0 25%, #0b0d10 0 50%) 0 0 / 4px 4px;
+}
+
+/* Track map canvas: faint survey grid behind the circuit. */
+.lt-map {
+  background-color: #060708;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Track status reads like a marshal flag board. */
+.lt-flag {
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  font-size: 1rem;
+}
+
+/* Timing tower header closes on a kerb-red rule. */
+.lt-thead {
+  box-shadow: inset 0 -2px 0 #e10600;
+}
+
+/* Position blocks in the tower, TV-graphics style. */
+.lt-pos {
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+
+/* Stream overlay (OBS): same broadcast language, semi-opaque so it sits on
+   top of the race feed. */
+.ov-panel {
+  --bc-cut: 1.2vh;
+  background: linear-gradient(180deg, rgba(20, 24, 30, 0.94), rgba(11, 13, 16, 0.94));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  clip-path: polygon(
+    var(--bc-cut) 0,
+    100% 0,
+    100% calc(100% - var(--bc-cut)),
+    calc(100% - var(--bc-cut)) 100%,
+    0 100%,
+    0 var(--bc-cut)
+  );
+}
+.ov-chipbox {
+  background: rgba(11, 13, 16, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  clip-path: polygon(0.8vh 0, 100% 0, calc(100% - 0.8vh) 100%, 0 100%);
+  padding-left: 0.6vh;
+  padding-right: 0.6vh;
+}
+.ov-colhead {
+  background: rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 -2px 0 #e10600;
+}
+
+/* Race weekend timetable: one column per session on wider screens. */
+.wk-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .wk-grid {
+    grid-template-columns: repeat(var(--wk-cols, 5), minmax(0, 1fr));
   }
 }

@@ -153,7 +153,8 @@ export function createInitialSimulation(options: SimulationStateOptions = {}): L
     { time: '14:30:00', msg: 'GREEN LIGHT - PIT EXIT OPEN', type: 'flag' },
   ];
 
-  const fallbackGeom = getCircuitGeometry({ round: 21 });
+  // Lap times and the 71-lap distance model Interlagos, so draw that layout.
+  const fallbackGeom = getCircuitGeometry({ round: 20, location: 'São Paulo', circuitKey: 14 });
   const resolvedCircuit = options.circuit ?? (fallbackGeom ? buildPreviewCircuit(fallbackGeom) : null);
 
   return {

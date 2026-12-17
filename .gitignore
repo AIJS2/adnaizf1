@@ -48,15 +48,19 @@ desktop.ini
 *.swp
 *.swo
 
-# Logs
+# Logs & local checks
 *.log
 **/logs/
+checks-log.txt
+*.tmp
+**/pip-*/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
 # Environment & Local Tool Config
 .env
+**/.netlify/
 agentic-awesome-skills*
 **/opencode.json
 **/QA_UI_SECURITY_REPORT.md

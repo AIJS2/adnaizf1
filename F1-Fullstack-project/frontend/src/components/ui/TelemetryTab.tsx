@@ -6,6 +6,7 @@ import {
   Radio, Flag, ChevronLeft, ChevronRight, Crosshair
 } from 'lucide-react';
 import { teamColors, teamLogos, getDriverColor, getTeamLogoToneClass } from '../../data/teamData';
+import { getCircuitSpec } from '../../data/circuitSpecs';
 import { buildDriverStyles } from '../../utils/teammateColors';
 
 import TrackDominationMap from './TrackDominationMap';
@@ -33,16 +34,60 @@ const DEFAULT_DRIVERS = [
   'PER', 'BOT', 'CAM'
 ];
 
-const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void }) => {
-  const currentLap = lap ? parseInt(lap, 10) : null;
+const LapRuler = ({
+  lap,
+  setLap,
+  maxLap,
+}: {
+  lap: string;
+  setLap: React.Dispatch<React.SetStateAction<string>>;
+  maxLap: number;
+}) => {
+  const safeMaxLap = Math.max(1, maxLap);
+  const parsedLap = lap ? parseInt(lap, 10) : NaN;
+  const currentLap = Number.isFinite(parsedLap) && parsedLap >= 1
+    ? Math.min(safeMaxLap, parsedLap)
+    : null;
+  const [draftLap, setDraftLap] = useState<string>(lap);
 
-  const handleLapClick = (l: number) => setLap(l.toString());
+  useEffect(() => {
+    setDraftLap(lap);
+  }, [lap]);
+
+  useEffect(() => {
+    if (Number.isFinite(parsedLap) && parsedLap > safeMaxLap) {
+      setLap(safeMaxLap.toString());
+    }
+  }, [parsedLap, safeMaxLap, setLap]);
+
+  const handleLapClick = (l: number) => setLap(Math.min(safeMaxLap, Math.max(1, l)).toString());
   const setFastest = () => setLap('');
 
+  const handleManualLapChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    setDraftLap(raw);
+    if (raw.trim() === '') return;
+    const parsed = parseInt(raw, 10);
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.min(safeMaxLap, Math.max(1, parsed));
+      setLap(clamped.toString());
+      if (clamped !== parsed) {
+        setDraftLap(clamped.toString());
+      }
+    }
+  };
+
+  const handleManualLapBlur = () => {
+    if (draftLap.trim() === '' && currentLap !== null) {
+      setDraftLap(currentLap.toString());
+    }
+  };
+
   const getVisibleLaps = () => {
-    if (!currentLap) return [1, 2, 3, 4, 5];
-    const start = Math.max(1, currentLap - 2);
-    return Array.from({ length: 5 }, (_, i) => start + i);
+    const count = Math.min(5, safeMaxLap);
+    if (!currentLap) return Array.from({ length: count }, (_, i) => i + 1);
+    const start = Math.max(1, Math.min(safeMaxLap - count + 1, currentLap - 2));
+    return Array.from({ length: count }, (_, i) => start + i);
   };
 
   const visibleLaps = getVisibleLaps();
@@ -50,27 +95,32 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
   return (
     <div className="bg-[#08090b] border border-white/10 rounded-xs p-4 flex flex-col items-center relative w-full md:w-72 shrink-0">
       <div className="text-[11px] text-neutral-400 font-mono font-bold uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
-        <Crosshair size={12} className="text-red-500" /> Lap Selector
+        <Crosshair size={12} className="text-red-500" aria-hidden="true" /> Lap Selector
       </div>
       
-      <div className="flex items-center justify-between w-full mb-5 px-1 h-16">
+      <div className="flex items-center justify-between w-full mb-3 px-1 h-16">
         <button 
           type="button"
           aria-label="Previous lap"
           disabled={!currentLap || currentLap <= 1}
-          onClick={() => { if(currentLap && currentLap > 1) setLap((currentLap - 1).toString()) }}
-          className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-white hover:bg-neutral-800/80 disabled:opacity-30 transition-colors cursor-pointer"
+          onClick={() => {
+            setLap((prev) => {
+              const cur = prev ? parseInt(prev, 10) : NaN;
+              return Number.isFinite(cur) && cur > 1 ? Math.min(safeMaxLap, cur - 1).toString() : prev;
+            });
+          }}
+          className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-white hover:bg-neutral-800/80 active:bg-neutral-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
-          <ChevronLeft size={22} />
+          <ChevronLeft size={22} aria-hidden="true" />
         </button>
         
-        <div className="flex-1 flex justify-center items-center gap-2">
+        <div className="flex-1 flex justify-center items-center gap-2 min-w-0">
           {!currentLap ? (
             <div className="text-2xl font-black tracking-widest text-chalk font-mono">
               FASTEST
             </div>
           ) : (
-            <div className="flex items-end gap-1.5">
+            <div className="flex items-end gap-1">
               {visibleLaps.map(l => {
                 const isActive = l === currentLap;
                 return (
@@ -80,8 +130,8 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
                     aria-label={`Select lap ${l}`}
                     aria-pressed={isActive}
                     onClick={() => handleLapClick(l)}
-                    className={`flex flex-col items-center justify-end px-1.5 py-1 rounded-xs transition-colors cursor-pointer ${
-                      isActive ? 'opacity-100' : 'opacity-55 hover:opacity-100'
+                    className={`min-h-11 min-w-8 flex flex-col items-center justify-end px-1.5 py-1 rounded-xs transition-colors cursor-pointer ${
+                      isActive ? 'opacity-100' : 'opacity-60 hover:opacity-100 active:bg-white/[0.06]'
                     }`}
                   >
                     <span className={`text-[11px] mb-1.5 font-mono tabular-nums ${isActive ? 'text-red-400 font-black' : 'text-neutral-400 font-bold'}`}>
@@ -98,22 +148,50 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
         <button 
           type="button"
           aria-label="Next lap"
+          disabled={Boolean(currentLap && currentLap >= safeMaxLap)}
           onClick={() => {
-             const next = currentLap ? currentLap + 1 : 1;
-             setLap(next.toString());
+            setLap((prev) => {
+              const cur = prev ? parseInt(prev, 10) : NaN;
+              const next = Number.isFinite(cur) && cur >= 1 ? Math.min(safeMaxLap, cur + 1) : 1;
+              return next.toString();
+            });
           }}
-          className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-white hover:bg-neutral-800/80 transition-colors cursor-pointer"
+          className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-white hover:bg-neutral-800/80 active:bg-neutral-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
-          <ChevronRight size={22} />
+          <ChevronRight size={22} aria-hidden="true" />
         </button>
       </div>
+
+      {currentLap !== null && (
+        <div className="flex items-center justify-center gap-2 mb-3 w-full max-w-[200px]">
+          <label
+            htmlFor="telemetry-manual-lap-input"
+            className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400"
+          >
+            Lap
+          </label>
+          <input
+            id="telemetry-manual-lap-input"
+            type="number"
+            min={1}
+            max={safeMaxLap}
+            inputMode="numeric"
+            aria-label="Manual lap number"
+            value={draftLap}
+            onChange={handleManualLapChange}
+            onBlur={handleManualLapBlur}
+            className="w-16 min-h-11 sm:min-h-8 px-2 bg-[#0b0d10] border border-white/15 focus:border-red-500 focus:outline-hidden rounded-xs text-center text-xs font-mono font-bold text-chalk tabular-nums"
+          />
+          <span className="text-[10px] font-mono text-neutral-400 tabular-nums">/ {safeMaxLap}</span>
+        </div>
+      )}
 
       <div className="flex bg-[#0b0d10] border border-white/15 rounded-xs overflow-hidden p-0.5 w-full max-w-[200px]">
         <button 
           type="button"
           aria-pressed={!currentLap}
           onClick={setFastest}
-          className={`flex-1 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${!currentLap ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'}`}
+          className={`flex-1 min-h-11 sm:min-h-8 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${!currentLap ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-white/[0.04] active:bg-white/[0.08]'}`}
         >
           FASTEST
         </button>
@@ -121,7 +199,7 @@ const LapRuler = ({ lap, setLap }: { lap: string; setLap: (lap: string) => void 
           type="button"
           aria-pressed={Boolean(currentLap)}
           onClick={() => { if(!currentLap) setLap('1') }}
-          className={`flex-1 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${currentLap ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'}`}
+          className={`flex-1 min-h-11 sm:min-h-8 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors cursor-pointer ${currentLap ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-white/[0.04] active:bg-white/[0.08]'}`}
         >
           MANUAL
         </button>
@@ -135,6 +213,7 @@ interface TelemetryTabProps {
   round: string | number;
   raceInfo?: {
     location?: string;
+    circuit?: string;
     country?: string;
     name?: string;
   } | null;
@@ -152,6 +231,8 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<{ driver: string; reason: string }[] | null>(null);
   const [limitNotice, setLimitNotice] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<boolean>(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!round || !year) return;
@@ -193,28 +274,52 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
 
   const fetchIdRef = React.useRef(0);
   const telemetryAbortRef = React.useRef<AbortController | null>(null);
+  const hasRunRef = React.useRef(false);
+  const selectedDriversRef = React.useRef<string[]>(selectedDrivers);
+  const lapRef = React.useRef<string>(lap);
+  const lapDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  selectedDriversRef.current = selectedDrivers;
+  lapRef.current = lap;
+
+  useEffect(() => {
+    hasRunRef.current = false;
+    if (lapDebounceRef.current) {
+      clearTimeout(lapDebounceRef.current);
+      lapDebounceRef.current = null;
+    }
+    telemetryAbortRef.current?.abort();
+  }, [year, round]);
 
   useEffect(() => {
     return () => {
+      if (lapDebounceRef.current) {
+        clearTimeout(lapDebounceRef.current);
+        lapDebounceRef.current = null;
+      }
       telemetryAbortRef.current?.abort();
     };
   }, []);
 
-  const fetchTelemetry = async () => {
-    if (!round || !year || selectedDrivers.length === 0) return;
+  const executeTelemetryFetch = useCallback(async (driversToFetch: string[], lapToFetch: string) => {
+    if (!round || !year || driversToFetch.length === 0) return;
+    if (lapDebounceRef.current) {
+      clearTimeout(lapDebounceRef.current);
+      lapDebounceRef.current = null;
+    }
     telemetryAbortRef.current?.abort();
     const controller = new AbortController();
     telemetryAbortRef.current = controller;
     const fetchId = ++fetchIdRef.current;
-    
+
     setLoading(true);
     setError(null);
     setWarning(null);
     try {
-      const lapQuery = lap ? `&lap=${lap}` : '';
-      const url = `${API_URL}/api/telemetry/${year}/${round}?drivers=${selectedDrivers.join(',')}${lapQuery}`;
+      const lapQuery = lapToFetch ? `&lap=${lapToFetch}` : '';
+      const url = `${API_URL}/api/telemetry/${year}/${round}?drivers=${driversToFetch.join(',')}${lapQuery}`;
       const res = await fetch(url, { signal: controller.signal });
-      
+
       let data: TelemetryResponse | undefined;
       let rawText = '';
       try {
@@ -263,7 +368,36 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
         setLoading(false);
       }
     }
-  };
+  }, [year, round]);
+
+  const executeTelemetryFetchRef = React.useRef(executeTelemetryFetch);
+  executeTelemetryFetchRef.current = executeTelemetryFetch;
+
+  const fetchTelemetry = useCallback(() => {
+    const drivers = selectedDriversRef.current;
+    if (!round || !year || drivers.length === 0) return;
+    hasRunRef.current = true;
+    void executeTelemetryFetchRef.current(drivers, lapRef.current);
+  }, [year, round]);
+
+  useEffect(() => {
+    if (!hasRunRef.current || selectedDriversRef.current.length === 0) return;
+    if (lapDebounceRef.current) {
+      clearTimeout(lapDebounceRef.current);
+    }
+    lapDebounceRef.current = setTimeout(() => {
+      lapDebounceRef.current = null;
+      if (hasRunRef.current && selectedDriversRef.current.length > 0) {
+        void executeTelemetryFetchRef.current(selectedDriversRef.current, lapRef.current);
+      }
+    }, 250);
+    return () => {
+      if (lapDebounceRef.current) {
+        clearTimeout(lapDebounceRef.current);
+        lapDebounceRef.current = null;
+      }
+    };
+  }, [lap]);
 
   const [activeDistance, setActiveDistance] = useState<number | null>(null);
   const distanceRafRef = useRef<number | null>(null);
@@ -305,6 +439,16 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
     [telemetryData]
   );
 
+  const maxLap = useMemo(() => {
+    const candidates = [raceInfo?.location, raceInfo?.circuit, raceInfo?.name];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const laps = getCircuitSpec(candidate)?.laps;
+      if (typeof laps === 'number' && laps > 0) return laps;
+    }
+    return 85;
+  }, [raceInfo?.location, raceInfo?.circuit, raceInfo?.name]);
+
   const circuitInfo = useMemo(
     () => ({
       round,
@@ -319,17 +463,22 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
 
   const handleExportPNG = async () => {
     const el = document.getElementById('telemetry-card');
-    if (!el) return;
+    if (!el || exporting) return;
+    setExporting(true);
+    setExportError(null);
     try {
-      const html2canvas = (await import('html2canvas')).default;
-      const canvas = await html2canvas(el, { backgroundColor: '#0a0a0a', scale: 2 });
+      const html2canvas = (await import('html2canvas-pro')).default;
+      const canvas = await html2canvas(el, { backgroundColor: '#0a0a0a', scale: 2, useCORS: true });
       const image = canvas.toDataURL('image/png');
       const link = document.createElement('a');
       link.href = image;
       link.download = `Telemetry_Multidriver.png`;
       link.click();
-    } catch (err) {
-      console.error('Export failed', err);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to render telemetry card.';
+      setExportError(`PNG export failed: ${msg}`);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -353,7 +502,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       : null;
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
@@ -391,12 +540,12 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
                   aria-pressed={isSelected}
                   onClick={() => toggleDriver(d.abbreviation)}
                   disabled={isDisabled}
-                  className={`h-8 px-2.5 rounded-xs text-xs font-mono font-bold transition-colors flex items-center gap-1.5 border ${
+                  className={`min-h-11 sm:min-h-9 px-3 sm:px-2.5 rounded-xs text-xs font-mono font-bold transition-colors flex items-center gap-1.5 border ${
                     isSelected 
                       ? 'bg-neutral-800 text-white border-white/30' 
                       : isDisabled
                         ? 'bg-transparent text-neutral-500 border-white/5 opacity-40 cursor-not-allowed'
-                        : 'bg-[#0b0d10] text-neutral-300 border-white/10 hover:text-white hover:border-white/25 cursor-pointer'
+                        : 'bg-[#0b0d10] text-neutral-300 border-white/10 hover:text-white hover:border-white/25 active:bg-neutral-800 cursor-pointer'
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
@@ -436,17 +585,17 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           )}
         </div>
 
-        <LapRuler lap={lap} setLap={setLap} />
+        <LapRuler lap={lap} setLap={setLap} maxLap={maxLap} />
 
         <div className="flex flex-col justify-end shrink-0">
           <button 
             type="button"
             onClick={fetchTelemetry}
             disabled={loading || selectedDrivers.length === 0}
-            className="w-full xl:w-auto bg-red-600 hover:bg-red-500 text-white font-mono font-black uppercase tracking-wider px-6 rounded-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer text-xs h-11 xl:h-full xl:min-h-[140px]"
+            className="w-full xl:w-auto bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-mono font-black uppercase tracking-wider px-6 rounded-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs min-h-11 xl:h-full xl:min-h-[140px]"
           >
             <div className="flex xl:flex-col items-center gap-2">
-              {loading ? <RefreshCw className="animate-spin" size={24} /> : <Zap size={24} />}
+              {loading ? <RefreshCw className="animate-spin" size={24} aria-hidden="true" /> : <Zap size={24} aria-hidden="true" />}
               <span>{loading ? 'Analyzing…' : 'Run Analysis'}</span>
             </div>
           </button>
@@ -454,17 +603,18 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       </section>
 
       {error && (
-        <div className="bg-red-950/30 border border-red-500/40 text-red-400 p-5 rounded-xs mb-8 flex flex-wrap items-center justify-between gap-3">
+        <div role="alert" className="bg-red-950/30 border border-red-500/40 text-red-400 p-5 rounded-xs mb-8 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <AlertTriangle size={24} className="shrink-0" />
+            <AlertTriangle size={24} className="shrink-0" aria-hidden="true" />
             <span className="font-semibold text-sm">{error}</span>
           </div>
           <button
             type="button"
             onClick={fetchTelemetry}
-            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xs text-xs font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            disabled={loading}
+            className="min-h-11 px-4 py-2 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white rounded-xs text-xs font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
           >
-            <RefreshCw size={14} /> Retry
+            <RefreshCw size={14} aria-hidden="true" /> Retry
           </button>
         </div>
       )}
@@ -484,10 +634,10 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
       )}
 
       {loading && !telemetryData && (
-        <div className="bg-[#08090b] border border-white/10 rounded-xs p-16 flex flex-col items-center justify-center min-h-[40vh] mb-8">
-          <RefreshCw className="animate-spin text-red-500 mb-4" size={44} />
+        <div role="status" className="bg-[#08090b] border border-white/10 rounded-xs p-12 sm:p-16 flex flex-col items-center justify-center min-h-[40vh] mb-8">
+          <RefreshCw className="animate-spin text-red-500 mb-4" size={44} aria-hidden="true" />
           <h3 className="text-xl font-bold text-white">Extracting Multi-Driver Telemetry…</h3>
-          <p className="text-xs text-neutral-500 mt-2">Aligning GPS distance & channels for {selectedDrivers.length} drivers</p>
+          <p className="text-xs text-neutral-400 mt-2">Aligning GPS distance & channels for {selectedDrivers.length} drivers</p>
         </div>
       )}
 
@@ -533,12 +683,32 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
               <button 
                 type="button"
                 onClick={handleExportPNG}
-                className="h-9 bg-[#08090b] hover:bg-neutral-900 text-white text-xs font-mono font-bold uppercase tracking-wider px-4 rounded-xs transition-colors border border-white/15 hover:border-white/30 flex items-center gap-2 cursor-pointer"
+                disabled={exporting}
+                className="min-h-11 sm:min-h-9 bg-[#08090b] hover:bg-neutral-900 active:bg-neutral-800 text-white text-xs font-mono font-bold uppercase tracking-wider px-4 rounded-xs transition-colors border border-white/15 hover:border-white/30 disabled:opacity-40 flex items-center gap-2 cursor-pointer"
               >
-                Export Social Card (PNG)
+                {exporting ? 'Exporting…' : 'Export Social Card (PNG)'}
               </button>
             </div>
           </div>
+
+          {exportError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-red-500/40 bg-red-950/30 px-4 py-3 text-xs text-red-200"
+            >
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <AlertTriangle size={14} className="text-red-400 shrink-0" aria-hidden="true" />
+                {exportError}
+              </span>
+              <button
+                type="button"
+                onClick={() => setExportError(null)}
+                className="min-h-9 px-2.5 rounded-xs border border-red-400/35 bg-red-600/20 hover:bg-red-600/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-100 transition-colors cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
 
           <div id="telemetry-card" className="space-y-8 p-5 sm:p-6 bg-[#08090b] border border-white/10 rounded-xs">
 

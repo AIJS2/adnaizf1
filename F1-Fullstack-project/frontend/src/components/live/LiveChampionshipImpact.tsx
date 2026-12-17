@@ -124,6 +124,7 @@ function canonicalTeamKey(rawTeam?: string): string {
     return 'racing_bulls';
   }
   if (n.includes('red bull')) return 'red_bull';
+  if (n.includes('haas')) return 'haas';
   if (n.includes('mercedes')) return 'mercedes';
   if (n.includes('ferrari')) return 'ferrari';
   if (n.includes('mclaren')) return 'mclaren';
@@ -131,7 +132,6 @@ function canonicalTeamKey(rawTeam?: string): string {
   if (n.includes('alpine')) return 'alpine';
   if (n.includes('williams')) return 'williams';
   if (n.includes('audi') || n.includes('sauber') || n.includes('kick') || n.includes('stake')) return 'audi';
-  if (n.includes('haas')) return 'haas';
   if (n.includes('cadillac') || n.includes('andretti')) return 'cadillac';
   return n;
 }
@@ -440,11 +440,11 @@ export const LiveChampionshipImpact: React.FC<LiveChampionshipImpactProps> = ({
     <section
       aria-label="Live World Championship Impact"
       data-testid="live-championship-impact"
-      className="bg-[#0b0d10] border border-white/10 rounded-xs p-4 sm:p-5 relative overflow-hidden"
+      className="bc-card p-4 sm:p-5 relative overflow-hidden"
     >
       <div className="flex items-start justify-between gap-2 mb-3">
         <div>
-          <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-1.5">
+          <h3 className="lt-heading flex items-center gap-1.5">
             <Trophy size={13} className={isClinched ? 'text-amber-400' : 'text-red-500'} aria-hidden="true" />
             <span>Championship Live Impact</span>
           </h3>

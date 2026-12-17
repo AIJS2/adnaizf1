@@ -1,6 +1,6 @@
 # Design System: Adnaiz F1 Broadcast Timing Console
 
-> **Intent & Reference:** Crisp, flat matte Formula 1 broadcast timing tower and pit-wall monitor modeled after [OverlayLivePage.tsx](file:///C:/Users/admminbaru/Documents/adnaizf1/F1-Fullstack-project/frontend/src/pages/OverlayLivePage.tsx). Every element earns its pixel through data clarity and scannable hierarchy—never decorative sci-fi HUD chrome.
+> **Intent & Reference:** Crisp, flat matte Formula 1 broadcast timing tower and pit-wall monitor modeled after [OverlayLivePage.tsx](frontend/src/pages/OverlayLivePage.tsx). Every element earns its pixel through data clarity and scannable hierarchy—never decorative sci-fi HUD chrome.
 
 ## 1. Visual Dials
 - **ENERGY 2** — High signal-to-noise ratio: matte dark surfaces, hairline 1px divisions, zero neon glow halos or ambient fog.
@@ -11,7 +11,7 @@
 - **Tarmac (Page Base):** `#08090b`
 - **Graphite Matte Panels:** `#0b0d10` / `#13161b` / `bg-neutral-950`
 - **Chalk (Primary Text):** `#eef0f2`
-- **Muted Labels / Meta:** `#9ca3af` (`text-neutral-400`) / `#6b7280` (`text-neutral-500`)
+- **Muted Labels / Meta:** `#9ca3af` (`text-neutral-400`) / `#848d9a` (`text-neutral-500`)
 - **Kerb Red (Primary Accent):** `#e10600` (`bg-red-600`)
 - **Hairline Borders:** `rgba(255, 255, 255, 0.10)` (`border-white/10`), `rgba(255, 255, 255, 0.07)` (`divide-white/[0.07]`)
 - **Domain Accents:** Official F1 constructor colors, Pirelli tyre compound colors (Soft red, Medium yellow, Hard white, Inter green, Wet blue), and FIA track status colors (Green, Yellow, SC/VSC, Red).

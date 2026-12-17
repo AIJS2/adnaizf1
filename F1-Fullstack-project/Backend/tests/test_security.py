@@ -250,7 +250,7 @@ class SecurityHardeningTests(unittest.TestCase):
             csp,
         )
         self.assertIn(
-            "connect-src 'self' wss://analyziz.my.id https://api.openf1.org https://livetiming.formula1.com",
+            "connect-src 'self' https://adnaiz.xyz https://adnaizf1-api.micromanager9.workers.dev wss://adnaizf1-api.micromanager9.workers.dev https://api.openf1.org https://livetiming.formula1.com",
             csp,
         )
         self.assertNotIn(" ws: ", csp)
@@ -611,7 +611,7 @@ class SecurityHardeningTests(unittest.TestCase):
             "limit_req_zone $binary_remote_addr zone=f1_api_limit:10m",
             "limit_req_status 429;",
             "location ~ /\\.(?!well-known(?:/|$))",
-            "wss://analyziz.my.id",
+            "wss://adnaizf1-api.micromanager9.workers.dev",
         ):
             self.assertIn(nginx_rule, nginx_text)
         self.assertNotIn(" ws: wss: ", nginx_text)
@@ -620,8 +620,8 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertEqual(compose_text.count("cap_drop:"), 3)
         self.assertGreaterEqual(compose_text.count("pids_limit:"), 3)
         self.assertIn("${FRONTEND_BIND_HOST:-127.0.0.1}:5173:80", compose_text)
-        self.assertIn("CORS_ORIGINS=${CORS_ORIGINS:-https://analyziz.my.id}", compose_text)
-        self.assertIn("ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://analyziz.my.id}", compose_text)
+        self.assertIn("CORS_ORIGINS=${CORS_ORIGINS:-https://adnaiz.xyz}", compose_text)
+        self.assertIn("ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://adnaiz.xyz}", compose_text)
 
     def test_observability_log_and_sentry_scrubber(self):
         from config.observability import _scrub_sentry_event, redact_sensitive_text
@@ -638,7 +638,7 @@ class SecurityHardeningTests(unittest.TestCase):
 
         event = {
             "request": {
-                "url": "https://analyziz.my.id/api/test?token=abc123",
+                "url": "https://adnaiz.xyz/api/test?token=abc123",
                 "query_string": "token=abc123&year=2026",
                 "headers": {
                     "X-API-Key": "secret-key",
@@ -726,6 +726,43 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertEqual(resp_405.status_code, 405)
         self.assertIn("allow", {k.lower() for k in resp_405.headers.keys()})
         self.assertEqual(resp_405.headers.get("cross-origin-opener-policy"), "same-origin")
+
+        # 6. OpenF1 whole-word circuit matching prevents "Spain" -> "Spa" and Sprint index bugs
+        self.assertNotIn("spa", openf1_service._circuit_needles("Spain"))
+        self.assertNotIn("spa", openf1_service._circuit_needles("Spanish Grand Prix"))
+        self.assertIn("spa francorchamps", openf1_service._circuit_needles("Spa"))
+        fake_sprints = [
+            {"session_name": "Sprint", "session_key": 101, "location": "Shanghai", "circuit_short_name": "Shanghai", "date_start": "2026-03-14T03:00:00Z"},
+            {"session_name": "Sprint", "session_key": 102, "location": "Miami", "circuit_short_name": "Miami", "date_start": "2026-05-02T16:00:00Z"},
+        ]
+        with patch.object(openf1_service, "get_sessions", return_value=fake_sprints):
+            self.assertIsNone(openf1_service.session_key_for(2026, 2, "S", circuit="UnknownCircuit"))
+            self.assertIsNone(openf1_service.session_key_for(2026, 2, "S", circuit=None))
+            self.assertEqual(openf1_service.session_key_for(2026, 4, "S", circuit="Miami Gardens"), 102)
+
+        # 7. X-Forwarded-For takes precedence over spoofed X-Real-IP, and X-Edge-Proxy-Secret authenticates X-Client-IP
+        from config.limiter import resolve_client_ip
+        with patch.dict(
+            os.environ,
+            {"ENVIRONMENT": "production", "TRUSTED_PROXIES": "127.0.0.1,10.0.0.0/8", "EDGE_PROXY_SECRET": "edge-secret-test"},
+            clear=False,
+        ):
+            self.assertEqual(
+                resolve_client_ip("10.0.0.5", {"X-Real-IP": "1.1.1.1", "X-Forwarded-For": "198.51.100.7, 10.0.0.2"}),
+                "198.51.100.7",
+            )
+            self.assertEqual(
+                resolve_client_ip("10.0.0.5", {"X-Edge-Proxy-Secret": "edge-secret-test", "X-Client-IP": "203.0.113.42", "X-Forwarded-For": "198.51.100.7"}),
+                "203.0.113.42",
+            )
+
+        # 8. HEAD /health succeeds and empty /api/livetiming/previous is not cached
+        head_resp = self.client.head("/health")
+        self.assertEqual(head_resp.status_code, 200)
+        with patch.object(livetiming._state, "last_session_snapshot", return_value=None):
+            prev_resp = self.client.get("/api/livetiming/previous")
+            self.assertEqual(prev_resp.status_code, 200)
+            self.assertEqual(prev_resp.headers.get("cache-control"), "no-cache, no-store, must-revalidate")
 
 
 if __name__ == "__main__":

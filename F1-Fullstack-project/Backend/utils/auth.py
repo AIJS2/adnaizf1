@@ -1,6 +1,9 @@
+import logging
 import os
 import secrets
 from fastapi import Header, HTTPException, status
+
+logger = logging.getLogger(__name__)
 
 _PLACEHOLDER_API_KEYS = frozenset(
     {
@@ -37,9 +40,10 @@ def _is_weak_or_placeholder_key(key: str) -> bool:
 def require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
     expected_key = os.environ.get("API_KEY", "").strip()
     if _is_weak_or_placeholder_key(expected_key):
+        logger.warning("Admin endpoint rejected: API_KEY is not configured or is weak.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="API_KEY environment variable not configured",
+            detail="Admin operations are currently unavailable.",
         )
     if not x_api_key:
         raise HTTPException(

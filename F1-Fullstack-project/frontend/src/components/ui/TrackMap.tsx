@@ -81,17 +81,17 @@ export function TrackMap({
   return (
     <section
       data-testid="circuit-layout-card"
-      className={`pit-panel relative mb-8 overflow-hidden rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 ${className ?? ''}`}
+      className={`pit-panel relative mb-8 overflow-hidden rounded-xs border-l-2 border-l-red-600 p-4 sm:p-6 ${className ?? ''}`}
     >
       {/* 1. Header Bar: Flag + Circuit Name + Country & Segmented Mode Pills */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 mb-4">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-4">
         {/* Left: Country flag and circuit identity */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="shrink-0 overflow-hidden rounded-xs border border-white/10">
             <CountryFlag code={countryCode} alt={country ?? ''} className="w-9 sm:w-11 h-auto" />
           </div>
-          <div>
-            <span className="block text-xs font-semibold text-neutral-400 leading-tight">
+          <div className="min-w-0">
+            <span className="block text-xs font-semibold text-neutral-400 leading-tight truncate">
               {spec.circuitName || circuitName}
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
@@ -100,13 +100,13 @@ export function TrackMap({
           </div>
         </div>
 
-        {/* Right: Segmented Pill Mode Switcher */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Right: Segmented Pill Mode Switcher + Circuit Spec Pills */}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {geom && (
             <div
               role="tablist"
               aria-label="Circuit Map View Modes"
-              className="inline-flex h-9 items-center p-0.5 rounded-xs bg-[#08090b] border border-white/15"
+              className="grid grid-cols-4 sm:inline-flex w-full sm:w-auto min-h-11 sm:min-h-0 sm:h-9 items-center p-0.5 rounded-xs bg-[#08090b] border border-white/15"
             >
               {MODES.map((mode) => {
                 const isActive = activeMode === mode;
@@ -119,7 +119,7 @@ export function TrackMap({
                     title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                     onClick={() => setActiveMode(mode)}
                     data-testid={`circuit-tab-${mode.toLowerCase()}`}
-                    className={`inline-flex h-full items-center justify-center px-3 sm:px-3.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                    className={`inline-flex h-full min-h-10 sm:min-h-0 items-center justify-center px-2 sm:px-3.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
                       isActive
                         ? 'bg-red-600 text-white'
                         : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
@@ -132,16 +132,16 @@ export function TrackMap({
             </div>
           )}
 
-          {/* Environmental weather / laps pills */}
+          {/* Environmental weather / laps pills (visible on all viewports) */}
           {laps != null && laps > 0 && (
-            <span className="hidden md:inline-flex h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold bg-[#08090b] text-red-300 border border-red-500/35 telemetry-readout tabular-nums">
-              <Flag size={11} className="text-red-500" aria-hidden="true" />
+            <span className="inline-flex h-8 sm:h-9 items-center gap-1.5 px-2.5 sm:px-3 rounded-xs text-[11px] font-mono font-bold bg-[#08090b] text-red-300 border border-red-500/35 telemetry-readout tabular-nums">
+              <Flag size={11} className="text-red-500 shrink-0" aria-hidden="true" />
               <span>{laps} LAPS</span>
             </span>
           )}
           {(trackTemp != null || airTemp != null) && (
-            <span className="hidden md:inline-flex h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold bg-[#08090b] text-neutral-300 border border-white/15 telemetry-readout tabular-nums">
-              <Thermometer size={12} className="text-amber-500" aria-hidden="true" />
+            <span className="inline-flex h-8 sm:h-9 items-center gap-1.5 px-2.5 sm:px-3 rounded-xs text-[11px] font-mono font-bold bg-[#08090b] text-neutral-300 border border-white/15 telemetry-readout tabular-nums">
+              <Thermometer size={12} className="text-amber-500 shrink-0" aria-hidden="true" />
               {trackTemp != null && <span>Track {Math.round(trackTemp)}°C</span>}
               {trackTemp != null && airTemp != null && <span className="text-neutral-600">·</span>}
               {airTemp != null && <span>Air {Math.round(airTemp)}°C</span>}
@@ -163,29 +163,29 @@ export function TrackMap({
         />
       </div>
 
-      {/* 3. Bottom Stat Bar (Three columns, matching Pit Wall readout grid) */}
-      <div className="relative z-10 mt-4 grid grid-cols-1 sm:grid-cols-3 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
-        <div className="bg-[#08090b] px-4 py-3">
+      {/* 3. Bottom Stat Bar (Balanced 2+1 on narrow phones, 3 columns on sm+) */}
+      <div className="relative z-10 mt-4 grid grid-cols-2 sm:grid-cols-3 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
+        <div className="bg-[#08090b] px-3.5 sm:px-4 py-3">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400 block">
             Average Speed
           </span>
-          <span className="font-mono font-black text-xl sm:text-2xl text-white tracking-tight mt-0.5 block tabular-nums telemetry-readout">
+          <span className="font-mono font-black text-lg sm:text-2xl text-white tracking-tight mt-0.5 block tabular-nums telemetry-readout">
             {avgSpeed}
           </span>
         </div>
-        <div className="bg-[#08090b] px-4 py-3">
+        <div className="bg-[#08090b] px-3.5 sm:px-4 py-3">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400 block">
             Circuit Length
           </span>
-          <span className="font-mono font-black text-xl sm:text-2xl text-white tracking-tight mt-0.5 block tabular-nums telemetry-readout">
+          <span className="font-mono font-black text-lg sm:text-2xl text-white tracking-tight mt-0.5 block tabular-nums telemetry-readout">
             {spec.length}
           </span>
         </div>
-        <div className="bg-[#08090b] px-4 py-3">
+        <div className="col-span-2 sm:col-span-1 bg-[#08090b] px-3.5 sm:px-4 py-3">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-400 block">
             Lap Record
           </span>
-          <span className="font-mono font-black text-xl sm:text-2xl text-white tracking-tight mt-0.5 block truncate tabular-nums telemetry-readout">
+          <span className="font-mono font-black text-lg sm:text-2xl text-white tracking-tight mt-0.5 block truncate tabular-nums telemetry-readout">
             {spec.lapRecord ?? '-'}
           </span>
         </div>

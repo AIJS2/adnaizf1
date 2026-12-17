@@ -43,8 +43,8 @@ const PageFallback: React.FC = () => (
  * Top kerb telemetry pulse: thin GPU-accelerated accent sweep on route switch,
  * isolated from the page View Transition snapshot.
  */
-const TopRacingLine: React.FC<{ pulseKey: number }> = ({ pulseKey }) => {
-  if (pulseKey === 0) return null;
+const TopRacingLine: React.FC<{ pulseKey: string | number; active: boolean }> = ({ pulseKey, active }) => {
+  if (!active) return null;
 
   return (
     <div
@@ -64,18 +64,19 @@ const Layout: React.FC = () => {
   const location = useLocation();
   const isLandingPage = location.pathname === '/';
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [pulseKey, setPulseKey] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
+  const initialPathRef = useRef<string>(location.pathname);
   const prevPathRef = useRef<string>(location.pathname);
   const outlet = useOutlet();
+  const hasNavigated = location.pathname !== initialPathRef.current;
 
   useLayoutEffect(() => {
     const prevPath = prevPathRef.current;
     if (prevPath !== location.pathname) {
       applyNavigationDirection(prevPath, location.pathname);
       prevPathRef.current = location.pathname;
-      setPulseKey((k) => k + 1);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
       mainRef.current?.focus({ preventScroll: true });
     }
@@ -88,7 +89,7 @@ const Layout: React.FC = () => {
   return (
     <div className="flex min-h-screen text-chalk overflow-x-clip relative">
       <F1AmbientBackground />
-      <TopRacingLine pulseKey={pulseKey} />
+      <TopRacingLine pulseKey={location.pathname} active={hasNavigated} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xs focus:bg-red-600 focus:px-4 focus:py-2 focus:font-bold focus:text-white"
@@ -99,6 +100,10 @@ const Layout: React.FC = () => {
       <MobileHeader
         isMobileDrawerOpen={isMobileDrawerOpen}
         onToggleMobileDrawer={() => setIsMobileDrawerOpen((prev) => !prev)}
+        onOpenSearch={() => {
+          setIsMobileDrawerOpen(false);
+          setIsSearchOpen(true);
+        }}
       />
 
       <Sidebar
@@ -107,6 +112,8 @@ const Layout: React.FC = () => {
         isCollapsed={isCollapsed}
         hideDesktop={isLandingPage}
         onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
+        isSearchOpen={isSearchOpen}
+        setIsSearchOpen={setIsSearchOpen}
       />
 
       <main

@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import logging
 import math
@@ -213,6 +214,10 @@ if redis_client is None:
 
 _refresh_in_flight: set[str] = set()
 _refreshes_guard = threading.Lock()
+# asyncio keeps only weak references to tasks; hold strong refs so a pending
+# SWR refresh cannot be garbage-collected mid-flight (which would leave its key
+# stuck in _refresh_in_flight and block every future revalidation).
+_background_tasks: set[asyncio.Task] = set()
 
 
 def _get_file_cache_path(key: str) -> str:
@@ -438,9 +443,11 @@ async def get_advanced_cache_swr(
                 if should_refresh:
                     _refresh_in_flight.add(norm_key)
             if should_refresh:
-                asyncio.create_task(
+                task = asyncio.create_task(
                     _background_refresh(norm_key, fetch, hours, should_cache)
                 )
+                _background_tasks.add(task)
+                task.add_done_callback(_background_tasks.discard)
             return payload, "revalidating"
 
     lock = await _get_cache_lock(norm_key)
@@ -484,7 +491,7 @@ async def fetch_with_coalescing(
             if cached is not None:
                 return cached
 
-        if asyncio.iscoroutinefunction(fetch):
+        if inspect.iscoroutinefunction(fetch):
             result = await fetch()
         elif callable(fetch):
             result = await asyncio.to_thread(fetch)

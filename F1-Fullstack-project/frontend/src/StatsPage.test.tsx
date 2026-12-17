@@ -1,4 +1,4 @@
-// Regression test for the /stats WORM tab.
+// Regression test for the /stats WORM tab, KPI summary hierarchy, and table parity.
 //
 // The relational standings route (/api/standings, SQLite) carries only the
 // final classification - no per-round session_results - so the worm chart
@@ -79,14 +79,13 @@ describe('StatsPage WORM tab', () => {
     expect(screen.queryByText('No progression data available.')).not.toBeInTheDocument();
 
     // Both worm views are offered for the fetched rounds. The page tab bar
-    // also has a "Constructors" button, so scope the query to the worm card.
-    const wormCard = screen.getByText('Championship Progression').closest('.animate-fade-in');
-    expect(wormCard).not.toBeNull();
-    expect(within(wormCard as HTMLElement).getByRole('button', { name: /drivers \(top 10\)/i })).toBeInTheDocument();
-    expect(within(wormCard as HTMLElement).getByRole('button', { name: /constructors/i })).toBeInTheDocument();
+    // also has a "Constructors" button, so scope the query to the worm toggle group.
+    const wormViewGroup = screen.getByRole('group', { name: /championship progression view/i });
+    expect(within(wormViewGroup).getByRole('button', { name: /drivers \(top 10\)/i })).toBeInTheDocument();
+    expect(within(wormViewGroup).getByRole('button', { name: /constructors/i })).toBeInTheDocument();
   });
 
-  it('updates summary metrics per active tab and avoids +0 GAP podium clutter', async () => {
+  it('updates summary metrics per active tab, keeps all table columns visible, and avoids +0 GAP clutter', async () => {
     renderStatsPage();
 
     await waitFor(() => {
@@ -94,12 +93,25 @@ describe('StatsPage WORM tab', () => {
     });
 
     // Drivers summary totals: 8 + 3 + 1 = 12 wins, 14 + 8 + 6 = 28 podiums, plus 2026 portraits & quick links
+    expect(screen.getByTestId('summary-top-points')).toHaveTextContent('340 PTS');
+    expect(screen.getByText(/\+102 PTS ahead of P2/i)).toBeInTheDocument();
+    expect(screen.getByText(/Season Race Wins/i)).toBeInTheDocument();
+    expect(screen.getByText(/Season Podiums/i)).toBeInTheDocument();
     expect(screen.getByTestId('summary-total-wins')).toHaveTextContent('12');
     expect(screen.getByTestId('summary-total-podiums')).toHaveTextContent('28');
     expect(screen.queryByText(/\+0 GAP/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mathematical Proof/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /drivers grid/i })).toHaveAttribute('href', '/drivers');
     expect(screen.getByRole('link', { name: /teams & cars/i })).toHaveAttribute('href', '/teams');
+    expect(screen.getByRole('link', { name: /h2h compare/i })).toHaveAttribute('href', '/compare');
     expect(screen.getAllByAltText('Kimi Antonelli portrait').length).toBeGreaterThan(0);
+
+    // All 9 classification table columns must remain visible (no hidden *-table-cell classes)
+    const table = screen.getByRole('table');
+    for (const col of ['POS', 'PTS', 'GAP', 'WINS', 'PODS', 'DNFS', 'LAST GP', 'VIEW']) {
+      const headerCell = within(table).getByRole('columnheader', { name: new RegExp(col, 'i') });
+      expect(headerCell.className).not.toMatch(/\bhidden\b/);
+    }
 
     // Switch to Constructors tab: 11 + 2 + 2 = 15 wins, 22 + 15 + 9 = 46 podiums, plus 2026 F1 car renders
     fireEvent.click(screen.getByRole('button', { name: /constructors/i }));

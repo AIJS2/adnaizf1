@@ -30,10 +30,10 @@ export default function TyreStrategy({ timingData }: TyreStrategyProps) {
   return (
     <section
       aria-label="Tyre Stint Strategy"
-      className="bg-[#0b0d10] border border-white/10 rounded-xs p-4 sm:p-5 flex flex-col"
+      className="bc-card p-4 sm:p-5 flex flex-col"
     >
       <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2">
+        <h3 className="lt-heading flex items-center gap-2">
           <Disc size={14} className="text-red-500" aria-hidden="true" />
           Tyre Stint History
         </h3>

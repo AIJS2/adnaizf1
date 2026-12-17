@@ -46,6 +46,16 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({ targetDate }) => {
     return () => clearInterval(timer);
   }, [calculateTimeLeft]);
 
+  // A missing or unparseable date is "unknown", not "already started": never
+  // claim a race is live just because the schedule entry has no usable time.
+  if (Number.isNaN(targetTimestamp)) {
+    return (
+      <span className="inline-flex items-center gap-2 rounded-xs bg-[#0b0d10] border border-white/10 px-3 py-1.5 text-base sm:text-lg font-black italic text-neutral-300">
+        DATE TBC
+      </span>
+    );
+  }
+
   if (!Object.keys(timeLeft).length) {
     return (
       <span className="inline-flex items-center gap-2 rounded-xs bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 text-base sm:text-lg font-black italic text-emerald-400">

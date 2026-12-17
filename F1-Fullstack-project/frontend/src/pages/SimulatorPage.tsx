@@ -169,35 +169,61 @@ const SimulatorPage = () => {
       .map((d, i) => ({ ...d, points: roundPoints(d.points), position: i + 1 }));
   }, [data]);
 
-  const { data: racesData } = useQuery<RacesPayload>({
+  const {
+    data: racesData,
+    isLoading: racesLoading,
+    error: racesError,
+    refetch: refetchRaces,
+  } = useQuery<RacesPayload>({
     queryKey: ['races', currentYear],
     queryFn: ({ signal }) => fetchAllRaces(currentYear, signal),
   });
 
-  const remainingRaces: Race[] = useMemo(() => {
+  const allRaces: Race[] = useMemo(() => {
     const raw = racesData as unknown;
     const list: Race[] = Array.isArray(raw)
       ? (raw as Race[])
       : ((raw as { races?: Race[] } | undefined)?.races ?? []);
-    return list
-      .filter((r) => {
-        const s = String(r.status ?? '').trim().toLowerCase();
-        return s !== 'finished' && s !== 'completed';
-      })
-      .sort((a, b) => Number(a.round) - Number(b.round));
+    return [...list].sort((a, b) => Number(a.round) - Number(b.round));
   }, [racesData]);
 
+  const remainingRaces: Race[] = useMemo(
+    () =>
+      allRaces.filter((r) => {
+        const s = String(r.status ?? '').trim().toLowerCase();
+        return s !== 'finished' && s !== 'completed';
+      }),
+    [allRaces],
+  );
+
+  const completedRaces: Race[] = useMemo(
+    () =>
+      allRaces.filter((r) => {
+        const s = String(r.status ?? '').trim().toLowerCase();
+        return s === 'finished' || s === 'completed';
+      }),
+    [allRaces],
+  );
+
+  const isSeasonComplete = remainingRaces.length === 0 && completedRaces.length > 0;
+  const selectableRaces = isSeasonComplete ? completedRaces : remainingRaces;
+
   const selectedRace = useMemo(
-    () => remainingRaces.find((r) => Number(r.round) === selectedRound),
-    [remainingRaces, selectedRound],
+    () => selectableRaces.find((r) => Number(r.round) === selectedRound),
+    [selectableRaces, selectedRound],
   );
   const isSprintWeekend = Boolean(selectedRace?.is_sprint);
 
   useEffect(() => {
-    if (selectedRound === '' && remainingRaces.length > 0) {
-      setSelectedRound(Number(remainingRaces[0].round));
+    if (selectableRaces.length === 0) return;
+    const exists = selectableRaces.some((r) => Number(r.round) === selectedRound);
+    if (selectedRound === '' || !exists) {
+      const defaultRace = isSeasonComplete
+        ? selectableRaces[selectableRaces.length - 1]
+        : selectableRaces[0];
+      setSelectedRound(Number(defaultRace.round));
     }
-  }, [remainingRaces, selectedRound]);
+  }, [selectableRaces, selectedRound, isSeasonComplete]);
 
   useEffect(() => {
     if (!isSprintWeekend && sprintWinner) setSprintWinner('');
@@ -284,7 +310,7 @@ const SimulatorPage = () => {
   }, [computeSignature, originalDrivers.length, runSimulation]);
 
   const maxPointsInfo = useMemo(() => {
-    if (originalDrivers.length === 0 || remainingRaces.length === 0) return null;
+    if (originalDrivers.length === 0 || allRaces.length === 0) return null;
 
     const remainingRaceModels: ChampionshipRace[] = remainingRaces.map((r) => ({
       round: Number(r.round),
@@ -321,13 +347,18 @@ const SimulatorPage = () => {
       name: ev.entry.name,
       team: ev.entry.team || '',
       points: ev.points,
+      gapToLeader: ev.gapToLeader,
       maxPossible: ev.maxPossiblePoints,
       eliminated: ev.isEliminated,
+      isChampion: ev.isChampion,
     }));
 
     const inContention = calc.entries.filter((ev) => ev.canWinTitle).length;
 
     return {
+      isSeasonComplete,
+      completedCount: completedRaces.length,
+      totalRounds: allRaces.length,
       available: calc.maxRemainingPoints,
       sprintRounds: calc.remainingSprints,
       clinched: calc.isClinched,
@@ -337,7 +368,7 @@ const SimulatorPage = () => {
       leaderPoints: leaderEntry.points,
       gapToSecond: calc.gap,
     };
-  }, [originalDrivers, remainingRaces]);
+  }, [originalDrivers, allRaces.length, remainingRaces, completedRaces.length, isSeasonComplete]);
 
   const reset = () => {
     setP1('');
@@ -443,8 +474,9 @@ const SimulatorPage = () => {
             type="button"
             onClick={() => {
               void refetch();
+              void refetchRaces();
             }}
-            className="min-h-11 px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black uppercase tracking-wider text-xs transition-colors"
+            className="min-h-11 px-6 py-2.5 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white rounded-xs font-mono font-black uppercase tracking-wider text-xs transition-colors"
           >
             Try Again
           </button>
@@ -472,13 +504,26 @@ const SimulatorPage = () => {
                     Current
                   </span>
                 )}
+                {isSeasonComplete && (
+                  <span className="bg-amber-500/15 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider">
+                    What-If Replay Mode
+                  </span>
+                )}
               </div>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight flex items-center gap-3 italic text-chalk font-display uppercase pr-1.5">
                 <Calculator className="text-red-500 shrink-0" size={34} aria-hidden="true" />
                 <span className="pr-1.5">Championship <span className="text-red-500">Simulator</span></span>
               </h1>
               <p className="text-neutral-300 mt-2 text-xs sm:text-sm font-medium max-w-2xl leading-relaxed">
-                Test what-if scenarios on the remaining rounds{remainingRaces.length > 0 && <> (R{remainingRaces[0].round}-R{remainingRaces[remainingRaces.length - 1].round})</>}. Pick a Grand Prix, set the podium and Sprint winner, and watch the championship standings recalculate in real time.
+                {isSeasonComplete ? (
+                  <>
+                    All {completedRaces.length} rounds of the {currentYear} season are complete. Pick any completed Grand Prix (R{completedRaces[0].round}-R{completedRaces[completedRaces.length - 1].round}) in What-If Replay Mode to test alternate podium &amp; Sprint scenarios.
+                  </>
+                ) : (
+                  <>
+                    Test what-if scenarios on the remaining rounds{remainingRaces.length > 0 && <> (R{remainingRaces[0].round}-R{remainingRaces[remainingRaces.length - 1].round})</>}. Pick a Grand Prix, set the podium and Sprint winner, and watch the championship standings recalculate in real time.
+                  </>
+                )}
               </p>
             </div>
 
@@ -558,13 +603,44 @@ const SimulatorPage = () => {
               </h2>
 
               <div className="space-y-4">
-                <div className="flex flex-wrap gap-1.5">
+                {isSeasonComplete && (
+                  <div
+                    role="status"
+                    data-testid="season-complete-banner"
+                    className="bg-amber-500/10 border border-amber-400/35 border-l-2 border-l-amber-400 px-3 py-2.5 rounded-xs text-xs text-amber-200 leading-relaxed"
+                  >
+                    <span className="block font-mono font-black uppercase tracking-wider text-amber-300 text-[10px] mb-0.5">
+                      Season Complete · {completedRaces.length}/{allRaces.length} Rounds Finished
+                    </span>
+                    What-If Replay Mode is active. Select any completed round below to adjust podium and Sprint outcomes.
+                  </div>
+                )}
+
+                {racesError && (
+                  <div
+                    role="alert"
+                    className="bg-red-950/30 border border-red-500/35 px-3 py-2.5 rounded-xs text-xs text-red-200 flex items-center justify-between gap-2"
+                  >
+                    <span>Failed to load race calendar.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void refetchRaces();
+                      }}
+                      className="min-h-11 sm:min-h-8 px-3 rounded-xs bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-mono font-black uppercase tracking-wider text-[10px] shrink-0 transition-colors"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
                   <span className="w-full text-[10px] font-mono uppercase font-black text-neutral-400 tracking-widest mb-0.5">Quick Scenarios</span>
                   <button
                     type="button"
                     onClick={applyStandingOrder}
                     disabled={originalDrivers.length < 3}
-                    className="h-8 px-2.5 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] border border-white/15 hover:border-amber-400/50 text-amber-300 rounded-xs transition-colors disabled:opacity-40"
+                    className="min-h-11 sm:min-h-9 px-3 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] active:bg-white/[0.1] border border-white/15 hover:border-amber-400/50 text-amber-300 rounded-xs transition-colors disabled:opacity-40"
                   >
                     Current Order
                   </button>
@@ -572,7 +648,7 @@ const SimulatorPage = () => {
                     type="button"
                     onClick={applyChaos}
                     disabled={originalDrivers.length < 3}
-                    className="h-8 px-2.5 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] border border-white/15 hover:border-red-500/50 text-red-300 rounded-xs transition-colors disabled:opacity-40"
+                    className="min-h-11 sm:min-h-9 px-3 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] active:bg-white/[0.1] border border-white/15 hover:border-red-500/50 text-red-300 rounded-xs transition-colors disabled:opacity-40"
                   >
                     Podium Chaos
                   </button>
@@ -580,7 +656,7 @@ const SimulatorPage = () => {
                     type="button"
                     onClick={clearPodium}
                     disabled={!p1 && !p2 && !p3}
-                    className="h-8 px-2.5 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] border border-white/15 text-neutral-300 rounded-xs transition-colors disabled:opacity-40"
+                    className="min-h-11 sm:min-h-9 px-3 text-[10px] font-mono font-black uppercase tracking-wider bg-[#08090b] hover:bg-white/[0.06] active:bg-white/[0.1] border border-white/15 text-neutral-300 rounded-xs transition-colors disabled:opacity-40"
                   >
                     Clear Podium
                   </button>
@@ -595,7 +671,10 @@ const SimulatorPage = () => {
 
                 <div>
                   <label htmlFor="sim-grand-prix" className="text-[10px] font-mono uppercase font-black text-neutral-300 mb-1.5 tracking-widest flex justify-between gap-2">
-                    <span className="flex items-center gap-1.5"><CalendarDays size={12} className="text-red-400 shrink-0" aria-hidden="true" /> Grand Prix</span>
+                    <span className="flex items-center gap-1.5">
+                      <CalendarDays size={12} className="text-red-400 shrink-0" aria-hidden="true" />
+                      {isSeasonComplete ? 'Grand Prix (Replay)' : 'Grand Prix'}
+                    </span>
                     {selectedRace && (
                       <span className={selectedRace.is_sprint ? 'text-amber-300' : 'text-neutral-400'}>
                         {selectedRace.is_sprint ? 'SPRINT WEEKEND' : 'CONVENTIONAL'}
@@ -607,13 +686,15 @@ const SimulatorPage = () => {
                     aria-label="Grand Prix"
                     value={selectedRound}
                     onChange={(e) => setSelectedRound(e.target.value === '' ? '' : Number(e.target.value))}
-                    disabled={remainingRaces.length === 0}
-                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none disabled:opacity-45 tabular-nums"
+                    disabled={selectableRaces.length === 0}
+                    className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors disabled:opacity-45 tabular-nums"
                   >
-                    {remainingRaces.length === 0 && <option value="">{loading ? 'Loading calendar...' : 'No remaining rounds'}</option>}
-                    {remainingRaces.map((r) => (
+                    {selectableRaces.length === 0 && (
+                      <option value="">{loading || racesLoading ? 'Loading calendar...' : 'No rounds available'}</option>
+                    )}
+                    {selectableRaces.map((r) => (
                       <option key={`race-${r.round}`} value={Number(r.round)}>
-                        R{r.round} - {r.name}{r.is_sprint ? ' · SPRINT' : ''}
+                        R{r.round} - {r.name}{r.is_sprint ? ' · SPRINT' : ''}{isSeasonComplete ? ' (Replay)' : ''}
                       </option>
                     ))}
                   </select>
@@ -629,7 +710,7 @@ const SimulatorPage = () => {
                     aria-label="P1 Winner"
                     value={p1}
                     onChange={(e) => setP1(e.target.value)}
-                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none"
+                    className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors"
                   >
                     <option value="">-- Select P1 --</option>
                     {originalDrivers.map((d) => (
@@ -650,7 +731,7 @@ const SimulatorPage = () => {
                     aria-label="P2 Runner-up"
                     value={p2}
                     onChange={(e) => setP2(e.target.value)}
-                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none"
+                    className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors"
                   >
                     <option value="">-- Select P2 --</option>
                     {originalDrivers.map((d) => (
@@ -671,7 +752,7 @@ const SimulatorPage = () => {
                     aria-label="P3 Podium"
                     value={p3}
                     onChange={(e) => setP3(e.target.value)}
-                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none"
+                    className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors"
                   >
                     <option value="">-- Select P3 --</option>
                     {originalDrivers.map((d) => (
@@ -693,7 +774,7 @@ const SimulatorPage = () => {
                     value={sprintWinner}
                     onChange={(e) => setSprintWinner(e.target.value)}
                     disabled={!isSprintWeekend}
-                    className="h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors appearance-none disabled:opacity-45"
+                    className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm text-chalk font-bold focus:outline-hidden focus:border-red-500 transition-colors disabled:opacity-45"
                   >
                     <option value="">-- Select Sprint Winner --</option>
                     {originalDrivers.map((d) => (
@@ -757,7 +838,7 @@ const SimulatorPage = () => {
                       onClick={runSimulation}
                       disabled={hasConflict || loading}
                       title="Recalculate the standings (or press Enter)"
-                      className="flex-1 h-10 bg-red-600 hover:bg-red-500 text-white font-mono font-black rounded-xs transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs disabled:opacity-50"
+                      className="flex-1 min-h-11 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-mono font-black rounded-xs transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs disabled:opacity-50"
                     >
                       <Calculator size={15} aria-hidden="true" /> Compute
                     </button>
@@ -765,7 +846,7 @@ const SimulatorPage = () => {
                       type="button"
                       onClick={reset}
                       disabled={!hasPicks && drivers.length === originalDrivers.length}
-                      className="h-10 px-4 bg-[#08090b] hover:bg-white/[0.06] text-chalk font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs border border-white/15 disabled:opacity-40"
+                      className="min-h-11 px-4 bg-[#08090b] hover:bg-white/[0.06] active:bg-white/[0.1] text-chalk font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wider text-xs border border-white/15 disabled:opacity-40"
                     >
                       <RefreshCw size={14} aria-hidden="true" /> Reset
                     </button>
@@ -797,8 +878,8 @@ const SimulatorPage = () => {
                     role="tab"
                     aria-selected={viewMode === 'drivers'}
                     onClick={() => setViewMode('drivers')}
-                    className={`min-h-8 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
-                      viewMode === 'drivers' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk'
+                    className={`min-h-11 sm:min-h-9 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
+                      viewMode === 'drivers' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                     }`}
                   >
                     <Flag size={13} aria-hidden="true" /> Drivers
@@ -808,8 +889,8 @@ const SimulatorPage = () => {
                     role="tab"
                     aria-selected={viewMode === 'constructors'}
                     onClick={() => setViewMode('constructors')}
-                    className={`min-h-8 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
-                      viewMode === 'constructors' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk'
+                    className={`min-h-11 sm:min-h-9 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
+                      viewMode === 'constructors' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                     }`}
                   >
                     <Users size={13} aria-hidden="true" /> Constructors
@@ -872,7 +953,7 @@ const SimulatorPage = () => {
                               name={d.name}
                               teamColor={teamColor}
                               variant="avatar"
-                              className="hidden sm:flex w-9 h-9 shrink-0"
+                              className="flex w-7 h-7 sm:w-9 sm:h-9 shrink-0"
                             />
 
                             <div className="flex-1 min-w-0">
@@ -956,8 +1037,8 @@ const SimulatorPage = () => {
 
                             <TeamCarImage
                               teamName={team.name}
-                              className="hidden sm:block w-20 shrink-0"
-                              imgClassName="h-6 w-full object-contain"
+                              className="block w-14 sm:w-20 shrink-0"
+                              imgClassName="h-5 sm:h-6 w-full object-contain"
                             />
 
                             <div className="text-right flex items-center gap-2 sm:gap-2.5 shrink-0 tabular-nums">
@@ -1000,23 +1081,50 @@ const SimulatorPage = () => {
 
               {maxPointsInfo ? (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 bg-[#08090b] border border-white/10 rounded-xs px-4 py-3">
-                    <div>
-                      <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">Max Possible Points</span>
-                      <span className="text-2xl font-black font-mono italic text-chalk telemetry-readout tabular-nums pr-1.5">+{maxPointsInfo.available}</span>
+                  {maxPointsInfo.isSeasonComplete ? (
+                    <div className="flex items-center justify-between gap-3 bg-[#08090b] border border-amber-400/30 rounded-xs px-4 py-3">
+                      <div>
+                        <span className="block text-[10px] font-mono text-amber-300 font-black uppercase tracking-widest">
+                          Season Final
+                        </span>
+                        <span className="text-xl sm:text-2xl font-black font-mono italic text-chalk telemetry-readout tabular-nums pr-1.5">
+                          {maxPointsInfo.completedCount}/{maxPointsInfo.totalRounds} RDS
+                        </span>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">
+                          Title Margin
+                        </span>
+                        <span className="text-xs font-bold text-amber-300">
+                          +{maxPointsInfo.gapToSecond} PTS over P2
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-right tabular-nums">
-                      <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">{remainingRaces.length} rounds left</span>
-                      <span className="text-xs font-bold text-neutral-300">
-                        {maxPointsInfo.sprintRounds > 0
-                          ? `incl. ${maxPointsInfo.sprintRounds} Sprint${maxPointsInfo.sprintRounds > 1 ? 's' : ''} (+8 each)`
-                          : 'no Sprint sessions left'}
-                      </span>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 bg-[#08090b] border border-white/10 rounded-xs px-4 py-3">
+                      <div>
+                        <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">Max Possible Points</span>
+                        <span className="text-2xl font-black font-mono italic text-chalk telemetry-readout tabular-nums pr-1.5">+{maxPointsInfo.available}</span>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <span className="block text-[10px] font-mono text-neutral-400 font-black uppercase tracking-widest">{remainingRaces.length} rounds left</span>
+                        <span className="text-xs font-bold text-neutral-300">
+                          {maxPointsInfo.sprintRounds > 0
+                            ? `incl. ${maxPointsInfo.sprintRounds} Sprint${maxPointsInfo.sprintRounds > 1 ? 's' : ''} (+8 each)`
+                            : 'no Sprint sessions left'}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <p className="text-xs font-bold text-neutral-300 leading-relaxed tabular-nums">
-                    {maxPointsInfo.clinched ? (
+                    {maxPointsInfo.isSeasonComplete ? (
+                      <>
+                        Season complete ({maxPointsInfo.completedCount}/{maxPointsInfo.totalRounds} rounds):{' '}
+                        <span className="text-chalk">{maxPointsInfo.leaderName}</span> finished champion with{' '}
+                        <span className="text-chalk">{maxPointsInfo.leaderPoints} PTS</span> (+{maxPointsInfo.gapToSecond} over P2). Use What-If Replay Mode to test alternate round outcomes.
+                      </>
+                    ) : maxPointsInfo.clinched ? (
                       <>{maxPointsInfo.leaderName} has clinched the title: even a maximum-score rival cannot catch {maxPointsInfo.leaderPoints} PTS.</>
                     ) : (
                       <>Title fight mathematically open: <span className="text-chalk">{maxPointsInfo.inContention} drivers</span> can still win. Leader <span className="text-chalk">{maxPointsInfo.leaderName}</span> is +{maxPointsInfo.gapToSecond} ahead with {maxPointsInfo.available} pts on the table.</>
@@ -1025,7 +1133,10 @@ const SimulatorPage = () => {
 
                   <div className="border border-white/10 rounded-xs divide-y divide-white/[0.07] bg-[#08090b]">
                     {maxPointsInfo.contenders.map((c, i) => {
-                      const progress = maxPointsInfo.leaderPoints > 0 ? (c.maxPossible / maxPointsInfo.leaderPoints) * 100 : 0;
+                      const progress = maxPointsInfo.leaderPoints > 0
+                        ? ((maxPointsInfo.isSeasonComplete ? c.points : c.maxPossible) / maxPointsInfo.leaderPoints) * 100
+                        : 0;
+                      const isWinner = maxPointsInfo.isSeasonComplete && i === 0;
                       return (
                         <div key={c.id} className="flex items-center gap-3 px-3 py-2">
                           <span className="w-4 text-center text-xs font-mono font-black text-neutral-400 tabular-nums shrink-0">{i + 1}</span>
@@ -1037,73 +1148,120 @@ const SimulatorPage = () => {
                                 className="h-full rounded-none transition-[width] duration-500 ease-out"
                                 style={{
                                   width: `${Math.min(progress, 100)}%`,
-                                  backgroundColor: c.eliminated ? '#525252' : getDriverColor(c.name, c.team),
+                                  backgroundColor:
+                                    !maxPointsInfo.isSeasonComplete && c.eliminated
+                                      ? '#525252'
+                                      : getDriverColor(c.name, c.team),
                                 }}
                               />
                             </div>
                           </div>
                           <div className="text-right tabular-nums shrink-0">
                             <AnimatedNumber value={c.points} className="block text-xs font-black font-mono text-chalk telemetry-readout" />
-                            <span className="block text-[10px] font-mono font-bold text-neutral-400 uppercase">max {c.maxPossible}</span>
+                            <span className="block text-[10px] font-mono font-bold text-neutral-400 uppercase">
+                              {maxPointsInfo.isSeasonComplete
+                                ? i === 0
+                                  ? 'FINAL P1'
+                                  : `-${c.gapToLeader} PTS`
+                                : `max ${c.maxPossible}`}
+                            </span>
                           </div>
-                          <span
-                            title={c.eliminated ? 'Eliminated from title contention' : 'Still mathematically in title contention'}
-                            className={`text-[10px] font-mono font-black uppercase tracking-widest px-2 py-0.5 rounded-xs border shrink-0 ${
-                              c.eliminated
-                                ? 'text-neutral-400 border-neutral-700 bg-neutral-900'
-                                : 'text-emerald-400 border-emerald-500/35 bg-emerald-500/15'
-                            }`}
-                          >
-                            {c.eliminated ? 'OUT' : 'IN'}
-                          </span>
+                          {maxPointsInfo.isSeasonComplete ? (
+                            <span
+                              title={isWinner ? 'World Drivers Champion' : `Finished P${i + 1}`}
+                              className={`text-[10px] font-mono font-black uppercase tracking-widest px-2 py-0.5 rounded-xs border shrink-0 ${
+                                isWinner
+                                  ? 'text-amber-300 border-amber-400/45 bg-amber-500/15'
+                                  : 'text-neutral-400 border-neutral-700 bg-neutral-900'
+                              }`}
+                            >
+                              {isWinner ? 'CHAMP' : `P${i + 1}`}
+                            </span>
+                          ) : (
+                            <span
+                              title={c.eliminated ? 'Eliminated from title contention' : 'Still mathematically in title contention'}
+                              className={`text-[10px] font-mono font-black uppercase tracking-widest px-2 py-0.5 rounded-xs border shrink-0 ${
+                                c.eliminated
+                                  ? 'text-neutral-400 border-neutral-700 bg-neutral-900'
+                                  : 'text-emerald-400 border-emerald-500/35 bg-emerald-500/15'
+                              }`}
+                            >
+                              {c.eliminated ? 'OUT' : 'IN'}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
                   </div>
                 </div>
+              ) : racesError ? (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-neutral-300 text-xs font-bold tracking-normal">
+                    Unable to load season calendar for title math.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void refetchRaces();
+                    }}
+                    className="min-h-11 sm:min-h-9 px-3 rounded-xs bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs font-mono font-black uppercase tracking-wider shrink-0 transition-colors"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : loading || racesLoading ? (
+                <p className="text-neutral-400 text-xs font-bold tracking-normal">Loading standings &amp; calendar...</p>
               ) : (
-                <p className="text-neutral-400 text-xs font-bold tracking-normal">Waiting for standings &amp; calendar...</p>
+                <p className="text-neutral-400 text-xs font-bold tracking-normal">
+                  No championship rounds available for this season yet.
+                </p>
               )}
             </section>
 
-            {remainingRaces.length > 0 && (
+            {selectableRaces.length > 0 && (
               <section className="pit-panel rounded-xs p-5 sm:p-6">
                 <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/10 pb-3.5">
                   <h2 className="text-lg sm:text-xl font-black flex items-center gap-2.5 uppercase tracking-tight italic text-chalk pr-1.5">
                     <span className="inline-block w-1.5 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
-                    <span>Run-in</span>
+                    <span>{isSeasonComplete ? 'Completed Calendar' : 'Run-in'}</span>
                   </h2>
                   <span className="font-mono text-[10px] font-black uppercase tracking-widest text-neutral-400 tabular-nums flex items-center gap-1.5">
                     <CalendarDays size={12} className="text-red-400 shrink-0" aria-hidden="true" />
-                    {remainingRaces.length} rounds left
+                    {isSeasonComplete
+                      ? `${completedRaces.length} rounds · Replay`
+                      : `${remainingRaces.length} rounds left`}
                   </span>
                 </div>
                 <ol className="border border-white/10 rounded-xs divide-y divide-white/[0.07] bg-[#08090b] max-h-[340px] overflow-y-auto">
-                  {remainingRaces.map((r) => {
+                  {selectableRaces.map((r) => {
                     const isSelectedRound = Number(r.round) === selectedRound;
                     return (
-                      <li
-                        key={`runin-${r.round}`}
-                        className={`flex items-center gap-2.5 px-3 py-2 border-l-2 transition-colors ${
-                          isSelectedRound
-                            ? 'border-l-red-600 bg-white/[0.05]'
-                            : 'border-l-transparent hover:bg-white/[0.03]'
-                        }`}
-                      >
-                        <span className={`w-7 shrink-0 font-mono text-[10px] font-black tabular-nums ${isSelectedRound ? 'text-red-400' : 'text-neutral-400'}`}>
-                          R{r.round}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-chalk">
-                          {r.name}
-                        </span>
-                        {r.is_sprint && (
-                          <span className="shrink-0 rounded-xs border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-wider text-amber-300">
-                            Sprint
+                      <li key={`runin-${r.round}`}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRound(Number(r.round))}
+                          aria-pressed={isSelectedRound}
+                          className={`w-full min-h-11 sm:min-h-10 flex items-center gap-2.5 px-3 py-2 border-l-2 text-left transition-colors ${
+                            isSelectedRound
+                              ? 'border-l-red-600 bg-white/[0.05]'
+                              : 'border-l-transparent hover:bg-white/[0.03] active:bg-white/[0.06]'
+                          }`}
+                        >
+                          <span className={`w-7 shrink-0 font-mono text-[10px] font-black tabular-nums ${isSelectedRound ? 'text-red-400' : 'text-neutral-400'}`}>
+                            R{r.round}
                           </span>
-                        )}
-                        <span className="shrink-0 font-mono text-[10px] font-bold text-neutral-400 tabular-nums">
-                          {formatRaceDay(r.date, { month: 'short', day: 'numeric' })}
-                        </span>
+                          <span className="min-w-0 flex-1 truncate text-xs font-bold text-chalk">
+                            {r.name}
+                          </span>
+                          {r.is_sprint && (
+                            <span className="shrink-0 rounded-xs border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-wider text-amber-300">
+                              Sprint
+                            </span>
+                          )}
+                          <span className="shrink-0 font-mono text-[10px] font-bold text-neutral-400 tabular-nums">
+                            {formatRaceDay(r.date, { month: 'short', day: 'numeric' })}
+                          </span>
+                        </button>
                       </li>
                     );
                   })}

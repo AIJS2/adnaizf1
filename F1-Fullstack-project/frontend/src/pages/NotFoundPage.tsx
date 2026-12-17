@@ -7,7 +7,7 @@ const NotFoundPage: React.FC = () => {
   useDocumentTitle('Page Not Found');
 
   return (
-    <div className="w-full max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 flex-1 flex flex-col justify-center">
+    <div className="w-full max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 md:py-24 flex-1 flex flex-col justify-center">
       <div className="pit-panel rounded-xs border-l-2 border-l-red-600 p-6 sm:p-10 relative overflow-hidden">
         <div
           className="pointer-events-none select-none absolute right-4 bottom-2 text-[6rem] sm:text-[9rem] font-mono font-black italic text-white/[0.04] leading-none tabular-nums pr-3"

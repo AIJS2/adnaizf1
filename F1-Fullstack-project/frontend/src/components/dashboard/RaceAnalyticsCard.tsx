@@ -17,7 +17,7 @@ const RaceAnalyticsCard: React.FC<RaceAnalyticsCardProps> = ({ races, year }) =>
   const fillTowerHeight = races.length >= 7;
 
   return (
-    <div className={`pit-panel rounded-xs p-4 sm:p-5 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
+    <div className={`bc-card p-4 sm:p-5 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
       <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
           <span className="inline-block w-1 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />

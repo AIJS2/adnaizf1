@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { Radar as RadarIcon } from 'lucide-react';
 import { getDriverColor } from '../data/teamData';
@@ -152,6 +152,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
               strokeWidth={2.5}
               fill={color1}
               fillOpacity={0.28}
+              isAnimationActive={false}
             />
             <Radar
               name={profile2.name}
@@ -160,6 +161,7 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
               strokeWidth={2.5}
               fill={color2}
               fillOpacity={0.28}
+              isAnimationActive={false}
             />
             <RechartsTooltip
               contentStyle={{
@@ -227,4 +229,4 @@ const DriverRadarChart: React.FC<DriverRadarChartProps> = ({ profile1, profile2,
   );
 };
 
-export default DriverRadarChart;
+export default memo(DriverRadarChart);

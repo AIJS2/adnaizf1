@@ -685,6 +685,157 @@ class TestWave2BackendServicesUnit(unittest.TestCase):
             if pt["brake_VER"] == 1:
                 self.assertEqual(pt["throttle_VER"], 0.0)
 
+    def test_openf1_session_key_for_aliases_and_round_fallback(self):
+        from services import openf1_service
+
+        mock_sessions = [
+            {
+                "session_key": 9001,
+                "session_name": "Race",
+                "session_type": "Testing",
+                "meeting_name": "Pre-Season Testing",
+                "location": "Sakhir",
+                "circuit_short_name": "Sakhir",
+                "date_start": "2026-02-20T07:00:00+00:00",
+            },
+            {
+                "session_key": 11234,
+                "session_name": "Race",
+                "session_type": "Race",
+                "location": "Melbourne",
+                "circuit_short_name": "Melbourne",
+                "date_start": "2026-03-08T04:00:00+00:00",
+            },
+            {
+                "session_key": 11412,
+                "session_name": "Race",
+                "session_type": "Race",
+                "location": "São Paulo",
+                "circuit_short_name": "Interlagos",
+                "date_start": "2026-11-08T17:00:00+00:00",
+            },
+            {
+                "session_key": 11436,
+                "session_name": "Race",
+                "session_type": "Race",
+                "location": "Yas Marina",
+                "circuit_short_name": "Yas Marina Circuit",
+                "date_start": "2026-12-06T13:00:00+00:00",
+            },
+        ]
+        with patch("services.openf1_service.get_sessions", return_value=mock_sessions):
+            # Alias matching across location / circuit short name / accents
+            self.assertEqual(
+                openf1_service.session_key_for(2026, 1, "R", circuit="Albert Park"),
+                11234,
+            )
+            self.assertEqual(
+                openf1_service.session_key_for(2026, 20, "R", circuit="Sao Paulo"),
+                11412,
+            )
+            self.assertEqual(
+                openf1_service.session_key_for(2026, 23, "R", circuit="Yas Island"),
+                11436,
+            )
+            # Chronological round_number - 1 fallback over non-testing sessions
+            self.assertEqual(
+                openf1_service.session_key_for(2026, 1, "R", circuit=None),
+                11234,
+            )
+            self.assertEqual(
+                openf1_service.session_key_for(2026, 3, "R", circuit="Unknown Circuit"),
+                11436,
+            )
+            self.assertIsNone(
+                openf1_service.session_key_for(2026, 99, "R", circuit=None)
+            )
+
+    def test_openf1_manual_lap1_untimed_derives_window_and_collects_telemetry(self):
+        from services import openf1_telemetry
+
+        laps = [
+            # Standing-start Lap 1 with both date_start and lap_duration null
+            {
+                "driver_number": 1,
+                "lap_number": 1,
+                "date_start": None,
+                "lap_duration": None,
+                "duration_sector_1": None,
+                "duration_sector_2": None,
+                "duration_sector_3": None,
+                "is_pit_out_lap": False,
+            },
+            {
+                "driver_number": 1,
+                "lap_number": 2,
+                "date_start": "2026-03-08T04:05:00.000000+00:00",
+                "lap_duration": 85.0,
+                "is_pit_out_lap": False,
+            },
+            # Standing-start Lap 1 with date_start present but lap_duration null
+            {
+                "driver_number": 4,
+                "lap_number": 1,
+                "date_start": "2026-03-08T04:03:20.000000+00:00",
+                "lap_duration": None,
+                "duration_sector_1": 39.0,
+                "duration_sector_2": 19.0,
+                "duration_sector_3": 38.0,
+                "is_pit_out_lap": False,
+            },
+            {
+                "driver_number": 4,
+                "lap_number": 2,
+                "date_start": "2026-03-08T04:04:58.000000+00:00",
+                "lap_duration": 84.5,
+                "is_pit_out_lap": False,
+            },
+        ]
+        roster = [
+            {"driver_number": 1, "name_acronym": "VER", "full_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing"},
+            {"driver_number": 4, "name_acronym": "NOR", "full_name": "Lando NORRIS", "team_name": "McLaren"},
+        ]
+
+        # Fastest mode (lap=None) still picks timed Lap 2
+        fastest_ver = openf1_telemetry._pick_lap([r for r in laps if r["driver_number"] == 1], None)
+        self.assertIsNotNone(fastest_ver)
+        self.assertEqual(fastest_ver["lap_number"], 2)
+
+        def fake_car_data(_key, _drv_num, start, _end):
+            base = pd.Timestamp(start, tz="UTC")
+            return [
+                {
+                    "date": (base + pd.Timedelta(seconds=i * 5)).isoformat(),
+                    "speed": 200 + i * 10,
+                    "throttle": 100,
+                    "brake": 0,
+                    "n_gear": 6,
+                    "drs": 0,
+                    "rpm": 11000,
+                }
+                for i in range(6)
+            ]
+
+        with (
+            patch("services.openf1_telemetry.load_event_schedule", return_value=None),
+            patch("services.openf1_telemetry.openf1_service.session_key_for", return_value=11234),
+            patch("services.openf1_telemetry.openf1_service.get_laps", return_value=laps),
+            patch("services.openf1_telemetry.openf1_service.get_drivers", return_value=roster),
+            patch("services.openf1_telemetry.openf1_service.get_stints", return_value=[]),
+            patch("services.openf1_telemetry.openf1_service.get_car_data", side_effect=fake_car_data),
+            patch("services.openf1_telemetry.openf1_service.get_location", return_value=[]),
+            patch("services.openf1_telemetry._throttle"),
+        ):
+            res = openf1_telemetry.collect(2026, 1, ["VER", "NOR"], lap=1)
+            self.assertIsNotNone(res)
+            assert res is not None
+            self.assertEqual([abbr for abbr, _, _ in res["frames"]], ["VER", "NOR"])
+            self.assertEqual(res["frames"][0][1]["lap_number"], 1)
+            self.assertEqual(res["frames"][0][1]["lap_time"], "1:35.000")
+            self.assertEqual(res["frames"][1][1]["lap_number"], 1)
+            self.assertEqual(res["frames"][1][1]["lap_time"], "1:38.000")
+            self.assertEqual(res["no_laps"], set())
+
 
 if __name__ == "__main__":
     unittest.main()

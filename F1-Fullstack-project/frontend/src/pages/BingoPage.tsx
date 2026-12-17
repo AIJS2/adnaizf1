@@ -8,7 +8,6 @@ import {
   Eraser,
   Share2,
   Check,
-  ChevronDown,
   Flag,
   Plus,
   Trash2,
@@ -76,7 +75,7 @@ const BingoPage = () => {
   useDocumentTitle('Race-Day Bingo');
   const shouldReduceMotion = useReducedMotion();
 
-  const { data: races = [], isError: scheduleError } = useQuery<Race[]>({
+  const { data: races = [], isError: scheduleError, refetch: refetchSchedule } = useQuery<Race[]>({
     queryKey: ['races', CURRENT_YEAR],
     queryFn: async ({ signal }) => {
       const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`, { signal });
@@ -216,11 +215,19 @@ const BingoPage = () => {
   );
 
   const commitActiveCell = useCallback(() => {
-    if (activeCell === null) return;
-    setCell(activeCell, cellInput, cellWeight);
+    const targetIndex =
+      activeCell !== null ? activeCell : customCard.findIndex((c) => c === null);
+    if (targetIndex < 0) return;
+    if (activeCell === null && !cellInput.trim()) return;
+    setCell(targetIndex, cellInput, cellWeight);
     setCellInput('');
-    setActiveCell(null);
-  }, [activeCell, cellInput, cellWeight, setCell]);
+    if (activeCell !== null) {
+      setActiveCell(null);
+    } else {
+      const nextEmpty = customCard.findIndex((c, idx) => idx > targetIndex && c === null);
+      setActiveCell(nextEmpty >= 0 ? nextEmpty : null);
+    }
+  }, [activeCell, customCard, cellInput, cellWeight, setCell]);
 
   const handleSetSize = useCallback(
     (next: BingoSize) => {
@@ -296,9 +303,18 @@ const BingoPage = () => {
 
             <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
               {scheduleError && (
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 border border-amber-400/40 px-2.5 py-1 rounded-xs">
-                  Calendar offline · Generic card active
-                </span>
+                <div className="inline-flex items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 border border-amber-400/40 px-2.5 py-1 rounded-xs">
+                  <span>Calendar offline · Generic card active</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void refetchSchedule();
+                    }}
+                    className="min-h-8 px-2 rounded-xs bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 border border-amber-400/40 transition-colors cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
               )}
               {hasBingo && (
                 <div className="flex items-center gap-2 px-3 py-1 rounded-xs bg-red-600/20 border border-red-500/40">
@@ -324,7 +340,7 @@ const BingoPage = () => {
                     id="bingo-race"
                     value={activeRound}
                     onChange={(e) => setRound(Number(e.target.value))}
-                    className="h-9 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 focus:border-red-500 rounded-xs pl-3 pr-8 text-xs font-bold text-chalk cursor-pointer transition-colors focus:outline-hidden tabular-nums"
+                    className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 focus:border-red-500 rounded-xs px-3 text-xs font-bold text-chalk cursor-pointer transition-colors focus:outline-hidden tabular-nums"
                   >
                     {races.length === 0 && <option value={0}>Generic card</option>}
                     {races.map((r) => (
@@ -333,12 +349,11 @@ const BingoPage = () => {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" aria-hidden="true" />
                 </div>
                 {activeRace && (
                   <Link
                     to={`/race/${CURRENT_YEAR}/${activeRace.round}`}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xs text-xs font-mono font-bold text-neutral-300 hover:text-chalk bg-[#08090b] border border-white/15 hover:border-white/30 transition-colors shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-10 px-3 rounded-xs text-xs font-mono font-bold text-neutral-300 hover:text-chalk bg-[#08090b] border border-white/15 hover:border-white/30 active:bg-neutral-800 transition-colors shrink-0"
                   >
                     <Flag size={11} aria-hidden="true" /> Details
                   </Link>
@@ -358,10 +373,10 @@ const BingoPage = () => {
                     type="button"
                     onClick={() => handleSetSize(s)}
                     aria-pressed={s === size}
-                    className={`h-8 px-3 rounded-xs text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`min-h-11 sm:min-h-9 px-3 rounded-xs text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
                       s === size
                         ? 'bg-red-600 text-white'
-                        : 'text-neutral-400 hover:text-chalk'
+                        : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                     }`}
                   >
                     {s}×{s}
@@ -380,10 +395,10 @@ const BingoPage = () => {
                   type="button"
                   onClick={() => handleSetMode('classic')}
                   aria-pressed={mode === 'classic'}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
                     mode === 'classic'
                       ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-chalk'
+                      : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                   }`}
                 >
                   <Dices size={12} aria-hidden="true" /> Classic
@@ -392,10 +407,10 @@ const BingoPage = () => {
                   type="button"
                   onClick={() => handleSetMode('custom')}
                   aria-pressed={mode === 'custom'}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
                     mode === 'custom'
                       ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-chalk'
+                      : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                   }`}
                 >
                   <PenLine size={12} aria-hidden="true" /> Build
@@ -413,10 +428,10 @@ const BingoPage = () => {
                   <button
                     type="button"
                     onClick={() => { setShowBuilder(!showBuilder); setActiveCell(null); }}
-                    className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xs text-xs font-mono font-bold border transition-colors cursor-pointer tabular-nums ${
+                    className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-xs text-xs font-mono font-bold border transition-colors cursor-pointer tabular-nums ${
                       showBuilder
                         ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
-                        : 'bg-[#08090b] border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30'
+                        : 'bg-[#08090b] border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 active:bg-neutral-800'
                     }`}
                   >
                     <ListPlus size={12} aria-hidden="true" />
@@ -426,7 +441,7 @@ const BingoPage = () => {
                 <button
                   type="button"
                   onClick={shareCard}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xs text-xs font-mono font-bold bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-xs text-xs font-mono font-bold bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 active:bg-neutral-800 transition-colors cursor-pointer"
                 >
                   {copied ? <Check size={12} className="text-emerald-400" aria-hidden="true" /> : <Share2 size={12} aria-hidden="true" />}
                   {copied ? 'Copied' : 'Share'}
@@ -436,14 +451,14 @@ const BingoPage = () => {
                   onClick={clearMarks}
                   aria-label="Clear marked squares"
                   title="Clear marked squares"
-                  className="inline-flex items-center justify-center gap-1.5 h-9 min-w-9 px-2.5 rounded-xs text-xs font-mono font-bold bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 px-2.5 rounded-xs text-xs font-mono font-bold bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 active:bg-neutral-800 transition-colors cursor-pointer"
                 >
                   <Eraser size={12} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={dealNewCard}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xs text-xs font-mono font-black uppercase tracking-wider bg-red-600 hover:bg-red-500 text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3.5 rounded-xs text-xs font-mono font-black uppercase tracking-wider bg-red-600 hover:bg-red-500 active:bg-red-700 text-white transition-colors cursor-pointer"
                 >
                   {mode === 'custom' ? <Trash2 size={12} aria-hidden="true" /> : <RefreshCw size={12} aria-hidden="true" />}
                   {mode === 'custom' ? 'Reset' : 'New'}
@@ -515,9 +530,9 @@ const BingoPage = () => {
         </AnimatePresence>
 
         {/* STAGE: CARD MATRIX + OPTIONAL BUILDER */}
-        <div className={`grid gap-6 items-start ${showBuilder && mode === 'custom' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-1'}`}>
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 items-start ${showBuilder && mode === 'custom' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
           {/* ── BINGO CARD ── */}
-          <section className="pit-panel rounded-xs p-4 sm:p-5">
+          <section className="pit-panel min-w-0 rounded-xs p-4 sm:p-5">
             {/* Card header */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-white/10">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -538,12 +553,13 @@ const BingoPage = () => {
             </div>
 
             {/* The Card itself */}
-            <div
-              className={`grid ${GRID_COLS[size]} gap-1.5 sm:gap-2.5`}
-              role="grid"
-              aria-label="Race-day bingo card"
-              data-testid="bingo-card"
-            >
+            <div className={size === 5 ? 'overflow-x-auto pb-1' : undefined}>
+              <div
+                className={`grid ${GRID_COLS[size]} gap-1.5 sm:gap-2.5 ${size === 5 ? 'min-w-[440px] sm:min-w-0' : ''}`}
+                role="grid"
+                aria-label="Race-day bingo card"
+                data-testid="bingo-card"
+              >
               {Array.from({ length: size }, (_, rowIdx) => (
                 <div key={rowIdx} role="row" className="contents">
                   {card.slice(rowIdx * size, (rowIdx + 1) * size).map((event, colIdx) => {
@@ -643,6 +659,7 @@ const BingoPage = () => {
                   })}
                 </div>
               ))}
+              </div>
             </div>
 
             {/* Footer Legend */}
@@ -674,7 +691,7 @@ const BingoPage = () => {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-                className="pit-panel rounded-xs border-l-2 border-l-amber-400 p-4 sm:p-5"
+                className="pit-panel min-w-0 w-full rounded-xs border-l-2 border-l-amber-400 p-4 sm:p-5"
                 data-testid="custom-bingo-panel"
               >
                 {/* Panel header */}
@@ -699,10 +716,10 @@ const BingoPage = () => {
                     <button
                       type="button"
                       onClick={() => { setShowBuilder(false); setActiveCell(null); }}
-                      className="text-neutral-400 hover:text-chalk transition-colors cursor-pointer"
+                      className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-300 hover:text-chalk hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
                       aria-label="Close builder"
                     >
-                      <X size={15} />
+                      <X size={16} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -712,48 +729,64 @@ const BingoPage = () => {
                 </p>
 
                 {/* Input */}
-                <div className="space-y-2.5 mb-4">
-                  <div className="relative">
-                    <input
-                      ref={cellInputRef}
-                      type="text"
-                      maxLength={MAX_BINGO_LABEL_LENGTH}
-                      value={cellInput}
-                      onChange={(e) => setCellInput(e.target.value.slice(0, MAX_BINGO_LABEL_LENGTH))}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); commitActiveCell(); }
-                      }}
-                      placeholder={builderFor !== null ? `Prediction for #${builderFor + 1}…` : 'e.g. "Late safety car restart"'}
-                      className="h-9 w-full bg-[#08090b] border border-white/15 focus:border-red-500 rounded-xs pl-3 pr-8 text-xs text-chalk placeholder-neutral-500 focus:outline-hidden"
-                      aria-label="Custom bingo square text"
-                    />
-                    <Plus size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" aria-hidden="true" />
+                <div className="space-y-3 mb-4">
+                  <div>
+                    <label
+                      htmlFor="bingo-custom-square-input"
+                      className="block text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 mb-1"
+                    >
+                      Prediction Text
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="bingo-custom-square-input"
+                        ref={cellInputRef}
+                        type="text"
+                        maxLength={MAX_BINGO_LABEL_LENGTH}
+                        value={cellInput}
+                        onChange={(e) => setCellInput(e.target.value.slice(0, MAX_BINGO_LABEL_LENGTH))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); commitActiveCell(); }
+                        }}
+                        placeholder={builderFor !== null ? `Prediction for #${builderFor + 1}…` : 'e.g. "Late safety car restart"'}
+                        className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 focus:border-red-500 rounded-xs pl-3 pr-8 text-xs text-chalk placeholder-neutral-500 focus:outline-hidden"
+                      />
+                      <Plus size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" aria-hidden="true" />
+                    </div>
                   </div>
 
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <select
-                        value={cellWeight}
-                        onChange={(e) => setCellWeight(e.target.value as BingoWeight)}
-                        className="h-9 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs pl-2.5 pr-8 text-xs font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors"
-                        aria-label="Square likelihood"
-                      >
-                        {(Object.keys(TIER_STYLES) as BingoWeight[]).map((t) => (
-                          <option key={t} value={t} className="bg-[#0b0d10]">
-                            {TIER_STYLES[t].label}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" aria-hidden="true" />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={commitActiveCell}
-                      className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xs text-xs font-mono font-black uppercase tracking-wider bg-red-600 hover:bg-red-500 text-white transition-colors cursor-pointer shrink-0"
+                  <div>
+                    <label
+                      htmlFor="bingo-custom-square-tier"
+                      className="block text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 mb-1"
                     >
-                      <Check size={12} strokeWidth={3} aria-hidden="true" />
-                      {builderFor !== null ? 'Save' : 'Next'}
-                    </button>
+                      Likelihood Tier
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1 min-w-0">
+                        <select
+                          id="bingo-custom-square-tier"
+                          value={cellWeight}
+                          onChange={(e) => setCellWeight(e.target.value as BingoWeight)}
+                          className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-2.5 text-xs font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors"
+                        >
+                          {(Object.keys(TIER_STYLES) as BingoWeight[]).map((t) => (
+                            <option key={t} value={t} className="bg-[#0b0d10]">
+                              {TIER_STYLES[t].label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={commitActiveCell}
+                        disabled={activeCell === null && (!cellInput.trim() || filledCount >= totalCells)}
+                        className="min-h-11 sm:min-h-10 inline-flex items-center gap-1.5 px-4 rounded-xs text-xs font-mono font-black uppercase tracking-wider bg-red-600 hover:bg-red-500 active:bg-red-700 text-white transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+                      >
+                        <Check size={12} strokeWidth={3} aria-hidden="true" />
+                        {builderFor !== null ? 'Save' : 'Next'}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -768,7 +801,7 @@ const BingoPage = () => {
                         cell === null ? null : (
                           <li
                             key={cell.id + index}
-                            className="flex items-center gap-2 px-2.5 py-2 hover:bg-white/[0.03]"
+                            className="flex items-center gap-1.5 px-2.5 py-1 hover:bg-white/[0.03]"
                           >
                             <span className="font-mono text-[10px] text-neutral-500 w-5 shrink-0 tabular-nums">#{index + 1}</span>
                             <span className={`w-1.5 h-1.5 rounded-none shrink-0 ${TIER_STYLES[cell.weight].dot}`} aria-hidden="true" />
@@ -776,18 +809,18 @@ const BingoPage = () => {
                             <button
                               type="button"
                               onClick={() => { setActiveCell(index); setCellInput(cell.label); cellInputRef.current?.focus(); }}
-                              className="text-neutral-400 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+                              className="h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-amber-300 hover:bg-white/[0.06] active:bg-white/10 transition-colors cursor-pointer shrink-0"
                               aria-label={`Edit square ${index + 1}`}
                             >
-                              <PenLine size={12} />
+                              <PenLine size={13} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
                               onClick={() => clearCell(index)}
-                              className="text-neutral-400 hover:text-red-400 transition-colors cursor-pointer shrink-0"
+                              className="h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-red-400 hover:bg-white/[0.06] active:bg-white/10 transition-colors cursor-pointer shrink-0"
                               aria-label={`Clear square ${index + 1}`}
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={13} aria-hidden="true" />
                             </button>
                           </li>
                         ),

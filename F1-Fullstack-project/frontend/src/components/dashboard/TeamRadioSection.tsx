@@ -394,13 +394,11 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
               decorative
               className="w-8 h-8 shrink-0 ring-1 ring-white/15"
             />
-            {/* Driver Number Badge with Team Color */}
+            {/* Driver Number Badge with Team Color Accent */}
             <span
-              className="font-mono text-xs font-black px-2 py-0.5 rounded-xs border shrink-0"
+              className="font-mono text-xs font-black px-2 py-0.5 rounded-xs border border-white/15 border-l-2 bg-[#13161b] text-chalk shrink-0"
               style={{
-                borderColor: `${teamColor}60`,
-                backgroundColor: `${teamColor}18`,
-                color: teamColor
+                borderLeftColor: teamColor,
               }}
             >
               #{driver}{meta?.code ? ` ${meta.code}` : ''}
@@ -443,13 +441,15 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           aria-valuenow={Math.round(currentTime)}
           onClick={handleProgressSeek}
           onKeyDown={handleSliderKeyDown}
-          className="h-1.5 w-full bg-white/10 rounded-none overflow-hidden cursor-pointer relative group/bar focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+          className="py-3 -my-2 w-full cursor-pointer relative group/bar focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
           title="Click or use arrow keys to seek"
         >
-          <div
-            className="h-full bg-red-600 rounded-none transition-[width] duration-100 ease-linear"
-            style={{ width: `${progress}%` }}
-          />
+          <div className="h-1.5 w-full bg-white/10 rounded-none overflow-hidden">
+            <div
+              className="h-full bg-red-600 rounded-none transition-[width] duration-100 ease-linear"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
         </div>
 
         <div className="flex justify-between items-center text-[11px] text-neutral-400 font-mono mt-1">
@@ -634,11 +634,11 @@ export default function TeamRadioSection({
   }
 
   return (
-    <section className="w-full bg-[#0b0d10] p-4 sm:p-5 rounded-xs border border-white/10">
+    <section className="w-full bc-card p-4 sm:p-5">
       <div className="flex flex-col gap-3 mb-4">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2">
+            <h2 className="lt-heading flex items-center gap-2">
               <Volume2 className="text-red-500" size={14} aria-hidden="true" />
               <span>Team Radio</span>
               {isLiveFeed && (

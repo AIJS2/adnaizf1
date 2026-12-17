@@ -3,7 +3,7 @@ import logging
 import re
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 
 from config.cache import fetch_with_coalescing, get_advanced_cache
 from config.limiter import limiter
@@ -16,6 +16,7 @@ from services.telemetry_service import (
 router = APIRouter()
 
 MAX_TELEMETRY_DRIVERS = 5
+_NO_STORE = "no-cache, no-store, must-revalidate"
 DRIVER_CODE_RE = re.compile(r"^[A-Za-z]{3}$")
 
 
@@ -52,6 +53,7 @@ def _restore_driver_order(payload: Any, requested: list[str]) -> Any:
 @limiter.limit("30/minute")
 async def get_telemetry_compare(
     request: Request,
+    response: Response,
     year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     round_number: int = Path(..., ge=1, le=MAX_ROUND),
     drivers: str = Query("VER,NOR", max_length=60),
@@ -100,9 +102,14 @@ async def get_telemetry_compare(
             should_cache=_cacheable_telemetry,
             skip_initial_read=True,
         )
+        if not _cacheable_telemetry(res):
+            # Empty/partial result: don't let the browser or nginx pin it for
+            # a day (past seasons otherwise get max-age=86400 from main.py).
+            response.headers["Cache-Control"] = _NO_STORE
         return _restore_driver_order(res, driver_list)
     except Exception as e:
         logging.error(f"Error processing telemetry: {e}", exc_info=True)
+        response.headers["Cache-Control"] = _NO_STORE
         return {
             "drivers": [],
             "driver_info": {},
@@ -119,6 +126,7 @@ async def get_telemetry_compare(
 @limiter.limit("200/minute")
 async def get_telemetry_drivers(
     request: Request,
+    response: Response,
     year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON),
     round_number: int = Path(..., ge=1, le=MAX_ROUND),
 ):
@@ -138,7 +146,10 @@ async def get_telemetry_drivers(
             should_cache=lambda val: isinstance(val, list) and len(val) > 0,
             skip_initial_read=True,
         )
+        if not res:
+            response.headers["Cache-Control"] = _NO_STORE
         return res or []
     except Exception as e:
         logging.error(f"Error getting telemetry drivers: {e}", exc_info=True)
+        response.headers["Cache-Control"] = _NO_STORE
         return []

@@ -39,14 +39,16 @@ describe('CountdownTimer', () => {
       const props = getMockCountdownTimerProps({ targetDate: '' });
       render(<CountdownTimer {...props} />);
       
-      expect(screen.getByText('RACE IS LIVE!')).toBeTruthy();
+      expect(screen.getByText('DATE TBC')).toBeTruthy();
+      expect(screen.queryByText('RACE IS LIVE!')).toBeNull();
     });
 
     it('should handle invalid date gracefully', () => {
       const props = getMockCountdownTimerProps({ targetDate: 'invalid-date' });
       render(<CountdownTimer {...props} />);
       
-      expect(screen.getByText('RACE IS LIVE!')).toBeTruthy();
+      expect(screen.getByText('DATE TBC')).toBeTruthy();
+      expect(screen.queryByText('RACE IS LIVE!')).toBeNull();
     });
   });
 

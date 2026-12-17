@@ -14,7 +14,9 @@ if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 from slowapi import _rate_limit_exceeded_handler  # noqa: E402
@@ -33,6 +35,11 @@ _DEV_CONNECT_ORIGINS = (
     else " http://127.0.0.1:8000 ws://127.0.0.1:8000 http://localhost:8000 ws://localhost:8000 ws://localhost:5173 ws://127.0.0.1:5173"
 )
 
+_CSP_CONNECT_ORIGINS = os.getenv(
+    "CSP_CONNECT_ORIGINS",
+    "https://adnaiz.xyz https://adnaizf1-api.micromanager9.workers.dev wss://adnaizf1-api.micromanager9.workers.dev",
+).strip()
+
 CSP_POLICY = (
     "default-src 'self'; "
     "script-src 'self'; "
@@ -40,7 +47,7 @@ CSP_POLICY = (
     "font-src 'self' data:; "
     "img-src 'self' data: blob: https://server.arcgisonline.com; "
     "media-src 'self' https://livetiming.formula1.com data: blob:; "
-    f"connect-src 'self' wss://analyziz.my.id https://api.openf1.org https://livetiming.formula1.com https://*.ingest.sentry.io{_DEV_CONNECT_ORIGINS}; "
+    f"connect-src 'self' {_CSP_CONNECT_ORIGINS} https://api.openf1.org https://livetiming.formula1.com https://*.ingest.sentry.io{_DEV_CONNECT_ORIGINS}; "
     "object-src 'none'; "
     "frame-ancestors 'none'; "
     "base-uri 'self'; "
@@ -90,6 +97,7 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(SlowAPIMiddleware)
 
 
@@ -168,6 +176,7 @@ app.add_middleware(
 
 
 @app.get("/health")
+@app.head("/health", include_in_schema=False)
 async def health() -> dict:
     redis_state = await asyncio.to_thread(redis_status)
     return {
@@ -215,8 +224,17 @@ async def _http_exception_handler(request: Request, exc: StarletteHTTPException)
     )
 
 
+async def _validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "Invalid request parameters.", "detail": exc.errors()},
+        headers=dict(SECURITY_HEADERS),
+    )
+
+
 app.add_exception_handler(Exception, _unhandled_exception_handler)
 app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
+app.add_exception_handler(RequestValidationError, _validation_exception_handler)
 
 app.include_router(dashboard_router)
 app.include_router(races_router)

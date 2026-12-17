@@ -264,7 +264,8 @@ describe('Driver & Team UI redesign + 2026 assets', () => {
 
     const img = screen.getByAltText('George Russell portrait') as HTMLImageElement;
     expect(img.getAttribute('src')).toBe('/assets/drivers/RUS.webp');
-    expect(img.getAttribute('loading')).toBe('lazy');
+    // The first 10 grid cards are above the fold and load eagerly.
+    expect(img.getAttribute('loading')).toBe('eager');
     fireEvent.error(img);
     expect(screen.queryByAltText('George Russell portrait')).not.toBeInTheDocument();
   });

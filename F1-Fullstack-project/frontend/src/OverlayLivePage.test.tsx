@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OverlayLivePage from './pages/OverlayLivePage';
@@ -115,7 +115,7 @@ function renderOverlay(entry = '/overlay/live') {
   );
 }
 
-describe('OverlayLivePage', () => {
+describe('OverlayLivePage (Lean V2 Broadcast)', () => {
   const origFetch = globalThis.fetch;
   const origWebSocket = globalThis.WebSocket;
 
@@ -135,11 +135,18 @@ describe('OverlayLivePage', () => {
     globalThis.WebSocket = origWebSocket;
   });
 
-  it('renders the next-round circuit preview and an empty timing state before a session starts', async () => {
+  it('renders an honest zero-bloat standby state with next-round circuit outline and no fake weather/clock/RC chrome', async () => {
     renderOverlay();
 
     expect(screen.getByText(/Awaiting live session/i)).toBeInTheDocument();
-    expect(screen.getByText(/NO LIVE SESSION/i)).toBeInTheDocument();
+    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('NO LIVE SESSION');
+    expect(screen.queryByTestId('overlay-lap-pill')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-weather-pod')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-clock-readout')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-rc-badge')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Monitoring race control channels/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-demo-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('toggle-overlay-sat')).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId('circuit-track-map')).toBeInTheDocument();
@@ -148,7 +155,7 @@ describe('OverlayLivePage', () => {
     expect(screen.queryByTestId('overlay-flag-alert-banner')).not.toBeInTheDocument();
   });
 
-  it('renders the timing tower, circuit map, and race-control badge cleanly under GREEN without an alert banner', async () => {
+  it('renders live timing rows, unified weather strip, and Race Control footer cleanly under GREEN', async () => {
     renderOverlay();
 
     const socket = MockWebSocket.instances[0];
@@ -166,7 +173,7 @@ describe('OverlayLivePage', () => {
         lap: 12,
         total_laps: 57,
         trackStatus: 'GREEN',
-        weather: { air: '24°C', track: '41°C', humidity: '38%', rain: '0%' },
+        weather: { air: '24°C', track: '41°C', humidity: '38%', rain: 'DRY' },
         messages: [{ time: '20:15', msg: 'DRS ENABLED' }],
         lines: BASE_LINES,
       });
@@ -177,128 +184,55 @@ describe('OverlayLivePage', () => {
     expect(screen.getByText('LEADER')).toBeInTheDocument();
     expect(screen.getByText('+2.500')).toBeInTheDocument();
     expect(screen.getByTestId('overlay-lap-pill')).toHaveTextContent('LAP 12 / 57');
+    expect(screen.getByTestId('overlay-weather-pod')).toHaveTextContent(/Air24°CTrack41°CDRY/i);
     expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('GREEN');
     expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('GREEN');
     expect(screen.getByText('DRS ENABLED')).toBeInTheDocument();
-    expect(screen.getByText('Autódromo Hermanos Rodríguez')).toBeInTheDocument();
+    expect(screen.getAllByText(/Autódromo Hermanos Rodríguez/i).length).toBeGreaterThan(0);
     expect(screen.getByTestId('circuit-track-map')).toBeInTheDocument();
     expect(screen.queryByTestId('overlay-flag-alert-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('overlay-tower-flag-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('toggle-overlay-sat')).not.toBeInTheDocument();
   });
 
-  it('is transparent by default, hides OBS preview controls, and ignores ?flag without ?preview=1', () => {
-    renderOverlay('/overlay/live?flag=vsc');
+  it('renders only the lean 5-control browser setup bar in ?preview=1 with zero demo or manual flag debug buttons', async () => {
+    renderOverlay('/overlay/live?preview=1&flag=vsc&turns=1');
 
-    expect(document.documentElement.style.background).toBe('transparent');
-    expect(document.body.style.background).toBe('transparent');
-    expect(screen.queryByText(/OBS 1920×1080/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Copy transparent URL/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('overlay-preview-controls')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Back to Live Timing/i })).toHaveAttribute(
+      'href',
+      '/live',
+    );
+    expect(screen.getByTestId('overlay-layout-preset-bar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy OBS URL/i })).toBeInTheDocument();
+
+    // Zero demo controls, zero manual flag debug buttons, zero in-broadcast buttons, zero ?flag= override
+    expect(screen.queryByTestId('preview-feed-demo')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('preview-demo-play-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-demo-badge')).not.toBeInTheDocument();
     expect(screen.queryByTestId('overlay-preview-flag-bar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('overlay-flag-alert-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('toggle-overlay-sat')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('toggle-overlay-turns')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('circuit-corner-markers')).not.toBeInTheDocument();
     expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('NO LIVE SESSION');
-  });
-
-  it('shows the preview badge, OBS controls, and preview flag switcher with ?preview=1', () => {
-    renderOverlay('/overlay/live?preview=1');
-
-    expect(screen.getByText(/^Preview$/)).toBeInTheDocument();
-    expect(screen.getByText(/OBS 1920×1080/i)).toBeInTheDocument();
-    expect(screen.getByTestId('overlay-preview-flag-bar')).toBeInTheDocument();
-    expect(screen.getByTestId('preview-flag-live')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Copy transparent URL/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Pit Wall/i })).toHaveAttribute('href', '/live');
-  });
-
-  it('never renders the Turns toggle or corner markers on the Stream Overlay', async () => {
-    renderOverlay('/overlay/live?preview=1&turns=1');
 
     await waitFor(() => {
       expect(screen.getByTestId('circuit-track-map')).toBeInTheDocument();
     });
-
-    expect(screen.queryByTestId('toggle-overlay-turns')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Turns:/i)).not.toBeInTheDocument();
-    expect(screen.queryByTestId('circuit-corner-markers')).not.toBeInTheDocument();
-    expect(screen.getByTestId('toggle-overlay-sat')).toBeInTheDocument();
   });
 
-  it('renders YELLOW FLAG and DOUBLE YELLOW alert banners with active marshalling sectors and Race Control badge', async () => {
+  it('renders automatic YELLOW FLAG, DOUBLE YELLOW, VSC, VSC ENDING, SAFETY CAR, and RED FLAG graphics from live telemetry', async () => {
     renderOverlay();
 
     const socket = MockWebSocket.instances[0];
     expect(socket).toBeDefined();
 
-    act(() => {
-      socket.emitOpen();
-      socket.emitMessage({
-        type: 'TimingData',
-        status: 'live',
-        is_live_session: true,
-        session_state: 'live',
-        session_title: 'Mexico City Grand Prix - Race',
-        circuit: BASE_CIRCUIT,
-        lap: 18,
-        total_laps: 57,
-        trackStatus: 'YELLOW',
-        yellow_sectors: [14],
-        double_yellow_sectors: [],
-        weather: { air: '24°C', track: '41°C', humidity: '38%', rain: '0%' },
-        messages: [{ time: '20:22', msg: 'YELLOW IN TRACK SECTOR 14' }],
-        lines: BASE_LINES,
-      });
-    });
-
-    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('YELLOW FLAG');
-    const yellowBanner = screen.getByTestId('overlay-flag-alert-banner');
-    expect(yellowBanner).toHaveAttribute('data-flag-kind', 'yellow');
-    expect(yellowBanner).toHaveTextContent('YELLOW FLAG');
-    expect(yellowBanner).toHaveTextContent('SECTOR 14');
-    expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('YELLOW');
-    expect(screen.getByTestId('circuit-track-map')).toHaveAttribute('data-track-flag', 'yellow');
-
-    act(() => {
-      socket.emitMessage({
-        type: 'TimingData',
-        status: 'live',
-        is_live_session: true,
-        session_state: 'live',
-        session_title: 'Mexico City Grand Prix - Race',
-        circuit: BASE_CIRCUIT,
-        lap: 19,
-        total_laps: 57,
-        trackStatus: 'YELLOW',
-        yellow_sectors: [14],
-        double_yellow_sectors: [15],
-        weather: { air: '24°C', track: '41°C', humidity: '38%', rain: '0%' },
-        messages: [
-          { time: '20:23', msg: 'DOUBLE YELLOW IN TRACK SECTOR 15' },
-          { time: '20:22', msg: 'YELLOW IN TRACK SECTOR 14' },
-        ],
-        lines: BASE_LINES,
-      });
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('DOUBLE YELLOW');
-    });
-    const doubleBanner = screen.getByTestId('overlay-flag-alert-banner');
-    expect(doubleBanner).toHaveAttribute('data-flag-kind', 'double_yellow');
-    expect(doubleBanner).toHaveTextContent('DOUBLE YELLOW');
-    expect(doubleBanner).toHaveTextContent('SECTORS 14 · 15');
-    expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('DBL YEL');
-    expect(screen.getByTestId('circuit-track-map')).toHaveAttribute(
-      'data-track-flag',
-      'double_yellow',
-    );
-  });
-
-  it('renders VSC, VSC ENDING, SAFETY CAR, and RED FLAG broadcast graphics with matching Race Control badges', async () => {
-    renderOverlay();
-
-    const socket = MockWebSocket.instances[0];
-    expect(socket).toBeDefined();
-
-    const emitFlag = (trackStatus: string, msg: string) => {
+    const emitFlag = (
+      trackStatus: string,
+      msg: string,
+      extra: Record<string, unknown> = {},
+    ) => {
       act(() => {
         socket.emitMessage({
           type: 'TimingData',
@@ -313,6 +247,7 @@ describe('OverlayLivePage', () => {
           weather: { air: '24°C', track: '41°C', humidity: '38%', rain: '0%' },
           messages: [{ time: '20:30', msg }],
           lines: BASE_LINES,
+          ...extra,
         });
       });
     };
@@ -321,11 +256,30 @@ describe('OverlayLivePage', () => {
       socket.emitOpen();
     });
 
+    emitFlag('YELLOW', 'YELLOW IN TRACK SECTOR 14', {
+      yellow_sectors: [14],
+      double_yellow_sectors: [],
+    });
+    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('YELLOW FLAG');
+    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('SECTOR 14');
+    expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('YELLOW');
+
+    emitFlag('YELLOW', 'DOUBLE YELLOW IN TRACK SECTOR 15', {
+      yellow_sectors: [14],
+      double_yellow_sectors: [15],
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('DOUBLE YELLOW');
+    });
+    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('SECTORS 14 · 15');
+    expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('DBL YEL');
+
     emitFlag('VSC', 'VIRTUAL SAFETY CAR DEPLOYED');
     await waitFor(() => {
-      expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('VIRTUAL SAFETY CAR');
+      expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent(
+        'VIRTUAL SAFETY CAR',
+      );
     });
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('VIRTUAL SAFETY CAR');
     expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('VSC');
     expect(screen.getByTestId('circuit-track-map')).toHaveAttribute('data-track-flag', 'vsc');
 
@@ -333,17 +287,11 @@ describe('OverlayLivePage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('VSC ENDING');
     });
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('VSC ENDING');
-    expect(screen.getByTestId('circuit-track-map')).toHaveAttribute(
-      'data-track-flag',
-      'vsc_ending',
-    );
 
     emitFlag('SC', 'SAFETY CAR DEPLOYED');
     await waitFor(() => {
       expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('SAFETY CAR');
     });
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('SAFETY CAR');
     expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('SC');
     expect(screen.getByTestId('circuit-track-map')).toHaveAttribute('data-track-flag', 'sc');
 
@@ -351,65 +299,8 @@ describe('OverlayLivePage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('RED FLAG');
     });
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('RED FLAG');
     expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('RED');
     expect(screen.getByTestId('circuit-track-map')).toHaveAttribute('data-track-flag', 'red');
-  });
-
-  it('supports preview-only flag switcher pills and excludes preview/flag params from copied OBS URL', async () => {
-    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    const writeTextMock = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: writeTextMock },
-    });
-
-    try {
-      renderOverlay('/overlay/live?preview=1&flag=vsc');
-
-      await waitFor(() => {
-        expect(screen.getByTestId('circuit-track-map')).toBeInTheDocument();
-      });
-
-      expect(screen.getByTestId('preview-flag-vsc')).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent(
-        'VIRTUAL SAFETY CAR',
-      );
-      expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent(
-        'VIRTUAL SAFETY CAR',
-      );
-      expect(screen.getByTestId('circuit-track-map')).toHaveAttribute('data-track-flag', 'vsc');
-
-      fireEvent.click(screen.getByTestId('preview-flag-red'));
-      expect(screen.getByTestId('preview-flag-red')).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveTextContent('RED FLAG');
-      expect(screen.getByTestId('circuit-track-map')).toHaveAttribute('data-track-flag', 'red');
-
-      // Copy transparent OBS URL while RED preview is active: must NOT include preview/flag/turns
-      const copyBtn = screen.getByRole('button', { name: /Copy transparent URL/i });
-      await act(async () => {
-        fireEvent.click(copyBtn);
-      });
-      expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/overlay/live`);
-
-      // Toggle Satellite ON: copied OBS URL preserves only sat=1
-      fireEvent.click(screen.getByTestId('toggle-overlay-sat'));
-      await act(async () => {
-        fireEvent.click(copyBtn);
-      });
-      expect(writeTextMock).toHaveBeenLastCalledWith(`${window.location.origin}/overlay/live?sat=1`);
-
-      // Switch back to Live clears preview alert banner
-      fireEvent.click(screen.getByTestId('preview-flag-live'));
-      expect(screen.getByTestId('preview-flag-live')).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.queryByTestId('overlay-flag-alert-banner')).not.toBeInTheDocument();
-    } finally {
-      if (origClipboard) {
-        Object.defineProperty(navigator, 'clipboard', origClipboard);
-      } else {
-        delete (navigator as unknown as Record<string, unknown>).clipboard;
-      }
-    }
   });
 
   it('renders FIA penalty and investigation badges on drivers and FIA Race Control badge', () => {
@@ -426,14 +317,7 @@ describe('OverlayLivePage', () => {
         is_live_session: true,
         session_state: 'live',
         session_title: 'Las Vegas Grand Prix - Race',
-        circuit: {
-          key: 'vegas',
-          name: 'Las Vegas Strip Circuit',
-          location: 'Las Vegas',
-          country: 'United States',
-          viewBox: '0 0 500 500',
-          path: 'M 10 10 L 100 10 L 100 100 L 10 100 Z',
-        },
+        circuit: BASE_CIRCUIT,
         lap: 20,
         total_laps: 50,
         trackStatus: 'GREEN',
@@ -484,7 +368,7 @@ describe('OverlayLivePage', () => {
     expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('FIA');
   });
 
-  it('shows qualifying inter-segment pause banner and hides phantom map cars during Q2→Q3 break', () => {
+  it('handles qualifying Q2→Q3 break pause banner, extrapolated live clock, and pit-lane banner cleanly', () => {
     renderOverlay('/overlay/live?preview=1');
 
     const socket = MockWebSocket.instances[0];
@@ -508,14 +392,7 @@ describe('OverlayLivePage', () => {
           remaining: '00:00:00',
           extrapolating: false,
         },
-        circuit: {
-          key: 'yas-marina',
-          name: 'Yas Marina Circuit',
-          location: 'Abu Dhabi',
-          country: 'UAE',
-          viewBox: '0 0 500 500',
-          path: 'M 10 10 L 100 10 L 100 100 L 10 100 Z',
-        },
+        circuit: BASE_CIRCUIT,
         trackStatus: 'GREEN',
         weather: { air: '24.9°C', track: '27.7°C', humidity: '68.9%', rain: 'DRY' },
         messages: [{ time: '2026-12-05T14:50:28', msg: 'Q3 WILL START AT 18:54' }],
@@ -550,23 +427,14 @@ describe('OverlayLivePage', () => {
     });
 
     expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('Q2 → Q3 BREAK');
-    expect(screen.getByTestId('overlay-tower-pause-banner')).toHaveTextContent('Q3 WILL START AT 18:54');
+    expect(screen.getByTestId('overlay-tower-pause-banner')).toHaveTextContent(
+      'Q3 WILL START AT 18:54',
+    );
     expect(screen.getByTestId('overlay-track-status-banner')).toHaveTextContent('Q2 → Q3 BREAK');
-    expect(screen.queryByText(/^GREEN$/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('driver-marker-HAD')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('driver-marker-GAS')).not.toBeInTheDocument();
-  });
-
-  it('extrapolates live session clock and shows pit-lane banner when all qualifying cars are in PIT/KO', () => {
-    renderOverlay('/overlay/live?preview=1');
-
-    const socket = MockWebSocket.instances[0];
-    expect(socket).toBeDefined();
 
     const ninetySecondsAgo = new Date(Date.now() - 90 * 1000).toISOString();
-
     act(() => {
-      socket.emitOpen();
       socket.emitMessage({
         type: 'TimingData',
         status: 'live',
@@ -581,14 +449,7 @@ describe('OverlayLivePage', () => {
           remaining: '00:12:30',
           extrapolating: true,
         },
-        circuit: {
-          key: 'yas-marina',
-          name: 'Yas Marina Circuit',
-          location: 'Abu Dhabi',
-          country: 'UAE',
-          viewBox: '0 0 500 500',
-          path: 'M 10 10 L 100 10 L 100 100 L 10 100 Z',
-        },
+        circuit: BASE_CIRCUIT,
         trackStatus: 'GREEN',
         weather: { air: '24.9°C', track: '27.7°C', humidity: '68.9%', rain: 'DRY' },
         messages: [{ time: '2026-12-05T14:54:00', msg: 'GREEN LIGHT - PIT EXIT OPEN' }],
@@ -605,33 +466,19 @@ describe('OverlayLivePage', () => {
             tyre_age: 3,
             progress: 0.99,
           },
-          {
-            position: 11,
-            driver: 'GAS',
-            team: 'Alpine',
-            status: 'KO',
-            knocked_out: true,
-            gap: '+1.059',
-            interval: '+0.100',
-            pits: 2,
-            tyre: 'S',
-            tyre_age: 6,
-            progress: 0,
-          },
         ],
       });
     });
 
-    expect(screen.queryByText('00:12:30')).not.toBeInTheDocument();
-    expect(screen.getByText(/^00:1(?:1:00|0:5[89])$/)).toBeInTheDocument();
+    expect(screen.getByTestId('overlay-clock-readout')).toHaveTextContent(
+      /00:1(?:1:00|0:5[89])/,
+    );
     expect(screen.getByTestId('overlay-track-status-banner')).toHaveTextContent(
       'ALL CARS IN PIT LANE',
     );
-    expect(screen.queryByTestId('driver-marker-HAD')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('driver-marker-GAS')).not.toBeInTheDocument();
   });
 
-  it('renders all 22 drivers cleanly inside the timing tower', () => {
+  it('renders all 22 live drivers cleanly inside the timing tower without redundant sub-header chrome', () => {
     renderOverlay('/overlay/live?preview=1');
 
     const socket = MockWebSocket.instances[0];
@@ -673,62 +520,103 @@ describe('OverlayLivePage', () => {
     expect(rowsContainer.children).toHaveLength(22);
     expect(screen.getByText('D01')).toBeInTheDocument();
     expect(screen.getByText('D22')).toBeInTheDocument();
-    expect(screen.getByText('22 cars')).toBeInTheDocument();
+    expect(screen.getByText(/22 cars on track/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-rc-badge')).not.toBeInTheDocument();
   });
 
-  it('switches preview flag pills synchronously during active live WebSocket updates without transition lag', () => {
-    renderOverlay('/overlay/live?preview=1');
-
-    const socket = MockWebSocket.instances[0];
-    expect(socket).toBeDefined();
-
-    const emitLiveTick = (lap: number) => {
-      act(() => {
-        socket.emitMessage({
-          type: 'TimingData',
-          status: 'live',
-          is_live_session: true,
-          session_state: 'live',
-          session_title: 'Abu Dhabi Grand Prix - Race',
-          circuit: BASE_CIRCUIT,
-          lap,
-          total_laps: 58,
-          trackStatus: 'GREEN',
-          weather: { air: '26°C', track: '34°C', humidity: '50%', rain: 'DRY' },
-          messages: [{ time: '20:40', msg: 'TRACK CLEAR' }],
-          lines: BASE_LINES,
-        });
-      });
-    };
-
-    act(() => {
-      socket.emitOpen();
+  it('switches Full Split, Timing Tower, and Track Map layout presets and copies clean OBS URLs', async () => {
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
     });
-    emitLiveTick(10);
 
-    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('GREEN');
+    try {
+      renderOverlay('/overlay/live?preview=1&sat=1');
 
-    fireEvent.click(screen.getByTestId('preview-flag-yellow'));
-    emitLiveTick(11);
-    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('YELLOW FLAG');
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveAttribute(
-      'data-flag-kind',
-      'yellow',
+      const copyBtn = screen.getByRole('button', { name: /Copy OBS URL/i });
+      expect(screen.getByTestId('preset-layout-full')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('overlay-timing-tower')).toBeInTheDocument();
+      expect(screen.getByTestId('overlay-circuit-map-panel')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(copyBtn);
+      });
+      expect(writeTextMock).toHaveBeenLastCalledWith(`${window.location.origin}/overlay/live?sat=1`);
+
+      fireEvent.click(screen.getByTestId('preset-layout-tower'));
+      expect(screen.getByTestId('preset-layout-tower')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('overlay-timing-tower')).toBeInTheDocument();
+      expect(screen.queryByTestId('overlay-circuit-map-panel')).not.toBeInTheDocument();
+      expect(screen.getByTestId('overlay-transparent-zone-guide')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(copyBtn);
+      });
+      expect(writeTextMock).toHaveBeenLastCalledWith(
+        `${window.location.origin}/overlay/live?layout=tower`,
+      );
+
+      fireEvent.click(screen.getByTestId('preset-layout-map'));
+      expect(screen.getByTestId('preset-layout-map')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByTestId('overlay-timing-tower')).not.toBeInTheDocument();
+      expect(screen.getByTestId('overlay-circuit-map-panel')).toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(copyBtn);
+      });
+      expect(writeTextMock).toHaveBeenLastCalledWith(
+        `${window.location.origin}/overlay/live?layout=map&sat=1`,
+      );
+    } finally {
+      if (origClipboard) {
+        Object.defineProperty(navigator, 'clipboard', origClipboard);
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).clipboard;
+      }
+    }
+  });
+
+  it('renders transparent raw OBS presets without setup controls or transparent zone guides, and binds Escape only in preview', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/overlay/live?layout=tower']}>
+          <Routes>
+            <Route path="/overlay/live" element={<OverlayLivePage />} />
+            <Route path="/live" element={<div data-testid="pit-wall-route">Pit Wall</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByTestId('preview-flag-sc'));
-    emitLiveTick(12);
-    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('SAFETY CAR');
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveAttribute('data-flag-kind', 'sc');
+    expect(document.documentElement.style.background).toBe('transparent');
+    expect(document.body.style.background).toBe('transparent');
+    expect(screen.getByTestId('overlay-timing-tower')).toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-preview-controls')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-transparent-zone-guide')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('preview-flag-red'));
-    emitLiveTick(13);
-    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('RED FLAG');
-    expect(screen.getByTestId('overlay-flag-alert-banner')).toHaveAttribute('data-flag-kind', 'red');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('pit-wall-route')).not.toBeInTheDocument();
+    unmount();
 
-    fireEvent.click(screen.getByTestId('preview-flag-live'));
-    emitLiveTick(14);
-    expect(screen.getByTestId('overlay-track-status-pill')).toHaveTextContent('GREEN');
-    expect(screen.queryByTestId('overlay-flag-alert-banner')).not.toBeInTheDocument();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/overlay/live?preview=1']}>
+          <Routes>
+            <Route path="/overlay/live" element={<OverlayLivePage />} />
+            <Route path="/live" element={<div data-testid="pit-wall-route">Pit Wall</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: /Back to Live Timing/i })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('pit-wall-route')).toBeInTheDocument();
   });
 });

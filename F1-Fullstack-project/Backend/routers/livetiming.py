@@ -16,7 +16,7 @@ import urllib.parse
 
 import pandas as pd
 import requests
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect
 from websockets.exceptions import (
     ConnectionClosed,
     InvalidHandshake,
@@ -49,7 +49,20 @@ _signalr_last_error = ""
 _signalr_error_logged = False
 _state_session_key: Any = None
 _broadcast_task: asyncio.Task | None = None
-_init_lock = asyncio.Lock()
+_init_locks_guard = threading.Lock()
+_init_locks: dict[int, asyncio.Lock] = {}
+
+
+def _get_init_lock() -> asyncio.Lock:
+    loop_id = id(asyncio.get_running_loop())
+    with _init_locks_guard:
+        lock = _init_locks.get(loop_id)
+        if lock is None:
+            if len(_init_locks) > 32:
+                _init_locks.clear()
+            lock = asyncio.Lock()
+            _init_locks[loop_id] = lock
+        return lock
 
 _schedule_cache: tuple[int, float, pd.DataFrame] | None = None
 _SCHEDULE_CACHE_TTL = 3600.0
@@ -218,6 +231,7 @@ def _check_f1_static_session_live() -> bool | None:
             _SESSION_INFO_STATIC_URL,
             headers={"User-Agent": _SIGNALR_USER_AGENT},
             timeout=4,
+            allow_redirects=False,
         )
         if resp.status_code != 200:
             return None
@@ -353,7 +367,11 @@ def _negotiate_signalr() -> tuple[str, dict[str, str]]:
                 "Accept-Encoding": "gzip, identity",
             }
         )
-        response = session.post(f"{_NEGOTIATE_URL}?negotiateVersion=1", timeout=10)
+        response = session.post(
+            f"{_NEGOTIATE_URL}?negotiateVersion=1",
+            timeout=10,
+            allow_redirects=False,
+        )
         if response.status_code in (401, 403):
             _note_signalr_failure(
                 f"negotiate rejected with HTTP {response.status_code}",
@@ -483,7 +501,13 @@ def _fetch_latest_session_snapshot_sync() -> dict[str, Any] | None:
             )
             deadline = time.monotonic() + 8.0
             while time.monotonic() < deadline and not temp_state.timing_data:
-                raw = connection.recv(timeout=2.0)
+                remaining = deadline - time.monotonic()
+                try:
+                    raw = connection.recv(timeout=max(0.1, min(2.0, remaining)))
+                except TimeoutError:
+                    # A quiet gap is normal between SignalR frames; keep waiting
+                    # until the overall deadline instead of aborting hydration.
+                    continue
                 _consume_signalr(raw, target_state=temp_state)
     except Exception as exc:  # noqa: BLE001
         logger.debug("One-shot previous-session SignalR hydration failed: %s", exc)
@@ -947,7 +971,7 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
     _cancel_signalr_stop()
 
     need_signalr_wait = False
-    async with _init_lock:
+    async with _get_init_lock():
         if _broadcast_task is None or _broadcast_task.done():
             is_live = await asyncio.to_thread(_check_live_session)
             if is_live:
@@ -972,7 +996,7 @@ async def websocket_livetiming(websocket: WebSocket) -> None:
         while time.monotonic() < deadline and not _state.timing_data:
             await asyncio.sleep(0.25)
 
-        async with _init_lock:
+        async with _get_init_lock():
             if _broadcast_task is None or _broadcast_task.done():
                 if _state.timing_data:
                     status = STATUS_LIVE
@@ -1021,26 +1045,46 @@ def _get_async_hydration_lock() -> asyncio.Lock:
         return lock
 
 
+@router.get("/api/livetiming/snapshot")
+@limiter.limit("60/minute")
+async def get_livetiming_snapshot(
+    request: Request,
+    response: Response,
+) -> dict[str, Any]:
+    """HTTP snapshot of the live timing feed (fallback when WS is unavailable)."""
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    if _state.is_live and _state.timing_data:
+        return await asyncio.to_thread(_live_payload)
+    _ensure_previous_session_hydrated_bg()
+    return clean_nans(_empty_snapshot(STATUS_NO_SESSION))
+
+
 @router.get("/api/livetiming/previous")
 @limiter.limit("60/minute")
-async def get_previous_livetiming(request: Request) -> dict[str, Any]:
+async def get_previous_livetiming(
+    request: Request,
+    response: Response,
+) -> dict[str, Any]:
     """Return the last completed F1 session snapshot captured from SignalR."""
-    existing = _state.last_session_snapshot()
+    existing = await asyncio.to_thread(_state.last_session_snapshot)
     if existing and existing.get("lines"):
         return clean_nans(existing)
 
     if not _is_test_environment():
         async with _get_async_hydration_lock():
-            rechecked = _state.last_session_snapshot()
+            rechecked = await asyncio.to_thread(_state.last_session_snapshot)
             if rechecked and rechecked.get("lines"):
                 return clean_nans(rechecked)
             hydrated = await asyncio.to_thread(_hydrate_previous_session_coalesced_sync)
             if hydrated and hydrated.get("lines"):
                 return clean_nans(hydrated)
 
-    snapshot = _state.last_session_snapshot()
+    snapshot = await asyncio.to_thread(_state.last_session_snapshot)
     if snapshot:
+        if not snapshot.get("lines"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         return clean_nans(snapshot)
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return {
         "session_title": "",
         "session_state": "no_session",

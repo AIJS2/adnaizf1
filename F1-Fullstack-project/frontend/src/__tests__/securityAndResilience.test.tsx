@@ -176,7 +176,7 @@ describe('useLiveTimingFeed batching & close-code handling', () => {
     vi.unstubAllGlobals();
   });
 
-  it('batches rapid live frames within 80ms and stops reconnecting on 1008/1013 close codes', () => {
+  it('batches rapid live frames within 80ms, backs off 30s on 1013, and stops reconnecting on 1008', () => {
     const { result, unmount } = renderHook(() => useLiveTimingFeed());
     expect(result.current.connectionStatus).toBe('connecting');
     expect(MockWebSocket.instances).toHaveLength(1);
@@ -219,17 +219,113 @@ describe('useLiveTimingFeed batching & close-code handling', () => {
     });
     expect(MockWebSocket.instances).toHaveLength(2);
 
-    // Policy/capacity rejection (1013) sets gaveUp = true and never reconnects
+    // Capacity rejection (1013 "Try Again Later") keeps gaveUp = false and backs off 30s
     const ws2 = MockWebSocket.instances[1];
     act(() => {
       ws2.serverClose(1013, 'Try Again Later');
     });
+    expect(result.current.connectionStatus).toBe('lost');
+    expect(result.current.gaveUp).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(29_999);
+    });
+    expect(MockWebSocket.instances).toHaveLength(2);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(MockWebSocket.instances).toHaveLength(3);
+
+    // Policy rejection (1008) sets gaveUp = true and never reconnects
+    const ws3 = MockWebSocket.instances[2];
+    act(() => {
+      ws3.serverClose(1008, 'Origin not allowed');
+    });
+    expect(result.current.connectionStatus).toBe('lost');
     expect(result.current.gaveUp).toBe(true);
 
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
+    expect(MockWebSocket.instances).toHaveLength(3);
+    unmount();
+  });
+
+  it('falls back to polling GET /api/livetiming/snapshot after 2 failed initial WS connects and stops when WS opens', async () => {
+    const snapshotMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      json: async () => ({
+        type: 'TimingData',
+        status: 'no_session',
+        is_live_session: false,
+        session_state: 'no_session',
+        trackStatus: 'GREEN',
+        session_title: 'Australian Grand Prix',
+      }),
+    }));
+    vi.stubGlobal('fetch', snapshotMock);
+
+    const { result, unmount } = renderHook(() => useLiveTimingFeed());
+    expect(MockWebSocket.instances).toHaveLength(1);
+
+    // 1st failed initial WS connect -> attempt becomes 1, no HTTP poll yet
+    act(() => {
+      MockWebSocket.instances[0].serverClose(1006, 'WS upgrade blocked');
+    });
+    expect(snapshotMock).not.toHaveBeenCalled();
+    expect(result.current.connectionStatus).toBe('lost');
+
+    // Advance 3000ms to spawn 2nd WS attempt
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
     expect(MockWebSocket.instances).toHaveLength(2);
+
+    // 2nd failed initial WS connect -> attempt becomes 2, triggers immediate snapshot fetch
+    await act(async () => {
+      MockWebSocket.instances[1].serverClose(1006, 'WS upgrade blocked');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(snapshotMock).toHaveBeenCalledTimes(1);
+    expect(String(snapshotMock.mock.calls[0][0])).toContain('/api/livetiming/snapshot');
+    expect(result.current.connectionStatus).toBe('connected');
+    expect(result.current.data.session_title).toBe('Australian Grand Prix');
+
+    // Background 3rd WS retry failing while snapshot is connected should not flash 'lost'
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(MockWebSocket.instances).toHaveLength(3);
+    act(() => {
+      MockWebSocket.instances[2].serverClose(1006, 'Still blocked');
+    });
+    expect(result.current.connectionStatus).toBe('connected');
+
+    // At 10_000ms after polling started (4_000ms more), the interval fires a 2nd snapshot fetch
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(snapshotMock).toHaveBeenCalledTimes(2);
+
+    // Once a later WS opens, polling stops cleanly
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(MockWebSocket.instances).toHaveLength(4);
+    act(() => {
+      MockWebSocket.instances[3].open();
+    });
+    expect(result.current.connectionStatus).toBe('connected');
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(snapshotMock).toHaveBeenCalledTimes(2);
     unmount();
   });
 });

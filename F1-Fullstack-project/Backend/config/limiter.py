@@ -4,6 +4,7 @@ import functools
 import ipaddress
 import logging
 import os
+import secrets
 from typing import Mapping
 
 from fastapi import Request
@@ -65,9 +66,21 @@ def resolve_client_ip(peer: str, headers: Mapping[str, str]) -> str:
         if is_prod or peer_clean not in _LOOPBACK_HOSTS:
             return _normalize_valid_ip(peer_clean) or peer_clean
 
-    real_ip = _normalize_valid_ip(headers.get("X-Real-IP") or headers.get("x-real-ip") or "")
-    if real_ip:
-        return real_ip
+    edge_secret = os.getenv("EDGE_PROXY_SECRET", "").strip()
+    if edge_secret:
+        provided_secret = (
+            headers.get("X-Edge-Proxy-Secret")
+            or headers.get("x-edge-proxy-secret")
+            or ""
+        ).strip()
+        if provided_secret and secrets.compare_digest(
+            provided_secret.encode("utf-8"), edge_secret.encode("utf-8")
+        ):
+            edge_ip = _normalize_valid_ip(
+                headers.get("X-Client-IP") or headers.get("x-client-ip") or ""
+            )
+            if edge_ip:
+                return edge_ip
 
     forwarded_for = (headers.get("X-Forwarded-For") or headers.get("x-forwarded-for") or "").strip()
     if forwarded_for:
@@ -89,6 +102,10 @@ def resolve_client_ip(peer: str, headers: Mapping[str, str]) -> str:
                 valid_hop = _normalize_valid_ip(hop)
                 if valid_hop is not None:
                     return valid_hop
+
+    real_ip = _normalize_valid_ip(headers.get("X-Real-IP") or headers.get("x-real-ip") or "")
+    if real_ip:
+        return real_ip
 
     return _normalize_valid_ip(peer_clean) or peer_clean
 

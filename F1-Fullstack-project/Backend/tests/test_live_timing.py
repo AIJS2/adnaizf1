@@ -907,8 +907,9 @@ class SignalRHandshakeAndFullParityTests(unittest.TestCase):
                 }
                 self.called_url = ""
 
-            def post(self, url, timeout=10):
+            def post(self, url, timeout=10, allow_redirects=True):
                 self.called_url = url
+                self.allow_redirects = allow_redirects
                 return FakeResponse()
 
         fake_session = FakeSession()
@@ -1659,6 +1660,37 @@ class TrackStatusAndYellowSectorTests(unittest.TestCase):
         self.assertEqual(green_snap["trackStatus"], "GREEN")
         self.assertEqual(green_snap["yellow_sectors"], [])
         self.assertEqual(green_snap["double_yellow_sectors"], [])
+
+    def test_livetiming_snapshot_endpoint_returns_timing_data_and_no_store_header(self):
+        original_live = livetiming._state.is_live
+        livetiming._state.reset()
+        livetiming._state.is_live = False
+        try:
+            with patch(
+                "routers.livetiming._ensure_previous_session_hydrated_bg"
+            ) as mock_hydrate:
+                response = TestClient(main.app).get("/api/livetiming/snapshot")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.headers.get("cache-control"),
+                "no-cache, no-store, must-revalidate",
+            )
+            payload = response.json()
+            self.assertEqual(payload["type"], "TimingData")
+            self.assertEqual(payload["status"], livetiming.STATUS_NO_SESSION)
+            self.assertFalse(payload["is_live_session"])
+            self.assertEqual(payload["session_state"], livetiming.STATUS_NO_SESSION)
+            self.assertIn("lines", payload)
+            self.assertIn("trackStatus", payload)
+            self.assertIn("weather", payload)
+            self.assertIn("messages", payload)
+            self.assertIn("radio", payload)
+            self.assertIn("clock", payload)
+            self.assertIn("last_session", payload)
+            mock_hydrate.assert_called_once()
+        finally:
+            livetiming._state.is_live = original_live
 
 
 if __name__ == "__main__":

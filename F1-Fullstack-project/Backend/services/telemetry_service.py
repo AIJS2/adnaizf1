@@ -49,16 +49,7 @@ def _telemetry_flight_key(
 
 
 def _circuit_for_round(year: int, round_number: int) -> Optional[str]:
-    schedule = load_event_schedule(year)
-    if schedule is None or getattr(schedule, "empty", True):
-        return None
-    if "RoundNumber" not in schedule.columns:
-        return None
-    rows = schedule[schedule["RoundNumber"] == round_number]
-    if rows.empty:
-        return None
-    location = rows.iloc[0].get("Location")
-    return str(location) if pd.notna(location) else None
+    return openf1_telemetry.resolve_circuit_for_round(year, round_number)
 
 
 def _fastf1_gap_path(year: int, round_number: int) -> str:
@@ -1054,7 +1045,10 @@ def process_telemetry_compare(
             owner = False
 
     if not owner:
-        flight.event.wait()
+        if not flight.event.wait(timeout=45.0):
+            return {
+                "error": "Telemetry computation timed out. Please retry shortly.",
+            }
         if flight.error is not None:
             raise flight.error
         return deepcopy(flight.result)

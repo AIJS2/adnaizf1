@@ -10,8 +10,24 @@ import '@fontsource/titillium-web/latin-700-italic.css';
 import './index.css';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MotionConfig } from 'framer-motion';
 import Layout from './components/layout/Layout';
 import { GlobalErrorBoundary } from './ErrorBoundary';
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    const reloadKey = 'vite_preload_reloaded';
+    try {
+      if (!window.sessionStorage.getItem(reloadKey)) {
+        window.sessionStorage.setItem(reloadKey, '1');
+        event.preventDefault();
+        window.location.reload();
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  });
+}
 
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   window.addEventListener('error', (e) => {
@@ -78,6 +94,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 30,
       refetchOnWindowFocus: false,
     },
   },
@@ -89,19 +106,21 @@ if (!rootElement) throw new Error('Root element #root not found');
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <GlobalErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <Suspense
-          fallback={
-            <div className="min-h-screen bg-tarmac" role="status" aria-label="Loading application">
-              <div className="fixed inset-x-0 top-0 h-0.5 overflow-hidden bg-neutral-900">
-                <div className="h-full w-2/5 bg-red-600 animate-load-sweep" />
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={queryClient}>
+          <Suspense
+            fallback={
+              <div className="min-h-screen bg-tarmac" role="status" aria-label="Loading application">
+                <div className="fixed inset-x-0 top-0 h-0.5 overflow-hidden bg-neutral-900">
+                  <div className="h-full w-2/5 bg-red-600 animate-load-sweep" />
+                </div>
               </div>
-            </div>
-          }
-        >
-          <RouterProvider router={router} />
-        </Suspense>
-      </QueryClientProvider>
+            }
+          >
+            <RouterProvider router={router} />
+          </Suspense>
+        </QueryClientProvider>
+      </MotionConfig>
     </GlobalErrorBoundary>
   </React.StrictMode>,
 );

@@ -33,7 +33,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
   const fillTowerHeight = drivers.length >= 8;
 
   return (
-    <div className={`pit-panel rounded-xs p-4 sm:p-5 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
+    <div className={`bc-card p-4 sm:p-5 flex flex-col ${fillTowerHeight ? 'h-full' : ''}`}>
       <div className="flex justify-between items-center mb-3 border-b border-white/10 pb-3.5">
         <div className="flex items-center gap-2.5">
           <span className="inline-block w-1 h-5 bg-red-600 -skew-x-12 shrink-0" aria-hidden="true" />
@@ -42,7 +42,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
             <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">Driver Standings</h3>
           </div>
         </div>
-        <Link to="/stats" className="text-xs font-mono font-bold uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors inline-flex items-center group">
+        <Link to="/stats" className="min-h-11 sm:min-h-0 text-xs font-mono font-bold uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors inline-flex items-center group">
           Full Table <ChevronRight size={14} className="ml-0.5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
         </Link>
       </div>
@@ -80,7 +80,7 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
             >
               <Link
                 to={`/driver/${driverId}`}
-                className={`flex items-center justify-between gap-2.5 text-sm py-2 px-2 transition-colors group cursor-pointer ${rowBg}`}
+                className={`flex items-center justify-between gap-2.5 text-sm min-h-11 py-2 px-2 transition-colors group cursor-pointer ${rowBg}`}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span className={`font-mono font-black text-xs w-5 text-center telemetry-readout shrink-0 ${
@@ -120,15 +120,15 @@ const DriverStandingsList: React.FC<DriverStandingsListProps> = ({
                         {driver.team}{wins > 0 ? ` · ${wins}W` : ''}
                       </span>
                       {isChampion ? (
-                        <span className="hidden md:inline-flex items-center gap-0.5 bg-yellow-500/20 text-yellow-300 text-[9px] font-mono font-black px-1 py-px rounded-xs border border-yellow-400/45 uppercase tracking-wider shrink-0 ml-1">
+                        <span className="inline-flex items-center gap-0.5 bg-yellow-500/20 text-yellow-300 text-[9px] font-mono font-black px-1 py-px rounded-xs border border-yellow-400/45 uppercase tracking-wider shrink-0 ml-0.5">
                           <Crown size={8} aria-hidden="true" /> WDC
                         </span>
                       ) : isLeader ? (
-                        <span className="hidden md:inline-block bg-yellow-500/15 text-yellow-300 text-[9px] font-mono font-black px-1 py-px rounded-xs border border-yellow-500/35 uppercase shrink-0 ml-1">
+                        <span className="inline-block bg-yellow-500/15 text-yellow-300 text-[9px] font-mono font-black px-1 py-px rounded-xs border border-yellow-500/35 uppercase shrink-0 ml-0.5">
                           P1
                         </span>
                       ) : eliminatedNames?.has(driver.name) ? (
-                        <span className="hidden md:inline-block bg-neutral-900 text-neutral-400 text-[9px] font-mono font-bold px-1 py-px rounded-xs border border-neutral-800 uppercase shrink-0 ml-1">
+                        <span className="inline-block bg-neutral-900 text-neutral-400 text-[9px] font-mono font-bold px-1 py-px rounded-xs border border-neutral-800 uppercase shrink-0 ml-0.5">
                           OUT
                         </span>
                       ) : null}

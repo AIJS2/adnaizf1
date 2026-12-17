@@ -178,6 +178,13 @@ export function CircuitVectorView({
     };
   }, [geom, geomMetrics]);
 
+  const trackPointsStr = useMemo(() => {
+    if (!geom || !geomMetrics) return '';
+    return geom.points
+      .map((p) => `${p.x.toFixed(1)},${geomMetrics.flipY(p.y).toFixed(1)}`)
+      .join(' ');
+  }, [geom, geomMetrics]);
+
   // Active Aero straight-line zones for Aero mode (Active Aero Straight Mode)
   const activeAeroZones = useMemo(() => {
     if (!geom || !geomMetrics) return [];
@@ -200,13 +207,13 @@ export function CircuitVectorView({
       >
         <svg
           viewBox={geomMetrics.viewBox}
-          className="w-full h-full max-h-full drop-shadow-2xl"
+          className="w-full h-full max-h-full"
           role="img"
           aria-label={`${circuitName} track layout`}
         >
-          {/* Outer halo blur */}
+          {/* Outer subtle track outline */}
           <polyline
-            points={geom.points.map((p) => `${p.x},${geomMetrics.flipY(p.y)}`).join(' ')}
+            points={trackPointsStr}
             fill="none"
             stroke="rgba(255, 255, 255, 0.12)"
             strokeWidth={geomMetrics.baseStrokeWidth * 1.8}
@@ -216,7 +223,7 @@ export function CircuitVectorView({
 
           {/* Base dark track ribbon */}
           <polyline
-            points={geom.points.map((p) => `${p.x},${geomMetrics.flipY(p.y)}`).join(' ')}
+            points={trackPointsStr}
             fill="none"
             stroke="#121214"
             strokeWidth={geomMetrics.baseStrokeWidth * 1.3}
@@ -224,16 +231,15 @@ export function CircuitVectorView({
             strokeLinejoin="round"
           />
 
-          {/* MODE: Turns or Tracking -> White glowing circuit line */}
+          {/* MODE: Turns or Tracking -> White circuit line */}
           {(mode === 'Turns' || mode === 'Tracking') && (
             <polyline
-              points={geom.points.map((p) => `${p.x},${geomMetrics.flipY(p.y)}`).join(' ')}
+              points={trackPointsStr}
               fill="none"
               stroke="#ffffff"
               strokeWidth={geomMetrics.baseStrokeWidth * 0.65}
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="drop-shadow-[0_0_10px_rgba(255,255,255,0.7)]"
             />
           )}
 
@@ -248,7 +254,6 @@ export function CircuitVectorView({
                 strokeWidth={geomMetrics.baseStrokeWidth * 0.75}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="drop-shadow-[0_0_12px_rgba(236,72,153,0.8)]"
               />
               {/* Sector 2 */}
               <polyline
@@ -258,7 +263,6 @@ export function CircuitVectorView({
                 strokeWidth={geomMetrics.baseStrokeWidth * 0.75}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="drop-shadow-[0_0_12px_rgba(6,182,212,0.8)]"
               />
               {/* Sector 3 */}
               <polyline
@@ -268,7 +272,6 @@ export function CircuitVectorView({
                 strokeWidth={geomMetrics.baseStrokeWidth * 0.75}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="drop-shadow-[0_0_12px_rgba(234,179,8,0.8)]"
               />
 
               {/* Sector Badges */}
@@ -343,17 +346,17 @@ export function CircuitVectorView({
             <g data-testid="active-aero-zones">
               {/* Dim core track */}
               <polyline
-                points={geom.points.map((p) => `${p.x},${geomMetrics.flipY(p.y)}`).join(' ')}
+                points={trackPointsStr}
                 fill="none"
                 stroke="#3f3f46"
                 strokeWidth={geomMetrics.baseStrokeWidth * 0.6}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              {/* Glowing Active Aero straights */}
+              {/* Active Aero straights */}
               {activeAeroZones.map((z, idx) => (
                 <g key={idx}>
-                  <title>{`${z.label}: ${z.name} — Active Aero (Straight Mode)`}</title>
+                  <title>{`${z.label}: ${z.name} (Active Aero Straight Mode)`}</title>
                   <polyline
                     points={z.polyline}
                     fill="none"
@@ -361,7 +364,6 @@ export function CircuitVectorView({
                     strokeWidth={geomMetrics.baseStrokeWidth * 0.85}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="drop-shadow-[0_0_14px_rgba(16,185,129,0.9)]"
                   />
                   <rect
                     x={z.midPoint.x - geomMetrics.maxDim * 0.0525}
@@ -459,9 +461,10 @@ export function CircuitVectorView({
         {mode === 'Turns' && interactiveCorners && showCornerFunFact && !selectedCorner && corners.length > 0 && (
           <div
             data-testid="corner-click-hint"
-            className="absolute top-3 left-3 z-20 pointer-events-none hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-[#0b0d10]/95 border border-white/15 text-[11px] text-neutral-300 font-medium"
+            className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 pointer-events-none flex items-center gap-1.5 max-w-[calc(100%-1rem)] px-2 py-1 sm:px-2.5 rounded-xs bg-[#0b0d10]/95 border border-white/15 text-[10px] sm:text-[11px] text-neutral-300 font-medium leading-tight"
           >
-            <Lightbulb size={12} className="text-amber-400" aria-hidden="true" /> Click any turn for iconic lore & telemetry
+            <Lightbulb size={12} className="text-amber-400 shrink-0" aria-hidden="true" />
+            <span>Tap or click any turn for iconic lore &amp; telemetry</span>
           </div>
         )}
 
@@ -469,13 +472,12 @@ export function CircuitVectorView({
         {mode === 'Aero' && showCornerFunFact && activeAeroZones.length > 0 && (
           <div
             data-testid="aero-mode-legend"
-            className="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-[#0b0d10]/95 border border-emerald-500/35 text-[11px] text-neutral-300 font-medium"
+            className="absolute top-2 left-2 sm:top-3 sm:left-3 z-20 pointer-events-none flex flex-wrap items-center gap-x-1.5 gap-y-0.5 max-w-[calc(100%-1rem)] px-2 py-1 sm:px-2.5 rounded-xs bg-[#0b0d10]/95 border border-emerald-500/35 text-[10px] sm:text-[11px] text-neutral-300 font-medium leading-tight"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
             <span className="font-mono font-bold text-emerald-300 uppercase tracking-wider">Straight Mode</span>
             <span className="text-neutral-400" aria-hidden="true">·</span>
-            <span className="hidden sm:inline">Active Aero (low-drag wings on designated straights)</span>
-            <span className="sm:hidden">Active Aero</span>
+            <span>Active Aero (low-drag wings on designated straights)</span>
           </div>
         )}
 

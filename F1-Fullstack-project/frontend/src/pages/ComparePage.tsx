@@ -127,6 +127,7 @@ const DriverSelector = ({
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const selectedDriver = drivers.find((d) => d.id === selectedId);
 
@@ -137,7 +138,10 @@ const DriverSelector = ({
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     if (isOpen) document.addEventListener('keydown', handleKey);
@@ -168,13 +172,14 @@ const DriverSelector = ({
         {label}
       </label>
       <button
+        ref={triggerRef}
         type="button"
         aria-labelledby={labelId}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#08090b] hover:bg-[#13161b] border border-white/15 hover:border-white/25 border-l-2 rounded-xs text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+        className="w-full min-h-11 flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#08090b] hover:bg-[#13161b] active:bg-[#1a1e25] border border-white/15 hover:border-white/25 border-l-2 rounded-xs text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
         style={{ borderLeftColor: accentColor }}
       >
         {selectedDriver ? (
@@ -252,12 +257,23 @@ const DriverSelector = ({
               placeholder="Search driver, team, or #…"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="h-8 w-full bg-[#08090b] border border-white/15 rounded-xs pl-8 pr-3 text-xs text-chalk placeholder:text-neutral-500 font-mono focus-visible:outline-hidden focus-visible:border-red-500"
+              className="min-h-11 sm:min-h-9 w-full bg-[#08090b] border border-white/15 rounded-xs pl-8 pr-3 text-xs text-chalk placeholder:text-neutral-500 font-mono focus-visible:outline-hidden focus-visible:border-red-500"
             />
           </div>
 
           <div className="overflow-y-auto space-y-1 pr-1 flex-1 custom-scrollbar">
-            {filteredDrivers.map((driver) => {
+            {filteredDrivers.length === 0 ? (
+              <div className="py-6 px-3 text-center">
+                <p className="text-xs font-semibold text-neutral-300">No drivers match "{filter}"</p>
+                <button
+                  type="button"
+                  onClick={() => setFilter('')}
+                  className="mt-2 min-h-11 sm:min-h-8 px-3 rounded-xs bg-[#13161b] hover:bg-neutral-800 border border-white/15 text-xs font-mono font-bold text-chalk transition-colors"
+                >
+                  Clear filter
+                </button>
+              </div>
+            ) : filteredDrivers.map((driver) => {
               const isSelected = driver.id === selectedId;
               const isOther = driver.id === otherSelectedId;
               const teamCol = driver.color;
@@ -273,9 +289,9 @@ const DriverSelector = ({
                     setIsOpen(false);
                     setFilter('');
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xs text-left transition-colors ${isSelected
+                  className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-xs text-left transition-colors ${isSelected
                     ? 'bg-[#13161b] text-chalk border border-white/15'
-                    : 'hover:bg-[#13161b] text-neutral-300 border border-transparent'
+                    : 'hover:bg-[#13161b] active:bg-neutral-800 text-neutral-300 border border-transparent'
                     }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -429,6 +445,8 @@ const ComparePage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentYear = new Date().getFullYear();
   const [activeTab, setActiveTab] = useState('overview');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery<ChampionshipWithFallback>({
     // Dedicated championship key: StatsPage caches the SQLite standings
@@ -750,10 +768,12 @@ const ComparePage = () => {
 
   const handleExportPNG = async () => {
     const el = document.getElementById('h2h-card');
-    if (!el) return;
+    if (!el || exporting) return;
+    setExporting(true);
+    setExportError(null);
     try {
-      const html2canvas = (await import('html2canvas')).default;
-      const canvas = await html2canvas(el, { backgroundColor: '#08090b', scale: 2 });
+      const html2canvas = (await import('html2canvas-pro')).default;
+      const canvas = await html2canvas(el, { backgroundColor: '#08090b', scale: 2, useCORS: true });
       const image = canvas.toDataURL('image/png');
       const safeSlug = (raw?: string) =>
         (raw || 'Driver')
@@ -765,7 +785,10 @@ const ComparePage = () => {
       link.download = `H2H_${safeSlug(driver1?.name)}_vs_${safeSlug(driver2?.name)}.png`;
       link.click();
     } catch (err: unknown) {
-      console.error('Export failed', err);
+      const msg = err instanceof Error ? err.message : 'Unable to render comparison image.';
+      setExportError(`PNG export failed: ${msg}`);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -802,7 +825,8 @@ const ComparePage = () => {
               <button
                 type="button"
                 onClick={handleSwapDrivers}
-                className="h-9 inline-flex items-center gap-2 px-3.5 bg-[#08090b] hover:bg-[#13161b] text-chalk border border-white/15 hover:border-white/30 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors"
+                disabled={!driver1 || !driver2}
+                className="min-h-11 sm:min-h-9 inline-flex items-center gap-2 px-3.5 bg-[#08090b] hover:bg-[#13161b] active:bg-neutral-800 text-chalk border border-white/15 hover:border-white/30 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors disabled:opacity-40"
                 title="Swap Drivers"
               >
                 <ArrowLeftRight size={14} className="text-red-500" aria-hidden="true" /> Swap Positions
@@ -811,14 +835,15 @@ const ComparePage = () => {
               <button
                 type="button"
                 onClick={handleExportPNG}
-                className="h-9 inline-flex items-center gap-2 px-3.5 bg-[#08090b] hover:bg-[#13161b] text-chalk border border-white/15 hover:border-white/30 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors"
+                disabled={exporting || !driver1 || !driver2}
+                className="min-h-11 sm:min-h-9 inline-flex items-center gap-2 px-3.5 bg-[#08090b] hover:bg-[#13161b] active:bg-neutral-800 text-chalk border border-white/15 hover:border-white/30 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors disabled:opacity-40"
               >
-                <Download size={14} className="text-neutral-300" aria-hidden="true" /> Export PNG
+                <Download size={14} className="text-neutral-300" aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export PNG'}
               </button>
 
               <Link
                 to="/stats"
-                className="h-9 inline-flex items-center gap-2 px-3.5 bg-[#08090b] hover:bg-[#13161b] text-neutral-300 hover:text-chalk border border-white/15 hover:border-white/30 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors"
+                className="min-h-11 sm:min-h-9 inline-flex items-center gap-2 px-3.5 bg-[#08090b] hover:bg-[#13161b] active:bg-neutral-800 text-neutral-300 hover:text-chalk border border-white/15 hover:border-white/30 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors"
               >
                 <Trophy size={14} className="text-neutral-400" aria-hidden="true" /> Full Standings
               </Link>
@@ -826,17 +851,17 @@ const ComparePage = () => {
           </div>
 
           <div className="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div role="group" aria-label="Comparison views" className="inline-flex bg-[#08090b] border border-white/15 p-0.5 rounded-xs">
+            <div role="group" aria-label="Comparison views" className="inline-flex flex-wrap max-w-full bg-[#08090b] border border-white/15 p-0.5 rounded-xs gap-0.5">
               {tabs.map((t) => (
                 <button
                   key={t.key}
                   type="button"
                   aria-pressed={activeTab === t.key}
                   onClick={() => setActiveTab(t.key)}
-                  className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors ${
+                  className={`min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xs text-xs font-mono font-bold uppercase tracking-wider transition-colors ${
                     activeTab === t.key
                       ? 'bg-red-600 text-white'
-                      : 'text-neutral-300 hover:text-chalk hover:bg-[#13161b]'
+                      : 'text-neutral-300 hover:text-chalk hover:bg-[#13161b] active:bg-neutral-800'
                   }`}
                 >
                   <t.icon size={13} aria-hidden="true" />
@@ -851,6 +876,24 @@ const ComparePage = () => {
               </span>
             )}
           </div>
+          {exportError && (
+            <div
+              role="alert"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xs border border-red-500/40 bg-red-950/30 px-3.5 py-2.5 text-xs text-red-200"
+            >
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <AlertTriangle size={14} className="text-red-400 shrink-0" aria-hidden="true" />
+                {exportError}
+              </span>
+              <button
+                type="button"
+                onClick={() => setExportError(null)}
+                className="min-h-9 px-2.5 rounded-xs border border-red-400/35 bg-red-600/20 hover:bg-red-600/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-100 transition-colors cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
         </header>
 
         {isLoading && (
@@ -864,7 +907,7 @@ const ComparePage = () => {
         )}
 
         {error && (
-          <div className="pit-panel rounded-xs border-l-2 border-l-red-600 p-8 text-center max-w-lg mx-auto">
+          <div role="alert" className="pit-panel rounded-xs border-l-2 border-l-red-600 p-8 text-center max-w-lg mx-auto">
             <AlertTriangle className="text-red-500 mx-auto mb-4" size={36} aria-hidden="true" />
             <h2 className="font-bold text-chalk text-lg uppercase tracking-wider">
               Failed to load comparison data
@@ -875,7 +918,7 @@ const ComparePage = () => {
               onClick={() => {
                 void refetch();
               }}
-              className="mt-5 h-9 inline-flex items-center gap-2 rounded-xs bg-red-600 hover:bg-red-500 px-5 text-xs font-mono font-black uppercase tracking-wider text-white transition-colors"
+              className="mt-5 min-h-11 inline-flex items-center gap-2 rounded-xs bg-red-600 hover:bg-red-500 active:bg-red-700 px-5 text-xs font-mono font-black uppercase tracking-wider text-white transition-colors"
             >
               <RefreshCw size={14} aria-hidden="true" /> Retry
             </button>
@@ -935,7 +978,7 @@ const ComparePage = () => {
                           <Hash size={10} />{driver1.driverNumber}
                         </span>
                       </div>
-                      <Link to={`/driver/${driver1.id}`} className="block group-hover:text-red-400 transition-colors">
+                      <Link to={`/driver/${driver1.id}`} className="inline-block py-1 group-hover:text-red-400 transition-colors">
                         <h2 className="text-2xl sm:text-3xl font-black text-chalk tracking-tight leading-tight uppercase italic pr-2">{driver1.name}</h2>
                       </Link>
                     </div>
@@ -982,7 +1025,7 @@ const ComparePage = () => {
                   type="button"
                   aria-label="Swap drivers"
                   title="Swap Drivers"
-                  className="w-10 h-10 rounded-xs bg-[#08090b] hover:bg-red-600 border border-white/15 hover:border-red-500 flex items-center justify-center text-chalk hover:text-white transition-colors shrink-0"
+                  className="w-11 h-11 rounded-xs bg-[#08090b] hover:bg-red-600 active:bg-red-700 border border-white/15 hover:border-red-500 flex items-center justify-center text-chalk hover:text-white transition-colors shrink-0"
                 >
                   <ArrowLeftRight size={16} aria-hidden="true" />
                 </button>
@@ -1051,7 +1094,7 @@ const ComparePage = () => {
                           <Hash size={10} />{driver2.driverNumber}
                         </span>
                       </div>
-                      <Link to={`/driver/${driver2.id}`} className="block group-hover:text-red-400 transition-colors">
+                      <Link to={`/driver/${driver2.id}`} className="inline-block py-1 group-hover:text-red-400 transition-colors">
                         <h2 className="text-2xl sm:text-3xl font-black text-chalk tracking-tight leading-tight uppercase italic pl-1 pr-2">{driver2.name}</h2>
                       </Link>
                     </div>
@@ -1153,7 +1196,7 @@ const ComparePage = () => {
                             <button
                               type="button"
                               onClick={() => setActiveTab('chart')}
-                              className="h-8 px-3 rounded-xs bg-[#13161b] hover:bg-neutral-800 border border-white/15 text-[11px] font-mono font-bold text-chalk uppercase transition-colors"
+                              className="min-h-11 sm:min-h-8 px-3 rounded-xs bg-[#13161b] hover:bg-neutral-800 active:bg-neutral-700 border border-white/15 text-[11px] font-mono font-bold text-chalk uppercase transition-colors"
                             >
                               Expand Chart →
                             </button>
@@ -1200,32 +1243,40 @@ const ComparePage = () => {
                     </div>
                   </div>
 
-                  <div className="h-[360px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={mergedProgression} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
-                        <defs>
-                          <linearGradient id="colorD1" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={d1Color} stopOpacity={0.28} />
-                            <stop offset="95%" stopColor={d1Color} stopOpacity={0} />
-                          </linearGradient>
-                          <linearGradient id="colorD2" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={d2Color} stopOpacity={0.28} />
-                            <stop offset="95%" stopColor={d2Color} stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
-                        <XAxis dataKey="location" stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 11 }} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 11 }} tickLine={false} axisLine={false} />
-                        <RechartsTooltip
-                          contentStyle={{ backgroundColor: '#0b0d10', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '2px', color: '#eef0f2', fontSize: '12px' }}
-                          formatter={(val) => [`${val} PTS`, 'Points']}
-                          labelFormatter={(loc) => loc}
-                        />
-                        <Area type="monotone" dataKey="d1_cum" name={driver1.name} stroke={d1Color} strokeWidth={2.5} fill="url(#colorD1)" dot={{ r: 3.5, fill: d1Color, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 2, stroke: '#eef0f2' }} />
-                        <Area type="monotone" dataKey="d2_cum" name={driver2.name} stroke={d2Color} strokeWidth={2.5} fill="url(#colorD2)" dot={{ r: 3.5, fill: d2Color, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 2, stroke: '#eef0f2' }} />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {mergedProgression.length > 0 ? (
+                    <div className="h-[360px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={mergedProgression} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+                          <defs>
+                            <linearGradient id="colorD1" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={d1Color} stopOpacity={0.28} />
+                              <stop offset="95%" stopColor={d1Color} stopOpacity={0} />
+                            </linearGradient>
+                            <linearGradient id="colorD2" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={d2Color} stopOpacity={0.28} />
+                              <stop offset="95%" stopColor={d2Color} stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
+                          <XAxis dataKey="location" stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 11 }} tickLine={false} axisLine={false} />
+                          <YAxis stroke="#8b939f" tick={{ fill: '#8b939f', fontSize: 11 }} tickLine={false} axisLine={false} />
+                          <RechartsTooltip
+                            contentStyle={{ backgroundColor: '#0b0d10', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '2px', color: '#eef0f2', fontSize: '12px' }}
+                            formatter={(val) => [`${val} PTS`, 'Points']}
+                            labelFormatter={(loc) => loc}
+                          />
+                          <Area type="monotone" dataKey="d1_cum" name={driver1.name} stroke={d1Color} strokeWidth={2.5} fill="url(#colorD1)" dot={{ r: 3.5, fill: d1Color, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 2, stroke: '#eef0f2' }} />
+                          <Area type="monotone" dataKey="d2_cum" name={driver2.name} stroke={d2Color} strokeWidth={2.5} fill="url(#colorD2)" dot={{ r: 3.5, fill: d2Color, strokeWidth: 0 }} activeDot={{ r: 5, strokeWidth: 2, stroke: '#eef0f2' }} />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <div className="py-12 text-center border border-white/10 rounded-xs bg-[#08090b]">
+                      <p className="text-sm font-semibold text-neutral-300">
+                        No round-by-round points trajectory is available for this pairing yet.
+                      </p>
+                    </div>
+                  )}
                 </section>
               )}
 

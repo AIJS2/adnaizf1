@@ -156,6 +156,7 @@ const LapChartComponent: React.FC<LapChartProps> = ({ lapChart, results }) => {
                   dot={false}
                   activeDot={{ r: 5, stroke: '#fff', strokeWidth: 1.5 }}
                   connectNulls={true}
+                  isAnimationActive={false}
                 />
               );
             })}
@@ -166,4 +167,4 @@ const LapChartComponent: React.FC<LapChartProps> = ({ lapChart, results }) => {
   );
 };
 
-export default LapChartComponent;
+export default React.memo(LapChartComponent);

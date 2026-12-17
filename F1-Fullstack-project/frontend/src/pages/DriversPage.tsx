@@ -3,7 +3,7 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import ErrorState from '../components/layout/ErrorState';
-import { Search, Trophy } from 'lucide-react';
+import { ListFilter, Trophy, X } from 'lucide-react';
 import { fetchChampionship } from '../services/api';
 import { fetchChampionshipWithFallback, type ChampionshipWithFallback } from '../utils/seasonFallback';
 import { getDriverColor } from '../data/teamData';
@@ -54,8 +54,9 @@ function DriversPage() {
       <div className="bg-tarmac min-h-screen text-chalk font-sans">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
           <div className="motion-safe:animate-pulse space-y-6 w-full" role="status" aria-label="Loading driver standings">
+            <span className="sr-only">Loading driver standings...</span>
             <div className="h-28 w-full pit-panel rounded-xs" />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {Array.from({ length: 10 }).map((_, i) => (
                 <div key={i} className="h-72 pit-panel rounded-xs" />
               ))}
@@ -71,7 +72,7 @@ function DriversPage() {
   return (
     <div className="bg-tarmac min-h-screen text-chalk font-sans">
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
-        <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-5 sm:p-6 mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <header className="pit-panel rounded-xs border-l-2 border-l-red-600 p-4 sm:p-6 mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="pit-kicker text-red-400">WDC CHAMPIONSHIP ROSTER</span>
@@ -92,7 +93,7 @@ function DriversPage() {
           </div>
 
           <div className="relative w-full lg:w-80 shrink-0">
-            <label htmlFor="drivers-search-input" className="sr-only">Search drivers by name or team</label>
+            <label htmlFor="drivers-search-input" className="sr-only">Filter drivers by name, team, or number</label>
             <input
               id="drivers-search-input"
               type="search"
@@ -100,16 +101,26 @@ function DriversPage() {
               autoComplete="off"
               spellCheck={false}
               value={searchTerm}
-              placeholder="Search by driver, team, or number..."
-              className="h-9 w-full bg-[#08090b] border border-white/15 rounded-xs pl-9 pr-3 text-xs font-mono text-chalk placeholder:text-neutral-500 focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500/40 transition-colors"
+              placeholder="Filter roster by driver, team, or #..."
+              className="h-11 sm:h-9 w-full bg-[#08090b] border border-white/15 rounded-xs pl-9 pr-9 text-sm sm:text-xs font-mono text-chalk placeholder:text-neutral-500 focus:outline-hidden focus:border-red-500 focus:ring-1 focus:ring-red-500/40 transition-colors [&::-webkit-search-cancel-button]:hidden"
               onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={14} aria-hidden="true" />
+            <ListFilter className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" size={14} aria-hidden="true" />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear driver filter"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 inline-flex items-center justify-center rounded-xs text-neutral-400 hover:text-chalk hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </header>
 
         {filteredDrivers.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {filteredDrivers.map((driver, index) => {
               const codeOrName = driver.abbreviation || driver.code || driver.name;
               const teamColor = getDriverColor(codeOrName, driver.team);
@@ -153,6 +164,7 @@ function DriversPage() {
                       name={driver.name}
                       teamColor={teamColor}
                       variant="cutout"
+                      priority={index < 4}
                       className="relative z-10 min-h-full w-full border-0"
                       imgClassName="h-[205%] object-top!"
                     />
@@ -214,10 +226,24 @@ function DriversPage() {
             })}
           </div>
         ) : (
-          <div className="text-center p-12 pit-panel rounded-xs">
+          <div className="text-center p-10 sm:p-12 pit-panel rounded-xs flex flex-col items-center">
             <span className="text-xl font-bold text-neutral-300 italic tracking-tight uppercase">
               No Drivers Found
             </span>
+            {searchTerm && (
+              <>
+                <p className="text-xs text-neutral-400 mt-2">
+                  No drivers match &ldquo;{searchTerm}&rdquo; in the {activeYear} standings.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="mt-4 inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center px-4 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 text-xs font-mono font-bold uppercase tracking-wider text-chalk transition-colors cursor-pointer"
+                >
+                  Clear filter
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>

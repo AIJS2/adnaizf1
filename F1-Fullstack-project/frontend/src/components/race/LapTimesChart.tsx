@@ -187,6 +187,7 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
                   dot={false}
                   activeDot={{ r: 4 }}
                   connectNulls={true}
+                  isAnimationActive={false}
                 />
               );
             })}
@@ -197,4 +198,4 @@ const LapTimesChartComponent: React.FC<LapTimesChartProps> = ({ lapTimesChart, r
   );
 };
 
-export default LapTimesChartComponent;
+export default React.memo(LapTimesChartComponent);

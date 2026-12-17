@@ -81,13 +81,13 @@ const Wordmark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => (
 );
 
 const navItemClass = (isActive: boolean, isCollapsed: boolean) => `
-  group relative flex items-center gap-3 h-10 px-3 rounded-xs
+  group relative flex items-center gap-3 min-h-11 px-3 rounded-xs
   transition-colors duration-150 ease-pit
   ${isCollapsed ? 'justify-center' : ''}
   ${
     isActive
       ? 'bg-[#13161b] text-white border border-white/10 border-l-2 border-l-red-600'
-      : 'text-neutral-400 hover:text-chalk hover:bg-white/[0.04] border border-transparent'
+      : 'text-neutral-400 hover:text-chalk hover:bg-white/[0.04] active:bg-white/[0.08] border border-transparent'
   }
 `;
 
@@ -147,7 +147,7 @@ const SearchButton: React.FC<{ isMac: boolean; onClick: () => void }> = ({ isMac
   <button
     type="button"
     onClick={onClick}
-    className="w-full flex items-center gap-2.5 h-10 px-3 rounded-xs bg-[#0b0d10] hover:bg-[#13161b] border border-white/10 hover:border-white/25 text-neutral-300 hover:text-chalk text-xs font-semibold transition-colors duration-150"
+    className="w-full flex items-center gap-2.5 min-h-11 px-3 rounded-xs bg-[#101318] hover:bg-[#161a21] active:bg-neutral-800 border border-white/15 hover:border-white/30 text-neutral-200 hover:text-white text-xs font-semibold transition-colors duration-150"
   >
     <Search size={15} className="text-red-500 shrink-0" aria-hidden="true" />
     <span className="truncate">Search drivers, teams, races...</span>
@@ -163,6 +163,8 @@ interface SidebarProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   hideDesktop?: boolean;
+  isSearchOpen?: boolean;
+  setIsSearchOpen?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -171,8 +173,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed = false,
   onToggleCollapse,
   hideDesktop = false,
+  isSearchOpen: controlledSearchOpen,
+  setIsSearchOpen: controlledSetSearchOpen,
 }) => {
-  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [internalSearchOpen, setInternalSearchOpen] = useState<boolean>(false);
+  const isSearchOpen = controlledSearchOpen ?? internalSearchOpen;
+  const setIsSearchOpen = controlledSetSearchOpen ?? setInternalSearchOpen;
   const [isMac, setIsMac] = useState<boolean>(false);
   const drawerRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -184,16 +190,19 @@ const Sidebar: React.FC<SidebarProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        onCloseMobileDrawer();
         setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [onCloseMobileDrawer, setIsSearchOpen]);
 
   useEffect(() => {
     if (!isMobileDrawerOpen) return;
     const prevActive = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     closeBtnRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -223,6 +232,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
       prevActive?.focus?.();
     };
   }, [isMobileDrawerOpen, onCloseMobileDrawer]);
@@ -233,7 +243,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         aria-label="Primary"
         style={!hideDesktop ? { viewTransitionName: 'persistent-sidebar' } : undefined}
         className={`
-          fixed left-0 top-0 h-full z-50 hidden flex-col ${hideDesktop ? '' : 'lg:flex'}
+          fixed left-0 top-0 h-full z-40 hidden flex-col ${hideDesktop ? '' : 'lg:flex'}
           bg-neutral-950 border-r border-white/10
           transition-[width] duration-200 ease-pit
           ${isCollapsed ? 'w-20' : 'w-72'}
@@ -250,7 +260,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               viewTransition
               onMouseEnter={() => preloadRouteChunk('/')}
               onClick={() => applyNavigationDirection(location.pathname, '/')}
-              className="rounded-xs"
+              className="min-h-11 inline-flex items-center px-1 -ml-1 rounded-xs"
               aria-label="Analyziz home"
             >
               <Wordmark />
@@ -259,7 +269,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="h-10 w-10 inline-flex items-center justify-center rounded-xs border border-transparent hover:border-white/10 text-neutral-400 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+            className="h-11 w-11 inline-flex items-center justify-center rounded-xs border border-transparent hover:border-white/10 text-neutral-400 hover:text-chalk hover:bg-neutral-900 active:bg-neutral-800 transition-colors duration-150"
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!isCollapsed}
           >
@@ -273,20 +283,16 @@ const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        <nav aria-label="Main" className="flex-1 overflow-y-auto no-scrollbar py-4 px-3">
-          <NavList isCollapsed={isCollapsed} />
-        </nav>
-
         <div
-          className={`border-t border-white/[0.08] bg-neutral-950 ${
-            isCollapsed ? 'p-3 flex justify-center' : 'p-4'
+          className={`border-b border-white/[0.08] bg-neutral-950 ${
+            isCollapsed ? 'p-3 flex justify-center' : 'px-4 py-3'
           }`}
         >
           {isCollapsed ? (
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="h-10 w-10 inline-flex items-center justify-center rounded-xs border border-white/10 text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+              className="h-11 w-11 inline-flex items-center justify-center rounded-xs bg-[#101318] hover:bg-[#161a21] border border-white/15 hover:border-white/30 text-neutral-200 hover:text-white active:bg-neutral-800 transition-colors duration-150"
               aria-label="Search"
               title={isMac ? 'Search (⌘ K)' : 'Search (Ctrl K)'}
             >
@@ -296,11 +302,15 @@ const Sidebar: React.FC<SidebarProps> = ({
             <SearchButton isMac={isMac} onClick={() => setIsSearchOpen(true)} />
           )}
         </div>
+
+        <nav aria-label="Main" className="flex-1 overflow-y-auto no-scrollbar py-4 px-3">
+          <NavList isCollapsed={isCollapsed} />
+        </nav>
       </aside>
 
       <div
         className={`
-          fixed inset-0 z-40 bg-tarmac/80 lg:hidden
+          fixed inset-0 z-[55] bg-tarmac/80 lg:hidden
           transition-opacity duration-200
           ${isMobileDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
         `}
@@ -316,14 +326,14 @@ const Sidebar: React.FC<SidebarProps> = ({
         aria-label="Primary navigation"
         inert={!isMobileDrawerOpen}
         className={`
-          fixed left-0 top-0 h-full z-50 lg:hidden flex flex-col
+          fixed left-0 top-0 h-full z-[60] lg:hidden flex flex-col
           w-72 max-w-[85vw] bg-neutral-950 border-r border-white/10 overscroll-contain
           pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]
           transition-transform duration-300 ease-pit
           ${isMobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
-        <div className="flex items-center justify-between h-16 px-5 border-b border-white/[0.08]">
+        <div className="flex items-center justify-between h-16 px-4 border-b border-white/[0.08]">
           <NavLink
             to="/"
             viewTransition
@@ -332,7 +342,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               applyNavigationDirection(location.pathname, '/');
               onCloseMobileDrawer();
             }}
-            className="rounded-xs"
+            className="min-h-11 inline-flex items-center px-1 rounded-xs"
             aria-label="Analyziz home"
           >
             <Wordmark size="sm" />
@@ -341,7 +351,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             ref={closeBtnRef}
             type="button"
             onClick={onCloseMobileDrawer}
-            className="h-10 w-10 inline-flex items-center justify-center rounded-xs text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+            className="h-11 w-11 inline-flex items-center justify-center rounded-xs text-neutral-300 hover:text-chalk hover:bg-neutral-900 active:bg-neutral-800 transition-colors duration-150"
             aria-label="Close navigation"
           >
             <X size={20} aria-hidden="true" />
@@ -351,16 +361,6 @@ const Sidebar: React.FC<SidebarProps> = ({
         <nav aria-label="Mobile main" className="flex-1 overflow-y-auto no-scrollbar overscroll-contain py-4 px-3">
           <NavList onNavigate={onCloseMobileDrawer} />
         </nav>
-
-        <div className="p-4 border-t border-white/[0.07]">
-          <SearchButton
-            isMac={isMac}
-            onClick={() => {
-              setIsSearchOpen(true);
-              onCloseMobileDrawer();
-            }}
-          />
-        </div>
       </aside>
 
       <CommandPalette isOpen={isSearchOpen} setIsOpen={setIsSearchOpen} />
@@ -371,27 +371,33 @@ const Sidebar: React.FC<SidebarProps> = ({
 interface MobileHeaderProps {
   isMobileDrawerOpen: boolean;
   onToggleMobileDrawer: () => void;
+  onOpenSearch?: () => void;
 }
 
 export const MobileHeader: React.FC<MobileHeaderProps> = ({
   isMobileDrawerOpen,
   onToggleMobileDrawer,
+  onOpenSearch,
 }) => {
   const location = useLocation();
   const triggerSearch = () => {
+    if (onOpenSearch) {
+      onOpenSearch();
+      return;
+    }
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
   };
 
   return (
     <header
       style={{ viewTransitionName: 'persistent-mobile-header' }}
-      className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-tarmac border-b border-white/10 pt-[env(safe-area-inset-top)]"
+      className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-tarmac border-b border-white/10 pt-[env(safe-area-inset-top)]"
     >
       <div className="h-16 flex items-center justify-between px-4">
         <button
           type="button"
           onClick={onToggleMobileDrawer}
-          className="min-h-11 px-3 -ml-2 inline-flex items-center gap-2 rounded-xs text-neutral-200 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150 text-xs font-bold uppercase tracking-wider"
+          className="min-h-11 px-3 -ml-2 inline-flex items-center gap-2 rounded-xs text-neutral-200 hover:text-chalk hover:bg-neutral-900 active:bg-neutral-800 transition-colors duration-150 text-xs font-bold uppercase tracking-wider"
           aria-label={isMobileDrawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={isMobileDrawerOpen}
           aria-controls="mobile-drawer"
@@ -408,7 +414,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
           viewTransition
           onMouseEnter={() => preloadRouteChunk('/')}
           onClick={() => applyNavigationDirection(location.pathname, '/')}
-          className="rounded-xs"
+          className="min-h-11 inline-flex items-center px-1 rounded-xs"
           aria-label="Analyziz home"
         >
           <Wordmark size="sm" />
@@ -416,10 +422,11 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
         <button
           type="button"
           onClick={triggerSearch}
-          className="min-h-11 min-w-11 -mr-2 inline-flex items-center justify-center rounded-xs text-neutral-300 hover:text-chalk hover:bg-neutral-900 transition-colors duration-150"
+          className="min-h-11 min-w-11 px-2.5 sm:px-3 -mr-2 inline-flex items-center justify-center gap-1.5 rounded-xs text-neutral-200 hover:text-chalk hover:bg-neutral-900 active:bg-neutral-800 transition-colors duration-150"
           aria-label="Open quick search"
         >
-          <Search size={18} className="text-red-500" aria-hidden="true" />
+          <Search size={18} className="text-red-500 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">Search</span>
         </button>
       </div>
     </header>

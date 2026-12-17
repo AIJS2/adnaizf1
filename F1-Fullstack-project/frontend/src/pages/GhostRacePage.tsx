@@ -5,7 +5,6 @@ import {
   Pause,
   RotateCcw,
   Gauge,
-  ChevronDown,
   Radio,
 } from 'lucide-react';
 import { API_URL } from '../config';
@@ -102,7 +101,12 @@ const PRESETS = [
 const GhostRacePage: React.FC = () => {
   useDocumentTitle('Ghost Race Replay');
   // Calendar data for round/circuit selector
-  const { data: races = [] } = useQuery<Race[]>({
+  const {
+    data: races = [],
+    isLoading: racesLoading,
+    isError: racesError,
+    refetch: refetchRaces,
+  } = useQuery<Race[]>({
     queryKey: ['races', CURRENT_YEAR],
     queryFn: async ({ signal }) => {
       const res = await fetch(`${API_URL}/api/races/${CURRENT_YEAR}`, { signal });
@@ -543,10 +547,10 @@ const GhostRacePage: React.FC = () => {
                   key={p.label}
                   type="button"
                   onClick={() => handlePreset(p.a, p.b)}
-                  className={`h-8 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
+                  className={`min-h-11 sm:min-h-9 px-3 rounded-xs text-xs font-mono font-bold transition-colors cursor-pointer ${
                     driverA === p.a && driverB === p.b
-                      ? 'bg-red-600 text-white border border-red-500'
-                      : 'bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30'
+                      ? 'bg-red-600 text-white border border-red-500 active:bg-red-700'
+                      : 'bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 active:bg-neutral-800'
                   }`}
                 >
                   {p.a} vs {p.b}
@@ -554,6 +558,33 @@ const GhostRacePage: React.FC = () => {
               ))}
             </div>
           </div>
+
+          {racesError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xs border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+            >
+              <span>Season calendar unavailable — using fallback circuit geometry.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  void refetchRaces();
+                }}
+                className="min-h-11 sm:min-h-8 px-3 rounded-xs bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 border border-amber-400/40 text-amber-100 font-mono font-bold uppercase tracking-wider text-[10px] transition-colors cursor-pointer"
+              >
+                Retry Calendar
+              </button>
+            </div>
+          )}
+
+          {driverA === driverB && (
+            <div
+              role="status"
+              className="mb-4 rounded-xs border border-amber-400/35 border-l-2 border-l-amber-400 bg-[#08090b] px-3 py-2 text-xs font-semibold text-amber-200"
+            >
+              Car A and Car B are set to the same driver ({driverA}). Pick two different drivers to compare official lap telemetry.
+            </div>
+          )}
 
           {/* Integrated Selectors + Telemetry Status Strip */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -570,19 +601,19 @@ const GhostRacePage: React.FC = () => {
                     setProgress(0);
                     setIsPlaying(false);
                   }}
-                  className="h-10 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
+                  className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
                 >
+                  {races.length === 0 && (
+                    <option value={selectedRound}>
+                      {racesLoading ? 'Loading calendar…' : `Round ${selectedRound}`}
+                    </option>
+                  )}
                   {races.map((r) => (
                     <option key={r.round} value={r.round}>
                       R{String(r.round).padStart(2, '0')} · {r.name}
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  size={15}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
-                  aria-hidden="true"
-                />
               </div>
             </div>
 
@@ -599,7 +630,7 @@ const GhostRacePage: React.FC = () => {
                     setDriverA(e.target.value);
                     setProgress(0);
                   }}
-                  className="h-10 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
+                  className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
                 >
                   {availableDrivers.length > 0
                     ? availableDrivers.map((d) => (
@@ -613,11 +644,6 @@ const GhostRacePage: React.FC = () => {
                         </option>
                       ))}
                 </select>
-                <ChevronDown
-                  size={15}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
-                  aria-hidden="true"
-                />
               </div>
             </div>
 
@@ -634,7 +660,7 @@ const GhostRacePage: React.FC = () => {
                     setDriverB(e.target.value);
                     setProgress(0);
                   }}
-                  className="h-10 appearance-none w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 pr-9 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
+                  className="min-h-11 sm:min-h-10 w-full bg-[#08090b] border border-white/15 hover:border-white/30 rounded-xs px-3 text-xs sm:text-sm font-bold text-chalk cursor-pointer focus:outline-hidden focus:border-red-500 transition-colors tabular-nums"
                 >
                   {availableDrivers.length > 0
                     ? availableDrivers.map((d) => (
@@ -648,11 +674,6 @@ const GhostRacePage: React.FC = () => {
                         </option>
                       ))}
                 </select>
-                <ChevronDown
-                  size={15}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
-                  aria-hidden="true"
-                />
               </div>
             </div>
           </div>
@@ -678,16 +699,16 @@ const GhostRacePage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   aria-pressed={showCorners}
                   data-testid="toggle-ghost-turns"
                   onClick={() => setShowCorners((prev) => !prev)}
-                  className={`h-7 inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-2.5 rounded-xs border transition-colors cursor-pointer ${
+                  className={`min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 font-mono text-[10px] font-black uppercase tracking-wider px-3 sm:px-2.5 rounded-xs border transition-colors cursor-pointer ${
                     showCorners
-                      ? 'border-red-500/40 bg-red-600/20 text-red-300'
-                      : 'border-white/15 bg-[#08090b] text-neutral-400 hover:border-white/30 hover:text-chalk'
+                      ? 'border-red-500/40 bg-red-600/20 text-red-300 active:bg-red-600/30'
+                      : 'border-white/15 bg-[#08090b] text-neutral-400 hover:border-white/30 hover:text-chalk active:bg-neutral-800'
                   }`}
                   title={showCorners ? 'Hide corner numbers' : 'Show corner numbers'}
                 >
@@ -699,7 +720,7 @@ const GhostRacePage: React.FC = () => {
                   />
                   {showCorners ? 'Turns: ON' : 'Turns: OFF'}
                 </button>
-                <div className="h-7 inline-flex items-center gap-2 font-mono text-[11px] tabular-nums text-neutral-300 bg-[#08090b] border border-white/15 px-2.5 rounded-xs">
+                <div className="min-h-8 inline-flex items-center gap-2 font-mono text-[11px] tabular-nums text-neutral-300 bg-[#08090b] border border-white/15 px-2.5 rounded-xs">
                   <span>Lap {Math.round(progress * 100)}%</span>
                   <span className="text-neutral-600" aria-hidden="true">·</span>
                   <span>{currentDistance}m</span>
@@ -715,6 +736,15 @@ const GhostRacePage: React.FC = () => {
 
             {/* SVG Track View */}
             <div className="w-full flex-1 min-h-[300px] sm:min-h-[380px] bg-[#08090b] rounded-xs border border-white/10 flex items-center justify-center p-3 relative overflow-hidden">
+              {!trackPathStr ? (
+                <div className="text-center px-4 py-8">
+                  <Radio size={28} className="mx-auto text-neutral-500 mb-2" aria-hidden="true" />
+                  <p className="text-sm font-bold text-neutral-200">Circuit layout unavailable</p>
+                  <p className="text-xs text-neutral-400 mt-1">
+                    Select another Grand Prix round to load the circuit telemetry replay.
+                  </p>
+                </div>
+              ) : (
               <svg
                 viewBox={viewBox}
                 className="w-full h-full max-h-[420px] overflow-visible"
@@ -845,6 +875,7 @@ const GhostRacePage: React.FC = () => {
                   </text>
                 </g>
               </svg>
+              )}
             </div>
 
             {/* Integrated Transport Scrubber & Playback Dock */}
@@ -855,24 +886,34 @@ const GhostRacePage: React.FC = () => {
                   <span className="text-chalk">SECTOR {progress < 0.33 ? '1' : progress < 0.66 ? '2' : '3'}</span>
                   <span>CHECKERED FLAG</span>
                 </div>
-                <input
-                  type="range"
-                  aria-label="Replay lap progress"
-                  min={0}
-                  max={1}
-                  step={0.001}
-                  value={progress}
-                  onChange={handleScrubberChange}
-                  className="w-full h-2 bg-[#08090b] rounded-none appearance-none cursor-pointer accent-red-600 border border-white/15 focus-visible:outline-hidden focus-visible:border-red-500"
-                />
+                <div className="relative flex items-center min-h-11">
+                  <div className="pointer-events-none absolute inset-x-0 h-2 bg-[#08090b] border border-white/15 overflow-hidden">
+                    <div
+                      className="h-full bg-red-600"
+                      style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }}
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="Replay lap progress"
+                    min={0}
+                    max={1}
+                    step={0.001}
+                    value={progress}
+                    disabled={telemetryPoints.length === 0}
+                    onChange={handleScrubberChange}
+                    className="relative z-10 w-full h-11 bg-transparent cursor-pointer disabled:opacity-40 accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={togglePlay}
-                    className="h-9 inline-flex items-center gap-2 px-4 rounded-xs font-mono font-black uppercase tracking-wider text-xs bg-red-600 text-white hover:bg-red-500 transition-colors cursor-pointer"
+                    disabled={telemetryPoints.length === 0}
+                    className="min-h-11 sm:min-h-9 inline-flex items-center gap-2 px-4 rounded-xs font-mono font-black uppercase tracking-wider text-xs bg-red-600 text-white hover:bg-red-500 active:bg-red-700 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}
                     {isPlaying ? 'Pause Replay' : 'Play Ghost Lap'}
@@ -881,7 +922,8 @@ const GhostRacePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetReplay}
-                    className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xs font-mono font-bold uppercase tracking-wider text-xs bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 transition-colors cursor-pointer"
+                    disabled={telemetryPoints.length === 0 && progress === 0}
+                    className="min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xs font-mono font-bold uppercase tracking-wider text-xs bg-[#08090b] border border-white/15 text-neutral-300 hover:text-chalk hover:border-white/30 active:bg-neutral-800 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     <RotateCcw size={13} aria-hidden="true" /> Reset
                   </button>
@@ -902,10 +944,10 @@ const GhostRacePage: React.FC = () => {
                           type="button"
                           aria-pressed={syncMode === mode.id}
                           onClick={() => setSyncMode(mode.id)}
-                          className={`h-7 px-2.5 rounded-xs text-[11px] font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                          className={`min-h-11 sm:min-h-8 px-3 sm:px-2.5 rounded-xs text-[11px] font-mono font-bold tabular-nums cursor-pointer transition-colors ${
                             syncMode === mode.id
                               ? 'bg-red-600 text-white'
-                              : 'text-neutral-400 hover:text-chalk'
+                              : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                           }`}
                         >
                           {mode.label}
@@ -923,10 +965,10 @@ const GhostRacePage: React.FC = () => {
                           type="button"
                           aria-pressed={playbackSpeed === spd}
                           onClick={() => setPlaybackSpeed(spd)}
-                          className={`h-7 min-w-8 px-2 rounded-xs text-[11px] font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                          className={`min-h-11 sm:min-h-8 min-w-11 sm:min-w-8 px-2 rounded-xs text-[11px] font-mono font-bold tabular-nums cursor-pointer transition-colors ${
                             playbackSpeed === spd
                               ? 'bg-red-600 text-white'
-                              : 'text-neutral-400 hover:text-chalk'
+                              : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
                           }`}
                         >
                           {spd}x

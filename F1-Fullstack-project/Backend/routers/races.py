@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Path, Request, Response
 
 from config.cache import (
     _read_cache,
@@ -67,7 +67,7 @@ def _is_stale_races_cache(cached_data: object, year: int) -> bool:
 @router.get("/api/races/{year}")
 @limiter.limit("200/minute")
 async def get_all_races_for_year(
-    request: Request, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
+    request: Request, response: Response, year: int = Path(..., ge=MIN_SEASON, le=MAX_SEASON)
 ):
     cache_file = get_races_cache_filename(year)
     cached_data = await asyncio.to_thread(get_advanced_cache, cache_file)
@@ -89,4 +89,8 @@ async def get_all_races_for_year(
     if not res:
         res = await asyncio.to_thread(_read_cache, cache_file)
     logging.info(f"[Races] Computation complete for {year}.")
+    if not res:
+        # Upstream failed and no stale copy exists: an empty calendar must not
+        # be cached by the browser/nginx (past seasons would pin it for 24h).
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return sanitize_races_list(res or [])

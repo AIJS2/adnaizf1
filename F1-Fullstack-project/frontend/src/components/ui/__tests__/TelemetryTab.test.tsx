@@ -185,4 +185,114 @@ describe('TelemetryTab with partial backend payloads', () => {
       expect(screen.getByText(/HUL: Did not start this race/)).toBeInTheDocument();
     });
   });
+
+  it('auto-refetches telemetry on lap mode and lap changes only after initial Run Analysis (debounced)', async () => {
+    const fetchMock = mockEndpoint(FULL_PAYLOAD);
+    globalThis.fetch = fetchMock;
+
+    render(<TelemetryTab year={2026} round={1} />);
+
+    const verButton = await screen.findByRole('button', { name: 'VER' });
+    await act(async () => {
+      fireEvent.click(verButton);
+    });
+
+    // Toggling MANUAL before clicking Run Analysis must NOT auto-fetch telemetry
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'MANUAL' }));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const telemetryCallsBeforeRun = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes('/api/telemetry/'),
+    );
+    expect(telemetryCallsBeforeRun).toHaveLength(0);
+
+    // Switch back to FASTEST and click Run Analysis once
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'FASTEST' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Run Analysis/ }));
+    });
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/telemetry/')),
+      ).toHaveLength(1);
+    });
+    const firstUrl = String(
+      fetchMock.mock.calls.find(([url]) => String(url).includes('/api/telemetry/'))?.[0],
+    );
+    expect(firstUrl).toContain('/api/telemetry/2026/1?drivers=VER');
+    expect(firstUrl).not.toContain('lap=');
+
+    // Toggling MANUAL then rapidly stepping Next lap twice should coalesce into one debounced fetch for lap=3
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'MANUAL' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Next lap' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next lap' }));
+    });
+
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .filter((u) => u.includes('/api/telemetry/'));
+      expect(urls).toHaveLength(2);
+      expect(urls[1]).toContain('/api/telemetry/2026/1?drivers=VER&lap=3');
+    });
+
+    // Toggling back to FASTEST should auto-refetch without a lap param
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'FASTEST' }));
+    });
+
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .filter((u) => u.includes('/api/telemetry/'));
+      expect(urls).toHaveLength(3);
+      expect(urls[2]).toContain('/api/telemetry/2026/1?drivers=VER');
+      expect(urls[2]).not.toContain('lap=');
+    });
+  });
+
+  it('supports jumping directly to a lap via the manual lap number input', async () => {
+    const fetchMock = mockEndpoint(FULL_PAYLOAD);
+    globalThis.fetch = fetchMock;
+
+    render(<TelemetryTab year={2026} round={1} />);
+    await selectDriverAndFetch();
+
+    await waitFor(() => {
+      expect(screen.getByText('Max Verstappen')).toBeInTheDocument();
+    });
+
+    // Input is hidden in FASTEST mode and appears in MANUAL mode
+    expect(screen.queryByLabelText('Manual lap number')).not.toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'MANUAL' }));
+    });
+
+    const lapInput = screen.getByLabelText('Manual lap number') as HTMLInputElement;
+    expect(lapInput).toHaveAttribute('type', 'number');
+    expect(lapInput).toHaveAttribute('min', '1');
+    expect(lapInput).toHaveAttribute('max', '85');
+    expect(screen.getByRole('button', { name: 'Select lap 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous lap' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next lap' })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.change(lapInput, { target: { value: '45' } });
+    });
+
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .filter((u) => u.includes('/api/telemetry/'));
+      expect(urls.some((u) => u.includes('/api/telemetry/2026/1?drivers=VER&lap=45'))).toBe(true);
+    });
+  });
 });

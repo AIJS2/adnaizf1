@@ -153,6 +153,7 @@ const DriverProfilePage = () => {
 
   const [incidentModal, setIncidentModal] = useState<'dnf' | 'dns' | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   useDocumentTitle(profile?.name ? `${profile.name} · Driver Profile` : 'Driver Profile');
 
   const codeOrName = profile ? profile.abbreviation || profile.name : '';
@@ -165,6 +166,7 @@ const DriverProfilePage = () => {
       <div className="bg-tarmac min-h-screen text-chalk font-sans">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
           <div className="motion-safe:animate-pulse space-y-6 w-full" role="status" aria-label="Loading driver profile">
+            <span className="sr-only">Loading driver profile...</span>
             <div className="h-80 pit-panel rounded-xs w-full" />
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
               <div className="xl:col-span-8 h-96 pit-panel rounded-xs" />
@@ -186,7 +188,7 @@ const DriverProfilePage = () => {
             <p className="text-neutral-400 text-sm mb-6">{error?.message || 'Could not load data for this driver.'}</p>
             <Link
               to="/drivers"
-              className="inline-flex h-9 items-center gap-2 px-5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black text-xs uppercase tracking-wider transition-colors"
+              className="inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center gap-2 px-5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black text-xs uppercase tracking-wider transition-colors"
             >
               <ArrowLeft size={14} aria-hidden="true" /> Back to Drivers
             </Link>
@@ -311,8 +313,9 @@ const DriverProfilePage = () => {
     const el = document.getElementById('driver-share-card');
     if (!el || exporting) return;
     setExporting(true);
+    setExportError(null);
     try {
-      const html2canvas = (await import('html2canvas')).default;
+      const html2canvas = (await import('html2canvas-pro')).default;
       const canvas = await html2canvas(el, {
         backgroundColor: '#08090b',
         scale: 2,
@@ -328,7 +331,8 @@ const DriverProfilePage = () => {
       link.download = `ANALYZIZ_${safeSlug}_${activeYear}.png`;
       link.click();
     } catch (err: unknown) {
-      console.error('Driver card export failed', err);
+      const msg = err instanceof Error ? err.message : 'Unable to render driver share card.';
+      setExportError(`Share card export failed: ${msg}`);
     } finally {
       setExporting(false);
     }
@@ -362,10 +366,10 @@ const DriverProfilePage = () => {
             )}
           </nav>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <Link
               to={compareHref}
-              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 px-3 rounded-xs bg-[#0b0d10] hover:bg-[#13161b] border border-white/15 hover:border-white/30 text-xs font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors"
+              className="inline-flex min-h-11 sm:min-h-0 sm:h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 rounded-xs bg-[#0b0d10] hover:bg-[#13161b] border border-white/15 hover:border-white/30 text-xs font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors"
             >
               <GitCompareArrows size={13} className="text-red-400" aria-hidden="true" />
               <span>Compare H2H</span>
@@ -374,13 +378,32 @@ const DriverProfilePage = () => {
               type="button"
               onClick={handleExportCard}
               disabled={exporting}
-              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 px-3 rounded-xs bg-[#0b0d10] hover:bg-[#13161b] border border-white/15 hover:border-white/30 text-xs font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+              className="inline-flex min-h-11 sm:min-h-0 sm:h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 px-3 rounded-xs bg-[#0b0d10] hover:bg-[#13161b] border border-white/15 hover:border-white/30 text-xs font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Download size={13} className="text-red-400" aria-hidden="true" />
               <span>{exporting ? 'Exporting...' : 'Share Card'}</span>
             </button>
           </div>
         </div>
+
+        {exportError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-red-500/40 bg-red-950/30 px-4 py-3 text-xs text-red-200"
+          >
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <AlertTriangle size={14} className="text-red-400 shrink-0" aria-hidden="true" />
+              {exportError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setExportError(null)}
+              className="min-h-9 px-2.5 rounded-xs border border-red-400/35 bg-red-600/20 hover:bg-red-600/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-100 transition-colors cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Split 2-Column Hero Section */}
         <section
@@ -422,11 +445,11 @@ const DriverProfilePage = () => {
 
                 <h1 aria-label={profile.name} className="leading-none">
                   {firstName && (
-                    <span className="block text-2xl sm:text-3xl font-semibold text-neutral-300 tracking-tight mb-1">
+                    <span className="block text-xl sm:text-3xl font-semibold text-neutral-300 tracking-tight mb-1">
                       {firstName}{' '}
                     </span>
                   )}
-                  <span className="block text-5xl sm:text-6xl md:text-7xl font-black italic font-display tracking-tight text-chalk pr-2">
+                  <span className="block text-4xl min-[400px]:text-5xl sm:text-6xl md:text-7xl font-black italic font-display tracking-tight text-chalk pr-2 wrap-break-word">
                     {lastName || profile.name}
                   </span>
                 </h1>
@@ -464,7 +487,7 @@ const DriverProfilePage = () => {
 
               {/* Compact Reliability & Pace Bar */}
               <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                <span className="inline-flex h-8 items-center px-3 rounded-xs bg-[#08090b] border border-white/10 text-neutral-300 tabular-nums">
+                <span className="inline-flex min-h-11 sm:min-h-0 sm:h-8 items-center px-3 rounded-xs bg-[#08090b] border border-white/10 text-neutral-300 tabular-nums">
                   Avg. Finish:&nbsp;
                   <strong className="text-chalk">
                     {profile.avg_finish ? `P${profile.avg_finish}` : '-'}
@@ -475,7 +498,7 @@ const DriverProfilePage = () => {
                   disabled={dnfTotal <= 0}
                   onClick={() => dnfTotal > 0 && setIncidentModal('dnf')}
                   title={incidentTooltip(dnfDetails)}
-                  className={`inline-flex h-8 items-center px-3 rounded-xs border tabular-nums transition-colors ${
+                  className={`inline-flex min-h-11 sm:min-h-0 sm:h-8 items-center px-3 rounded-xs border tabular-nums transition-colors ${
                     dnfTotal > 0
                       ? 'bg-red-500/10 border-red-500/30 text-red-300 hover:border-red-400 cursor-pointer'
                       : 'bg-[#08090b] border-white/10 text-neutral-400 cursor-default'
@@ -493,7 +516,7 @@ const DriverProfilePage = () => {
                   disabled={dnsTotal <= 0}
                   onClick={() => dnsTotal > 0 && setIncidentModal('dns')}
                   title={incidentTooltip(dnsDetails)}
-                  className={`inline-flex h-8 items-center px-3 rounded-xs border tabular-nums transition-colors ${
+                  className={`inline-flex min-h-11 sm:min-h-0 sm:h-8 items-center px-3 rounded-xs border tabular-nums transition-colors ${
                     dnsTotal > 0
                       ? 'bg-orange-500/10 border-orange-500/30 text-orange-300 hover:border-orange-400 cursor-pointer'
                       : 'bg-[#08090b] border-white/10 text-neutral-400 cursor-default'
@@ -512,6 +535,7 @@ const DriverProfilePage = () => {
                 teamColor={teamColor}
                 variant="cutout"
                 pose="front"
+                priority
                 className="relative z-10 min-h-full w-full max-w-[380px] border-0"
                 imgClassName="h-[195%] object-top!"
               />
@@ -629,7 +653,7 @@ const DriverProfilePage = () => {
           <div className="xl:col-span-8 flex flex-col gap-6">
             {/* Season Results Table */}
             <section className="pit-panel rounded-xs overflow-hidden">
-              <div className="px-5 h-13 border-b border-white/10 flex items-center justify-between">
+              <div className="px-4 sm:px-5 min-h-13 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
                   <Flag size={18} className="text-red-500" aria-hidden="true" />
                   {activeYear} results
@@ -641,14 +665,14 @@ const DriverProfilePage = () => {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-[#08090b] text-neutral-400 text-[11px] font-mono font-black uppercase tracking-wider text-left border-b border-white/10">
+                  <thead className="bg-[#08090b] text-neutral-400 text-[11px] font-mono font-black uppercase tracking-wider text-left border-b border-white/10 whitespace-nowrap">
                     <tr className="h-9">
-                      <th className="py-2 px-4 w-16 text-center">Round</th>
-                      <th className="py-2 px-4">Grand Prix</th>
-                      <th className="py-2 px-4 text-right">Grid</th>
-                      <th className="py-2 px-4 text-right">Finish</th>
-                      <th className="py-2 px-4 text-right">Sprint</th>
-                      <th className="py-2 px-4 text-right">Pts</th>
+                      <th className="py-2 px-3 sm:px-4 w-14 sm:w-16 text-center">Round</th>
+                      <th className="py-2 px-3 sm:px-4">Grand Prix</th>
+                      <th className="py-2 px-3 sm:px-4 text-right">Grid</th>
+                      <th className="py-2 px-3 sm:px-4 text-right">Finish</th>
+                      <th className="py-2 px-3 sm:px-4 text-right">Sprint</th>
+                      <th className="py-2 px-3 sm:px-4 text-right">Pts</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.07]">
@@ -667,13 +691,13 @@ const DriverProfilePage = () => {
 
                       return (
                         <tr key={row.round} className="hover:bg-[#13161b] transition-colors">
-                          <td className="py-2.5 px-4 text-center font-mono font-bold text-neutral-400 tabular-nums">
+                          <td className="py-2.5 px-3 sm:px-4 text-center font-mono font-bold text-neutral-400 tabular-nums whitespace-nowrap">
                             {row.round}
                           </td>
-                          <td className="py-2.5 px-4">
+                          <td className="py-2.5 px-3 sm:px-4 whitespace-nowrap">
                             <Link
                               to={`/race/${activeYear}/${row.round}`}
-                              className="inline-flex items-center gap-2.5 font-bold text-chalk hover:text-red-400 transition-colors"
+                              className="inline-flex items-center gap-2.5 font-bold text-chalk hover:text-red-400 transition-colors py-0.5"
                             >
                               {gpFlagCode && (
                                 <CountryFlag
@@ -690,20 +714,20 @@ const DriverProfilePage = () => {
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-neutral-300 tabular-nums">
+                          <td className="py-2.5 px-3 sm:px-4 text-right font-mono text-neutral-300 tabular-nums whitespace-nowrap">
                             {gridPos > 0 ? gridPos : '-'}
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
                             <span
                               title={`Started ${gridPos > 0 ? `P${gridPos}` : 'Pitlane/DNS'} • ${row.status ?? ''}`}
                             >
                               {renderFinishBadge(row.position)}
                             </span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-neutral-400 tabular-nums">
+                          <td className="py-2.5 px-3 sm:px-4 text-right font-mono text-neutral-400 tabular-nums whitespace-nowrap">
                             {sprintCell}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono font-black text-chalk tabular-nums">
+                          <td className="py-2.5 px-3 sm:px-4 text-right font-mono font-black text-chalk tabular-nums whitespace-nowrap">
                             {formatPoints(roundPts)}
                           </td>
                         </tr>
@@ -715,8 +739,8 @@ const DriverProfilePage = () => {
             </section>
 
             {/* Points Progression Chart */}
-            <section className="pit-panel rounded-xs p-5 sm:p-6 flex-1 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
+            <section className="pit-panel rounded-xs p-4 sm:p-6 flex-1 flex flex-col justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
                   <TrendingUp className="text-amber-400" size={20} aria-hidden="true" />
                   Points Progression
@@ -771,15 +795,15 @@ const DriverProfilePage = () => {
           <aside className="xl:col-span-4 flex flex-col gap-6">
             {/* Teammate Head-to-Head */}
             {tm && (
-              <section className="pit-panel rounded-xs p-5">
-                <div className="flex items-center justify-between gap-2">
+              <section className="pit-panel rounded-xs p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-black tracking-tight flex items-center gap-2 text-chalk">
                     <Users className="text-red-500 shrink-0" size={16} aria-hidden="true" />
                     <span>Teammate Head-to-Head</span>
                   </h2>
                   <Link
                     to={compareHref}
-                    className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 rounded-xs bg-[#08090b] hover:bg-white/[0.05] border border-white/15 hover:border-white/25 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors"
+                    className="inline-flex min-h-11 sm:min-h-0 sm:h-8 shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 rounded-xs bg-[#08090b] hover:bg-white/[0.05] border border-white/15 hover:border-white/25 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors"
                   >
                     <GitCompareArrows size={12} className="text-red-400" aria-hidden="true" />
                     <span>Compare vs {tm.name.split(' ').pop()}</span>
@@ -857,12 +881,12 @@ const DriverProfilePage = () => {
 
             {/* Compact Standings Leaderboard */}
             <section className="pit-panel rounded-xs overflow-hidden flex-1 flex flex-col">
-              <div className="px-5 h-13 border-b border-white/10 flex items-center justify-between shrink-0">
+              <div className="px-4 sm:px-5 min-h-13 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
                 <h2 className="text-base font-black tracking-tight flex items-center gap-2 text-chalk">
                   <BarChart2 size={16} className="text-neutral-400" aria-hidden="true" />
                   Standings
                 </h2>
-                <Link to="/drivers" className="text-[11px] font-mono text-neutral-400 hover:text-chalk transition-colors">
+                <Link to="/drivers" className="min-h-11 sm:min-h-0 inline-flex items-center text-[11px] font-mono text-neutral-400 hover:text-chalk transition-colors">
                   All drivers →
                 </Link>
               </div>
@@ -887,7 +911,7 @@ const DriverProfilePage = () => {
                         <Link
                           key={drSlug}
                           to={`/driver/${encodeURIComponent(drSlug)}`}
-                          className={`grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 py-1.5 transition-colors ${
+                          className={`grid grid-cols-[24px_1fr_auto] items-center gap-2 px-4 min-h-11 py-2 transition-colors ${
                             isActive
                               ? 'bg-white/[0.06]'
                               : 'hover:bg-[#13161b]'

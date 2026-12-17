@@ -18,7 +18,6 @@ import {
   Timer,
   Flag,
   Clock,
-  ChevronDown,
   Zap,
   MapPin,
   RefreshCw,
@@ -287,7 +286,7 @@ function RaceDetailPage() {
   );
 
   const SkeletonLoader = () => (
-    <div className="bg-tarmac min-h-screen text-white font-sans motion-safe:animate-pulse">
+    <div className="bg-tarmac min-h-screen text-white font-sans motion-safe:animate-pulse" role="status" aria-label="Loading race telemetry">
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 space-y-6">
         <div className="h-28 pit-panel rounded-xs" />
         <div className="h-[380px] pit-panel rounded-xs" />
@@ -475,7 +474,7 @@ function RaceDetailPage() {
           <button
             type="button"
             onClick={() => fetchPageData()}
-            className="inline-flex h-9 items-center gap-2 px-4 rounded-xs bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+            className="inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center gap-2 px-4 rounded-xs bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
           >
             <RefreshCw size={13} aria-hidden="true" />
             <span>Refresh Telemetry</span>
@@ -516,7 +515,7 @@ function RaceDetailPage() {
           <button
             type="button"
             onClick={() => fetchPageData()}
-            className="inline-flex h-9 items-center gap-2 px-4 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+            className="inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center gap-2 px-4 rounded-xs bg-[#08090b] hover:bg-neutral-900 border border-white/15 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
           >
             <RefreshCw size={13} aria-hidden="true" />
             <span>Refresh Telemetry</span>
@@ -561,13 +560,13 @@ function RaceDetailPage() {
       <header className="relative border-b border-white/10 bg-[#0b0d10]">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-5">
           {/* Breadcrumb + Round Switcher */}
-          <div className="flex flex-wrap items-center gap-2.5 mb-3.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 mb-3.5">
             <Link
               to="/races"
               viewTransition
               onMouseEnter={() => preloadRouteChunk('/races')}
               onClick={() => applyNavigationDirection(`/race/${year}/${round}`, '/races')}
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400 hover:text-red-400 transition-colors"
+              className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400 hover:text-red-400 transition-colors"
             >
               &larr; Calendar
             </Link>
@@ -576,11 +575,11 @@ function RaceDetailPage() {
               {year} Season
             </span>
             <span className="text-neutral-700" aria-hidden="true">/</span>
-            <span className="text-[11px] font-mono font-bold text-neutral-200 truncate max-w-[240px]">
+            <span className="text-[11px] font-mono font-bold text-neutral-200 truncate max-w-[180px] sm:max-w-[260px]">
               R{String(round ?? '-').padStart(2, '0')} · {raceData?.race_info?.name ?? 'Grand Prix'}
             </span>
 
-            <div className="ml-auto flex items-center gap-2.5">
+            <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-2.5">
               {((isFetching && Boolean(data)) || raceData?._cache_state === 'revalidating') && (
                 <div className="flex items-center gap-1.5 py-1 px-2.5 bg-red-600/15 border border-red-500/35 rounded-xs text-[10px] font-mono font-bold text-red-300">
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500 motion-safe:animate-pulse" aria-hidden="true" />
@@ -588,12 +587,12 @@ function RaceDetailPage() {
                 </div>
               )}
 
-              <div className="relative inline-flex items-center">
+              <div className="relative flex sm:inline-flex items-center w-full sm:w-auto">
                 <select
                   onChange={handleRaceChange}
                   value={round}
                   aria-label="Select Race Round"
-                  className="h-9 bg-[#08090b] border border-white/15 hover:border-white/30 pl-3 pr-8 rounded-xs text-xs font-mono font-bold appearance-none cursor-pointer focus:border-red-500 focus:outline-hidden text-white"
+                  className="min-h-11 sm:min-h-0 sm:h-9 w-full sm:w-auto max-w-full bg-[#08090b] border border-white/15 hover:border-white/30 px-3 rounded-xs text-xs font-mono font-bold cursor-pointer focus:border-red-500 focus:outline-hidden text-white"
                 >
                   {schedule.map((race: Race) => (
                     <option key={race.round} value={race.round}>
@@ -601,7 +600,6 @@ function RaceDetailPage() {
                     </option>
                   ))}
                 </select>
-                <ChevronDown size={12} className="absolute right-2.5 text-neutral-400 pointer-events-none" aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -782,7 +780,7 @@ function RaceDetailPage() {
                 <div
                   role="group"
                   aria-label="Official Sessions"
-                  className="flex flex-wrap items-center gap-1.5"
+                  className="flex flex-wrap items-center gap-2 sm:gap-1.5"
                 >
                   {sessionTabs.map((tab) => {
                     const isActive = activeTab === tab;
@@ -794,7 +792,7 @@ function RaceDetailPage() {
                         aria-pressed={isActive}
                         aria-controls="race-active-panel"
                         onClick={() => setActiveTab(tab)}
-                        className={`group inline-flex h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                        className={`group inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
                           isActive
                             ? 'bg-red-600 text-white border-red-500'
                             : 'bg-[#08090b] text-neutral-300 border-white/15 hover:text-white hover:border-white/30'
@@ -819,7 +817,7 @@ function RaceDetailPage() {
                 <div
                   role="group"
                   aria-label="Analysis and Telemetry"
-                  className="flex flex-wrap items-center gap-1.5"
+                  className="flex flex-wrap items-center gap-2 sm:gap-1.5"
                 >
                   {telemetryTabs.map((tab) => {
                     const isActive = activeTab === tab;
@@ -833,7 +831,7 @@ function RaceDetailPage() {
                         aria-pressed={isActive}
                         aria-controls="race-active-panel"
                         onClick={() => setActiveTab(tab)}
-                        className={`group inline-flex h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                        className={`group inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center gap-1.5 px-3 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
                           isActive
                             ? 'bg-red-600 text-white border-red-500'
                             : 'bg-[#08090b] text-neutral-300 border-white/15 hover:text-white hover:border-white/30'
@@ -859,8 +857,8 @@ function RaceDetailPage() {
         >
           <div className="relative rounded-xs pit-panel overflow-hidden">
             {!hideSessionChrome && availableTabs.length > 0 && (
-              <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-white/10 bg-[#08090b]">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-white/10 bg-[#08090b]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   <span className="inline-block w-1.5 h-4 bg-red-600 -skew-x-12 rounded-[1px]" aria-hidden="true" />
                   <span className="text-[10px] font-mono font-black uppercase tracking-[0.2em] text-neutral-400">
                     {SESSION_TAB_NAMES.includes(activeTab) ? 'Official Session' : 'Analysis & Telemetry'}

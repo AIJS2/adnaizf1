@@ -545,146 +545,236 @@ const defaultSearchItems: SearchItem[] = [
     keywords: ['rafael', 'camara', 'câmara', 'cam', 'haas', '51']
   },
 
-  // Grand Prix Circuits & Races
-  {
-    id: 'race-bahrain',
-    type: 'Circuits',
-    title: 'Bahrain Grand Prix',
-    subtitle: 'Bahrain International Circuit · Round 1',
-    round: 1,
-    link: `/race/${year}/1`,
-    icon: MapPin,
-    keywords: ['bahrain', 'sakhir', 'round 1', 'desert']
-  },
-  {
-    id: 'race-saudi',
-    type: 'Circuits',
-    title: 'Saudi Arabian Grand Prix',
-    subtitle: 'Jeddah Corniche Circuit · Round 2',
-    round: 2,
-    link: `/race/${year}/2`,
-    icon: MapPin,
-    keywords: ['saudi arabia', 'jeddah', 'round 2', 'corniche']
-  },
+  // Grand Prix Circuits & Races (2026 23-round calendar fallback)
   {
     id: 'race-australia',
     type: 'Circuits',
     title: 'Australian Grand Prix',
-    subtitle: 'Albert Park Circuit, Melbourne · Round 3',
-    round: 3,
-    link: `/race/${year}/3`,
+    subtitle: 'Albert Park Circuit, Melbourne · Round 1',
+    round: 1,
+    link: `/race/${year}/1`,
     icon: MapPin,
-    keywords: ['australia', 'melbourne', 'albert park', 'round 3']
-  },
-  {
-    id: 'race-japan',
-    type: 'Circuits',
-    title: 'Japanese Grand Prix',
-    subtitle: 'Suzuka International Racing Course · Round 4',
-    round: 4,
-    link: `/race/${year}/4`,
-    icon: MapPin,
-    keywords: ['japan', 'suzuka', 'round 4', 'figure 8']
+    keywords: ['australia', 'melbourne', 'albert park', 'round 1']
   },
   {
     id: 'race-china',
     type: 'Circuits',
     title: 'Chinese Grand Prix',
-    subtitle: 'Shanghai International Circuit · Round 5',
-    round: 5,
-    link: `/race/${year}/5`,
+    subtitle: 'Shanghai International Circuit · Round 2',
+    round: 2,
+    link: `/race/${year}/2`,
     icon: MapPin,
-    keywords: ['china', 'shanghai', 'round 5']
+    keywords: ['china', 'shanghai', 'round 2']
+  },
+  {
+    id: 'race-japan',
+    type: 'Circuits',
+    title: 'Japanese Grand Prix',
+    subtitle: 'Suzuka International Racing Course · Round 3',
+    round: 3,
+    link: `/race/${year}/3`,
+    icon: MapPin,
+    keywords: ['japan', 'suzuka', 'round 3', 'figure 8']
   },
   {
     id: 'race-miami',
     type: 'Circuits',
     title: 'Miami Grand Prix',
-    subtitle: 'Miami International Autodrome · Round 6',
-    round: 6,
-    link: `/race/${year}/6`,
+    subtitle: 'Miami International Autodrome · Round 4',
+    round: 4,
+    link: `/race/${year}/4`,
     icon: MapPin,
-    keywords: ['miami', 'florida', 'usa', 'round 6', 'hard rock stadium']
+    keywords: ['miami', 'miami gardens', 'florida', 'usa', 'round 4', 'hard rock stadium']
+  },
+  {
+    id: 'race-canada',
+    type: 'Circuits',
+    title: 'Canadian Grand Prix',
+    subtitle: 'Circuit Gilles Villeneuve, Montréal · Round 5',
+    round: 5,
+    link: `/race/${year}/5`,
+    icon: MapPin,
+    keywords: ['canada', 'montreal', 'montréal', 'gilles villeneuve', 'round 5']
   },
   {
     id: 'race-monaco',
     type: 'Circuits',
     title: 'Monaco Grand Prix',
-    subtitle: 'Circuit de Monaco, Monte Carlo · Round 8',
+    subtitle: 'Circuit de Monaco, Monte Carlo · Round 6',
+    round: 6,
+    link: `/race/${year}/6`,
+    icon: MapPin,
+    keywords: ['monaco', 'monte carlo', 'round 6', 'street circuit', 'principality']
+  },
+  {
+    id: 'race-barcelona',
+    type: 'Circuits',
+    title: 'Barcelona Grand Prix',
+    subtitle: 'Circuit de Barcelona-Catalunya · Round 7',
+    round: 7,
+    link: `/race/${year}/7`,
+    icon: MapPin,
+    keywords: ['barcelona', 'catalunya', 'spain', 'round 7']
+  },
+  {
+    id: 'race-austria',
+    type: 'Circuits',
+    title: 'Austrian Grand Prix',
+    subtitle: 'Red Bull Ring, Spielberg · Round 8',
     round: 8,
     link: `/race/${year}/8`,
     icon: MapPin,
-    keywords: ['monaco', 'monte carlo', 'round 8', 'street circuit', 'principality']
+    keywords: ['austria', 'spielberg', 'red bull ring', 'round 8']
   },
   {
     id: 'race-silverstone',
     type: 'Circuits',
     title: 'British Grand Prix',
-    subtitle: 'Silverstone Circuit · Round 12',
-    round: 12,
-    link: `/race/${year}/12`,
+    subtitle: 'Silverstone Circuit · Round 9',
+    round: 9,
+    link: `/race/${year}/9`,
     icon: MapPin,
-    keywords: ['britain', 'silverstone', 'england', 'uk', 'round 12', 'copse', 'maggotts']
+    keywords: ['britain', 'silverstone', 'england', 'uk', 'round 9', 'copse', 'maggotts']
   },
   {
     id: 'race-spa',
     type: 'Circuits',
     title: 'Belgian Grand Prix',
-    subtitle: 'Circuit de Spa-Francorchamps · Round 14',
-    round: 14,
-    link: `/race/${year}/14`,
+    subtitle: 'Circuit de Spa-Francorchamps · Round 10',
+    round: 10,
+    link: `/race/${year}/10`,
     icon: MapPin,
-    keywords: ['belgium', 'spa', 'francorchamps', 'eau rouge', 'raidillon', 'round 14']
+    keywords: ['belgium', 'spa', 'francorchamps', 'eau rouge', 'raidillon', 'round 10']
+  },
+  {
+    id: 'race-hungary',
+    type: 'Circuits',
+    title: 'Hungarian Grand Prix',
+    subtitle: 'Hungaroring, Budapest · Round 11',
+    round: 11,
+    link: `/race/${year}/11`,
+    icon: MapPin,
+    keywords: ['hungary', 'budapest', 'hungaroring', 'round 11']
+  },
+  {
+    id: 'race-zandvoort',
+    type: 'Circuits',
+    title: 'Dutch Grand Prix',
+    subtitle: 'Circuit Zandvoort · Round 12',
+    round: 12,
+    link: `/race/${year}/12`,
+    icon: MapPin,
+    keywords: ['netherlands', 'dutch', 'zandvoort', 'round 12']
   },
   {
     id: 'race-monza',
     type: 'Circuits',
     title: 'Italian Grand Prix',
-    subtitle: 'Autodromo Nazionale Monza · Round 16',
+    subtitle: 'Autodromo Nazionale Monza · Round 13',
+    round: 13,
+    link: `/race/${year}/13`,
+    icon: MapPin,
+    keywords: ['italy', 'monza', 'temple of speed', 'round 13', 'tifosi']
+  },
+  {
+    id: 'race-madrid',
+    type: 'Circuits',
+    title: 'Spanish Grand Prix',
+    subtitle: 'Madring, Madrid · Round 14',
+    round: 14,
+    link: `/race/${year}/14`,
+    icon: MapPin,
+    keywords: ['spain', 'spanish', 'madrid', 'madring', 'round 14']
+  },
+  {
+    id: 'race-baku',
+    type: 'Circuits',
+    title: 'Azerbaijan Grand Prix',
+    subtitle: 'Baku City Circuit · Round 15',
+    round: 15,
+    link: `/race/${year}/15`,
+    icon: MapPin,
+    keywords: ['azerbaijan', 'baku', 'street circuit', 'round 15']
+  },
+  {
+    id: 'race-bahrain',
+    type: 'Circuits',
+    title: 'Bahrain Grand Prix',
+    subtitle: 'Bahrain International Circuit, Sakhir · Round 16',
     round: 16,
     link: `/race/${year}/16`,
     icon: MapPin,
-    keywords: ['italy', 'monza', 'temple of speed', 'round 16', 'tifosi']
+    keywords: ['bahrain', 'sakhir', 'round 16', 'desert']
   },
   {
     id: 'race-singapore',
     type: 'Circuits',
     title: 'Singapore Grand Prix',
-    subtitle: 'Marina Bay Street Circuit · Round 18',
+    subtitle: 'Marina Bay Street Circuit · Round 17',
+    round: 17,
+    link: `/race/${year}/17`,
+    icon: MapPin,
+    keywords: ['singapore', 'marina bay', 'night race', 'round 17']
+  },
+  {
+    id: 'race-austin',
+    type: 'Circuits',
+    title: 'United States Grand Prix',
+    subtitle: 'Circuit of the Americas, Austin · Round 18',
     round: 18,
     link: `/race/${year}/18`,
     icon: MapPin,
-    keywords: ['singapore', 'marina bay', 'night race', 'round 18']
+    keywords: ['usa', 'united states', 'austin', 'cota', 'texas', 'round 18']
+  },
+  {
+    id: 'race-mexico',
+    type: 'Circuits',
+    title: 'Mexico City Grand Prix',
+    subtitle: 'Autódromo Hermanos Rodríguez · Round 19',
+    round: 19,
+    link: `/race/${year}/19`,
+    icon: MapPin,
+    keywords: ['mexico', 'mexico city', 'hermanos rodriguez', 'round 19']
   },
   {
     id: 'race-brazil',
     type: 'Circuits',
-    title: 'Sao Paulo Grand Prix',
-    subtitle: 'Autodromo Jose Carlos Pace, Interlagos · Round 21',
-    round: 21,
-    link: `/race/${year}/21`,
+    title: 'São Paulo Grand Prix',
+    subtitle: 'Autódromo José Carlos Pace, Interlagos · Round 20',
+    round: 20,
+    link: `/race/${year}/20`,
     icon: MapPin,
-    keywords: ['brazil', 'interlagos', 'sao paulo', 'senna', 'round 21']
+    keywords: ['brazil', 'interlagos', 'sao paulo', 'são paulo', 'senna', 'round 20']
   },
   {
     id: 'race-las-vegas',
     type: 'Circuits',
     title: 'Las Vegas Grand Prix',
-    subtitle: 'Las Vegas Strip Circuit · Round 22',
+    subtitle: 'Las Vegas Strip Circuit · Round 21',
+    round: 21,
+    link: `/race/${year}/21`,
+    icon: MapPin,
+    keywords: ['las vegas', 'vegas', 'strip', 'nevada', 'round 21']
+  },
+  {
+    id: 'race-qatar',
+    type: 'Circuits',
+    title: 'Qatar Grand Prix',
+    subtitle: 'Lusail International Circuit · Round 22',
     round: 22,
     link: `/race/${year}/22`,
     icon: MapPin,
-    keywords: ['las vegas', 'vegas', 'strip', 'nevada', 'round 22']
+    keywords: ['qatar', 'lusail', 'losail', 'round 22']
   },
   {
     id: 'race-abu-dhabi',
     type: 'Circuits',
     title: 'Abu Dhabi Grand Prix',
-    subtitle: 'Yas Marina Circuit · Round 24',
-    round: 24,
-    link: `/race/${year}/24`,
+    subtitle: 'Yas Marina Circuit · Round 23',
+    round: 23,
+    link: `/race/${year}/23`,
     icon: MapPin,
-    keywords: ['abu dhabi', 'yas marina', 'season finale', 'round 24']
+    keywords: ['abu dhabi', 'yas marina', 'yas island', 'season finale', 'round 23']
   }
 ];
 
@@ -743,19 +833,35 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
             : [];
         if (racesData.length > 0) {
           hasLoadedDynamicRef.current = true;
+          const staticCircuits = defaultSearchItems.filter((i) => i.type === 'Circuits');
           const dynamicRaces = racesData.map((r: Record<string, unknown>) => {
             const round = (r.round ?? r.round_number) as number | string | undefined;
             const name = (r.name ?? r.event_name) as string | undefined;
             const loc = typeof r.location === 'string' ? r.location : undefined;
+            const circuitName = typeof r.circuit === 'string' ? r.circuit : undefined;
+            const country = typeof r.country === 'string' ? r.country : undefined;
+            const hay = `${name ?? ''} ${loc ?? ''} ${circuitName ?? ''} ${country ?? ''}`.toLowerCase();
+            const matchedStatic = staticCircuits.find(
+              (sc) =>
+                (sc.title && hay.includes(sc.title.toLowerCase())) ||
+                sc.keywords?.some((kw) => kw.length >= 4 && !kw.startsWith('round ') && hay.includes(kw.toLowerCase())),
+            );
+            const extraKeywords = matchedStatic?.keywords?.filter((kw) => !kw.startsWith('round ')) ?? [];
             return {
               id: `race-${round}`,
               type: 'Circuits',
               title: name || `Round ${round}`,
-              subtitle: `${loc || 'F1 Circuit'} · Round ${round}`,
+              subtitle: `${loc || circuitName || 'F1 Circuit'} · Round ${round}`,
               round,
               link: `/race/${currentYr}/${round}`,
               icon: MapPin,
-              keywords: [name, loc, `round ${round}`].filter((v): v is string => Boolean(v)),
+              keywords: Array.from(
+                new Set(
+                  [name, loc, circuitName, country, `round ${round}`, ...extraKeywords].filter(
+                    (v): v is string => Boolean(v),
+                  ),
+                ),
+              ),
             };
           });
 
@@ -772,12 +878,11 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
     return () => controller.abort();
   }, [isOpen, queryClient]);
 
-  // Filtered results
+  // Filtered results (rank exact / word-boundary matches ahead of substring matches)
   const filteredItems = useMemo(() => {
     const cleanQuery = query.trim().toLowerCase();
 
-    return items.filter(item => {
-      // Category filter
+    const matched = items.filter(item => {
       if (selectedCategory !== 'All' && item.type !== selectedCategory) {
         return false;
       }
@@ -792,6 +897,23 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
 
       return titleMatch || subtitleMatch || codeMatch || teamMatch || keywordsMatch;
     });
+
+    if (!cleanQuery) return matched;
+
+    const escaped = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRe = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i');
+    const score = (item: SearchItem): number => {
+      const title = (item.title || '').toLowerCase();
+      const subtitle = (item.subtitle || '').toLowerCase();
+      const code = (item.code || '').toLowerCase();
+      const kws = (item.keywords || []).map((k) => k.toLowerCase());
+      if (code === cleanQuery || title === cleanQuery || kws.includes(cleanQuery)) return 4;
+      if (wordRe.test(title) || wordRe.test(subtitle) || kws.some((k) => wordRe.test(k))) return 3;
+      if (title.startsWith(cleanQuery) || subtitle.startsWith(cleanQuery)) return 2;
+      return 1;
+    };
+
+    return [...matched].sort((a, b) => score(b) - score(a));
   }, [query, selectedCategory, items]);
 
   // Reset selected index when filtered list changes
@@ -838,6 +960,8 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
       e.preventDefault();
       setSelectedIndex(prev => (prev > 0 ? prev - 1 : Math.max(0, filteredItems.length - 1)));
     } else if (e.key === 'Enter') {
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      if (targetTag === 'BUTTON') return;
       e.preventDefault();
       if (filteredItems[selectedIndex]) {
         handleSelect(filteredItems[selectedIndex]);
@@ -862,7 +986,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 md:pt-24 px-4 bg-tarmac/85 animate-route-in overscroll-contain"
+      className="fixed inset-0 z-[70] flex items-start justify-center pt-4 sm:pt-16 md:pt-24 px-3 sm:px-4 bg-tarmac/85 animate-route-in overscroll-contain"
       onClick={() => setIsOpen(false)}
     >
       <div
@@ -870,13 +994,13 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="w-full max-w-2xl bg-[#0b0d10] border border-white/15 rounded-xs overflow-hidden flex flex-col max-h-[80vh] overscroll-contain animate-slide-in-bottom"
+        className="w-full max-w-2xl bg-[#0b0d10] border border-white/15 rounded-xs overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[80vh] overscroll-contain animate-slide-in-bottom"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Input Bar: the red underline is the focus indicator. */}
-        <div className="relative flex items-center px-4 py-3.5 border-b border-white/10 focus-within:border-red-600 transition-colors duration-150">
-          <Search className="text-red-500 mr-3 shrink-0" size={20} aria-hidden="true" />
+        <div className="relative flex items-center gap-1.5 px-3 sm:px-4 py-2 border-b border-white/10 focus-within:border-red-600 transition-colors duration-150">
+          <Search className="text-red-500 mr-1.5 shrink-0" size={20} aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
@@ -894,40 +1018,49 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Verstappen, Ferrari, Monaco, Compare…"
-            className="w-full bg-transparent text-chalk text-base placeholder-neutral-500 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-chalk text-base placeholder-neutral-500 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('');
+                inputRef.current?.focus();
+              }}
               aria-label="Clear search"
-              className="h-9 w-9 inline-flex items-center justify-center text-neutral-300 hover:text-white rounded-xs transition-colors mr-2 shrink-0"
+              className="h-11 w-11 inline-flex items-center justify-center text-neutral-300 hover:text-white hover:bg-white/[0.06] active:bg-white/10 rounded-xs transition-colors shrink-0"
             >
               <X size={16} aria-hidden="true" />
             </button>
           )}
-          <span className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono font-bold bg-neutral-900 text-neutral-400 rounded-xs border border-white/10">
-            ESC
-          </span>
+          <button
+            type="button"
+            onClick={() => setIsOpen(false)}
+            aria-label="Close search"
+            className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0 sm:px-2.5 inline-flex items-center justify-center text-[11px] font-mono font-bold bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 text-neutral-300 hover:text-white rounded-xs border border-white/10 transition-colors shrink-0"
+          >
+            <X size={18} className="sm:hidden" aria-hidden="true" />
+            <span className="hidden sm:inline">ESC</span>
+          </button>
         </div>
 
         {/* Filter Category Tabs */}
-        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-white/10 bg-neutral-950 overflow-x-auto text-xs scrollbar-none">
+        <div className="flex items-center gap-1.5 px-3 sm:px-4 py-2 border-b border-white/10 bg-neutral-950 overflow-x-auto text-xs scrollbar-none">
           {CATEGORIES.map(cat => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
               aria-pressed={selectedCategory === cat}
-              className={`px-3 py-1 rounded-xs font-medium transition-colors duration-150 shrink-0 ${selectedCategory === cat
+              className={`min-h-11 sm:min-h-9 px-3.5 py-2 sm:py-1.5 rounded-xs font-medium transition-colors duration-150 shrink-0 ${selectedCategory === cat
                 ? 'bg-red-600 text-white font-semibold'
-                : 'bg-neutral-900 text-neutral-400 hover:text-white border border-white/10'
+                : 'bg-neutral-900 text-neutral-300 hover:text-white active:bg-neutral-800 border border-white/10'
                 }`}
             >
               {cat}
             </button>
           ))}
-          <span className="ml-auto text-[11px] text-neutral-500 hidden sm:inline shrink-0 font-mono">
+          <span className="ml-auto text-[11px] text-neutral-400 hidden sm:inline shrink-0 font-mono">
             {filteredItems.length} result{filteredItems.length === 1 ? '' : 's'}
           </span>
         </div>
@@ -938,13 +1071,30 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
           id="command-palette-results"
           role="listbox"
           aria-label="Search suggestions"
-          className="flex-1 overflow-y-auto p-1.5 space-y-0.5 max-h-[50vh] scrollbar-thin scrollbar-thumb-neutral-700"
+          className="flex-1 overflow-y-auto p-1.5 space-y-0.5 max-h-[55dvh] sm:max-h-[50vh] scrollbar-thin scrollbar-thumb-neutral-700"
         >
           {filteredItems.length === 0 ? (
-            <div className="py-12 text-center text-neutral-500">
-              <Search className="mx-auto mb-2 opacity-30 text-red-500" size={36} />
-              <p className="text-sm font-medium text-neutral-400">No results found for "{query}"</p>
-              <p className="text-xs text-neutral-600 mt-1">Try searching for driver names (Leclerc), teams (McLaren), or tools (Telemetry).</p>
+            <div className="py-10 px-4 text-center text-neutral-400">
+              <Search className="mx-auto mb-2 opacity-40 text-red-500" size={36} aria-hidden="true" />
+              <p className="text-sm font-semibold text-neutral-200">
+                {query ? `No results found for "${query}"` : `No results in ${selectedCategory}`}
+              </p>
+              <p className="text-xs text-neutral-400 mt-1">
+                Try searching for driver names (Leclerc), teams (McLaren), circuits (Spa), or tools (Telemetry).
+              </p>
+              {(query || selectedCategory !== 'All') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setSelectedCategory('All');
+                    inputRef.current?.focus();
+                  }}
+                  className="mt-4 min-h-11 px-4 rounded-xs bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 border border-white/15 text-xs font-mono font-bold uppercase tracking-wider text-chalk transition-colors"
+                >
+                  Reset Search
+                </button>
+              )}
             </div>
           ) : (
             filteredItems.map((item, idx) => {
@@ -966,12 +1116,12 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                     setSelectedIndex(idx);
                     if (item.link) preloadRouteChunk(item.link);
                   }}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xs cursor-pointer transition-colors duration-150 group ${isSelected
+                  className={`min-h-11 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xs cursor-pointer transition-colors duration-150 group ${isSelected
                     ? 'bg-[#13161b] text-white border border-white/15 border-l-2 border-l-red-600'
-                    : 'hover:bg-[#101318] text-neutral-300 border border-transparent'
+                    : 'hover:bg-[#101318] active:bg-[#13161b] text-neutral-300 border border-transparent'
                     }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                     {/* Item Avatar / Icon with team accent */}
                     <div
                       className="w-9 h-9 rounded-xs flex items-center justify-center shrink-0 border relative overflow-hidden"
@@ -998,7 +1148,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                           className={`w-5 h-5 object-contain ${getTeamLogoToneClass(item.team)}`}
                         />
                       ) : (
-                        <Icon size={18} style={{ color: item.team ? accentColor : '#EF4444' }} />
+                        <Icon size={18} style={{ color: item.team ? accentColor : '#EF4444' }} aria-hidden="true" />
                       )}
                       {item.team && (
                         <div
@@ -1009,19 +1159,19 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                     </div>
 
                     {/* Title & Subtitle */}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                         <span className="font-semibold text-sm truncate text-white">
                           {item.title}
                         </span>
                         {item.code && (
-                          <span className="px-1.5 py-0.2 text-[11px] font-mono font-bold bg-neutral-900 text-neutral-300 rounded-xs border border-white/10">
+                          <span className="px-1.5 py-0.2 text-[11px] font-mono font-bold bg-neutral-900 text-neutral-300 rounded-xs border border-white/10 shrink-0">
                             {item.code}
                           </span>
                         )}
                         {item.number !== undefined && (
                           <span
-                            className="px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-xs"
+                            className="px-1.5 py-0.2 text-[11px] font-mono font-bold rounded-xs shrink-0"
                             style={{
                               backgroundColor: `${accentColor}25`,
                               color: accentColor,
@@ -1039,7 +1189,7 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                   </div>
 
                   {/* Right side category label / arrow */}
-                  <div className="flex items-center gap-2.5 shrink-0 ml-3">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 ml-1 sm:ml-3">
                     {item.type === 'Teams' && item.team && (
                       <TeamCarImage
                         teamName={item.team}
@@ -1047,11 +1197,11 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
                         imgClassName="h-5 w-full object-contain opacity-90"
                       />
                     )}
-                    <span className="px-2 py-0.5 text-[11px] font-medium rounded-xs bg-neutral-900 text-neutral-400 border border-white/10">
+                    <span className="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-medium rounded-xs bg-neutral-900 text-neutral-300 border border-white/10">
                       {item.type}
                     </span>
-                    <div className={`p-1 ${isSelected ? 'text-red-500' : 'text-neutral-600'}`}>
-                      <CornerDownLeft size={14} />
+                    <div className={`hidden sm:block p-1 ${isSelected ? 'text-red-500' : 'text-neutral-500'}`}>
+                      <CornerDownLeft size={14} aria-hidden="true" />
                     </div>
                   </div>
                 </div>
@@ -1061,8 +1211,8 @@ export default function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProp
         </div>
 
         {/* Footer Shortcut Bar */}
-        <div className="px-4 py-2.5 bg-neutral-950 border-t border-white/10 text-neutral-400 text-[11px] flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="px-3 sm:px-4 py-2.5 bg-neutral-950 border-t border-white/10 text-neutral-400 text-[11px] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span className="flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 bg-neutral-900 border border-white/10 rounded-xs text-neutral-300 font-mono text-[11px]">↑</kbd>
               <kbd className="px-1.5 py-0.5 bg-neutral-900 border border-white/10 rounded-xs text-neutral-300 font-mono text-[11px]">↓</kbd>

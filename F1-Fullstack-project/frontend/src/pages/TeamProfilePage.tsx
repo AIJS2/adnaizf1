@@ -75,6 +75,7 @@ const TeamProfilePage = () => {
       <div className="bg-tarmac min-h-screen text-chalk font-sans">
         <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-10 py-6 md:py-8 xl:py-10">
           <div className="motion-safe:animate-pulse space-y-6 w-full" role="status" aria-label="Loading constructor profile">
+            <span className="sr-only">Loading constructor profile...</span>
             <div className="h-64 md:h-80 pit-panel rounded-xs w-full" />
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
               {Array.from({ length: 6 }).map((_, idx) => (
@@ -98,7 +99,7 @@ const TeamProfilePage = () => {
             <p className="text-neutral-400 text-sm mb-6">{error?.message || 'Could not load data for this team.'}</p>
             <Link
               to="/teams"
-              className="inline-flex h-9 items-center gap-2 px-5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black text-xs uppercase tracking-wider transition-colors"
+              className="inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center gap-2 px-5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-mono font-black text-xs uppercase tracking-wider transition-colors"
             >
               <ArrowLeft size={14} aria-hidden="true" /> Back to Teams
             </Link>
@@ -169,10 +170,10 @@ const TeamProfilePage = () => {
 
         {/* Split Hero with Car Showcase */}
         <section
-          className="pit-panel rounded-xs border-l-2 p-6 sm:p-8 relative overflow-hidden"
+          className="pit-panel rounded-xs border-l-2 p-4 sm:p-6 md:p-8 relative overflow-hidden"
           style={{ borderLeftColor: teamColor }}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
             <div className="lg:col-span-6 space-y-4">
               <div className="flex items-center gap-4">
                 {teamLogo && (
@@ -188,7 +189,7 @@ const TeamProfilePage = () => {
                 <span className="pit-kicker text-neutral-400">Constructor · {activeYear}</span>
               </div>
 
-              <h1 className="text-4xl sm:text-6xl font-black italic font-display tracking-tight text-chalk pr-2">
+              <h1 className="text-3xl min-[400px]:text-4xl sm:text-6xl font-black italic font-display tracking-tight text-chalk pr-2 wrap-break-word">
                 {profile.name}
               </h1>
 
@@ -220,8 +221,8 @@ const TeamProfilePage = () => {
         {/* Key Stats Strip */}
         <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
           {stats.map((stat, i) => {
-            const cellClass = `group relative bg-[#0b0d10] px-4 py-3.5 w-full text-left transition-colors ${
-              stat.onOpen ? 'hover:bg-[#13161b] cursor-pointer' : ''
+            const cellClass = `group relative bg-[#0b0d10] px-3.5 sm:px-4 py-3.5 w-full text-left transition-colors ${
+              stat.onOpen ? 'hover:bg-[#13161b] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500' : ''
             }`;
             const cellBody = (
               <>
@@ -260,10 +261,10 @@ const TeamProfilePage = () => {
 
         {/* Driver Lineup & Points Contribution with Headshot Cutouts */}
         {profile.drivers && profile.drivers.length > 0 && (
-          <section className="pit-panel rounded-xs p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-5">
+          <section className="pit-panel rounded-xs p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
               <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
-                <Users className="text-red-500" size={20} aria-hidden="true" />
+                <Users className="text-red-500 shrink-0" size={20} aria-hidden="true" />
                 Driver Lineup &amp; Points Contribution
               </h2>
               <span className="text-xs text-neutral-400 font-mono">
@@ -273,7 +274,7 @@ const TeamProfilePage = () => {
 
             {profile.drivers.length === 2 && (
               <div className="mb-5">
-                <div className="flex justify-between items-center text-xs font-mono text-neutral-300 mb-2 tabular-nums">
+                <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-xs font-mono text-neutral-300 mb-2 tabular-nums">
                   <span>
                     {profile.drivers[0].name} ({profile.drivers[0].points_share}%)
                   </span>
@@ -311,7 +312,7 @@ const TeamProfilePage = () => {
                     to={`/driver/${encodeURIComponent(drSlug)}`}
                     viewTransition
                     onMouseEnter={() => preloadRouteChunk(`/driver/${encodeURIComponent(drSlug)}`)}
-                    className="group relative bg-[#08090b] hover:bg-[#13161b] border border-white/10 hover:border-white/25 border-l-2 rounded-xs px-4 sm:px-5 pt-4 pb-0 transition-colors flex items-stretch justify-between gap-4 overflow-hidden h-full"
+                    className="group relative bg-[#08090b] hover:bg-[#13161b] border border-white/10 hover:border-white/25 border-l-2 rounded-xs px-3.5 sm:px-5 pt-4 pb-0 transition-colors flex items-stretch justify-between gap-3 sm:gap-4 overflow-hidden h-full"
                     style={{ borderLeftColor: drColor }}
                   >
                     <div className="pb-4 flex flex-col justify-between min-w-0 flex-1 relative z-10">
@@ -356,7 +357,7 @@ const TeamProfilePage = () => {
                       </div>
                     </div>
 
-                    <div className="w-24 sm:w-28 h-24 sm:h-28 shrink-0 self-end flex items-end justify-end">
+                    <div className="w-20 h-20 min-[400px]:w-24 min-[400px]:h-24 sm:w-28 sm:h-28 shrink-0 self-end flex items-end justify-end">
                       <DriverPortrait
                         codeOrName={codeOrName}
                         name={dr.name}
@@ -375,10 +376,10 @@ const TeamProfilePage = () => {
         )}
 
         {/* Team Points Progression Chart */}
-        <section className="pit-panel rounded-xs p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-5">
+        <section className="pit-panel rounded-xs p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
             <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2.5 text-chalk">
-              <TrendingUp className="text-amber-400" size={20} aria-hidden="true" />
+              <TrendingUp className="text-amber-400 shrink-0" size={20} aria-hidden="true" />
               Constructors Points Progression
             </h2>
             <span className="text-xs text-neutral-400 font-mono">Cumulative PTS by Round</span>
@@ -428,9 +429,9 @@ const TeamProfilePage = () => {
 
         {/* Round by Round Results Table */}
         <section className="pit-panel rounded-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2 text-chalk">
-              <Flag size={18} className="text-red-500" aria-hidden="true" />
+              <Flag size={18} className="text-red-500 shrink-0" aria-hidden="true" />
               Round-by-Round Team Performance
             </h2>
             <span className="text-xs text-neutral-400 font-mono tabular-nums">
@@ -440,12 +441,12 @@ const TeamProfilePage = () => {
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#08090b] text-neutral-400 text-[11px] font-mono font-black uppercase tracking-wider text-left border-b border-white/10">
+              <thead className="bg-[#08090b] text-neutral-400 text-[11px] font-mono font-black uppercase tracking-wider text-left border-b border-white/10 whitespace-nowrap">
                 <tr>
-                  <th className="py-3 px-4 w-16 text-center">Rnd</th>
-                  <th className="py-3 px-4">Grand Prix</th>
-                  <th className="py-3 px-4 text-right">Points Scored</th>
-                  <th className="py-3 px-4 text-right">Cumulative Total</th>
+                  <th className="py-3 px-3 sm:px-4 w-14 sm:w-16 text-center">Rnd</th>
+                  <th className="py-3 px-3 sm:px-4">Grand Prix</th>
+                  <th className="py-3 px-3 sm:px-4 text-right">Points Scored</th>
+                  <th className="py-3 px-3 sm:px-4 text-right">Cumulative Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.07]">
@@ -457,10 +458,10 @@ const TeamProfilePage = () => {
                     });
                     return (
                       <tr key={row.round} className="hover:bg-[#13161b] transition-colors">
-                        <td className="py-2.5 px-4 text-center font-mono font-bold text-neutral-400 tabular-nums">
+                        <td className="py-2.5 px-3 sm:px-4 text-center font-mono font-bold text-neutral-400 tabular-nums whitespace-nowrap">
                           {row.round}
                         </td>
-                        <td className="py-2.5 px-4 font-bold text-chalk">
+                        <td className="py-2.5 px-3 sm:px-4 font-bold text-chalk whitespace-nowrap">
                           <Link
                             to={`/race/${activeYear}/${row.round}`}
                             className="inline-flex items-center gap-2.5 hover:text-red-400 transition-colors"
@@ -475,10 +476,10 @@ const TeamProfilePage = () => {
                           </Link>
                           <div className="text-xs text-neutral-400 font-normal mt-0.5">{row.location}</div>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-chalk tabular-nums">
+                        <td className="py-2.5 px-3 sm:px-4 text-right font-mono font-bold text-chalk tabular-nums whitespace-nowrap">
                           {row.points > 0 ? `+${formatPoints(row.points)}` : '0'}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-neutral-300 tabular-nums">
+                        <td className="py-2.5 px-3 sm:px-4 text-right font-mono font-bold text-neutral-300 tabular-nums whitespace-nowrap">
                           {formatPoints(row.cumulative_points)}
                         </td>
                       </tr>

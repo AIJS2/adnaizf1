@@ -7,16 +7,9 @@ import type { Race } from '../types/f1';
 
 import ErrorState from '../components/layout/ErrorState';
 import { Link } from 'react-router-dom';
-import {
-  Calendar,
-  ChevronRight,
-  Flag,
-  Gauge,
-  Activity,
-  Calculator,
-  Crown,
-  FlagTriangleRight,
-} from 'lucide-react';
+import { ChevronRight, FlagTriangleRight } from 'lucide-react';
+import { BroadcastTab } from '../components/ui/Broadcast';
+import { getDriverPortraitUrl, getTeamColor } from '../data/teamData';
 import { getCountryCode, getTrackMap } from '../data/trackData';
 import { getCircuitSpec } from '../data/circuitSpecs';
 import { CountryFlag } from '../components/ui/CountryFlag';
@@ -104,6 +97,7 @@ function DashboardPage() {
       <div className="bg-neutral-950 min-h-screen text-white font-sans">
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 space-y-5">
           <div className="space-y-5" role="status" aria-label="Loading dashboard telemetry">
+            <span className="sr-only">Loading dashboard telemetry...</span>
             <div className="h-14 pit-panel pit-shimmer rounded-xs w-full" />
             <div className="h-[360px] pit-panel pit-shimmer rounded-xs w-full" />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -145,9 +139,11 @@ function DashboardPage() {
     dashboardData?.next_race_event,
   );
 
+  // Once every round is run there is no "next" race: feature the finale.
+  const seasonComplete = !nextEvent && Boolean(lastRace);
   const heroRaceName = nextEvent
     ? (nextEvent.name || '').split(' - ')[0] || 'Grand Prix'
-    : 'Grand Prix';
+    : lastRace?.name || 'Grand Prix';
   const targetCountdownDate = countdownTarget(nextEvent?.date);
   const heroPhase = nextEvent?.phase ?? 'future';
   const trackMapImg = getTrackMap(
@@ -158,11 +154,13 @@ function DashboardPage() {
     upcomingRace ?? (nextEvent ? { ...nextEvent, location: nextEvent.location } : { name: heroRaceName }),
   );
 
-  const circuitLookup = {
-    round: nextEvent?.round ?? (typeof upcomingRace?.round === 'number' ? upcomingRace.round : Number(upcomingRace?.round)),
-    name: nextEvent?.name ?? upcomingRace?.name ?? heroRaceName,
-    location: nextEvent?.location ?? upcomingRace?.location,
-  };
+  const circuitLookup = seasonComplete && lastRace
+    ? { round: Number(lastRace.round), name: lastRace.name, location: lastRace.location }
+    : {
+        round: nextEvent?.round ?? (typeof upcomingRace?.round === 'number' ? upcomingRace.round : Number(upcomingRace?.round)),
+        name: nextEvent?.name ?? upcomingRace?.name ?? heroRaceName,
+        location: nextEvent?.location ?? upcomingRace?.location,
+      };
 
   const hasVectorGeom = Boolean(getCircuitGeometry(circuitLookup));
 
@@ -237,12 +235,19 @@ function DashboardPage() {
 
   const maxTeamPoints = safeMax(sortedTeamStandings.map((t) => toNumber(t.points)), 1);
 
+  // After the finale everyone but the champion is "out"; the badge is noise then.
   const eliminatedDriverNames = new Set(
-    wdcCalc.entries.filter((e) => e.isEliminated).map((e) => e.entry.name),
+    seasonComplete ? [] : wdcCalc.entries.filter((e) => e.isEliminated).map((e) => e.entry.name),
   );
   const eliminatedTeamNames = new Set(
-    wccCalc.entries.filter((e) => e.isEliminated).map((e) => e.entry.name),
+    seasonComplete ? [] : wccCalc.entries.filter((e) => e.isEliminated).map((e) => e.entry.name),
   );
+
+  const spotlight = sortedDriverStandings[0] ?? null;
+  const spotlightIsChampion = Boolean(spotlight) && (seasonComplete || wdcCalc.isClinched);
+  const spotlightColor = spotlight ? getTeamColor(spotlight.team) : '#e10600';
+  const spotlightPortrait = spotlight ? getDriverPortraitUrl(spotlight.name, 'front') : null;
+  const secondPoints = sortedDriverStandings[1] ? roundPoints(sortedDriverStandings[1].points) : null;
 
   const completedRoundsCount =
     wdcCalc.completedRaces > 0
@@ -303,251 +308,320 @@ function DashboardPage() {
     return merged.slice(start, start + SCHEDULE_WINDOW_SIZE);
   })();
 
+  // One segment per round: finished / next / still to run, with the round's
+  // name and winner for the tooltip and sprint weekends flagged.
+  const winnerByRound = new Map(
+    raceAnalytics.map((r) => [Number(r.round), r.winner && r.winner !== 'Data not available' ? r.winner : null]),
+  );
+  const segmentCount = Math.max(totalSeasonRaces, completedRoundsCount, fullSeasonRaces.length);
+  const progressSegments = Array.from({ length: segmentCount }, (_, idx) => {
+    const round = idx + 1;
+    const race = fullSeasonRaces.find((r) => r.round === round);
+    const state = idx < completedRoundsCount ? 'done' : idx === completedRoundsCount ? 'next' : 'todo';
+    const winner = winnerByRound.get(round);
+    return {
+      round,
+      state,
+      latest: idx === completedRoundsCount - 1,
+      final: round === segmentCount,
+      sprint: Boolean(race?.is_sprint),
+      title: `R${round}${race?.name ? ` ${race.name}` : ''}${winner ? `: won by ${winner}` : ''}`,
+    };
+  });
+
+  const quickLinks = [
+    { to: '/live', label: 'Live timing' },
+    { to: '/stats', label: 'Standings' },
+    { to: '/simulator', label: 'Simulator' },
+    { to: '/races', label: 'Calendar' },
+  ];
+
   return (
-    <div className="bg-neutral-950 min-h-screen text-white font-sans selection:bg-red-600">
-      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 space-y-5 sm:space-y-6">
-        {/* 1. COMPACT PIT WALL STATUS BAR */}
+    <div className="dash-backdrop min-h-screen text-white font-sans selection:bg-red-600">
+      <div className="relative w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 space-y-5 sm:space-y-6">
+        {/* 1. SEASON HEADER: title, per-round progress and quick links */}
         <motion.section
           aria-label="Season Status Bar"
           initial="hidden"
           animate="visible"
           custom={0}
           variants={sectionVariants}
-          className="pit-panel rounded-xs px-4 sm:px-5 py-3 relative overflow-hidden"
+          className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between"
         >
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="inline-block w-1.5 h-5 bg-red-600 -skew-x-12" aria-hidden="true" />
-                <span className="text-sm sm:text-base font-black uppercase tracking-tight text-white font-display whitespace-nowrap">
-                  {activeSeasonYear} FIA F1 Season
-                </span>
-              </div>
-
-              <span className="hidden xl:inline-block h-4 w-px bg-white/10" aria-hidden="true" />
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-neutral-300 telemetry-readout">
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <Calendar size={13} className="text-neutral-400" aria-hidden="true" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-5">
+            <div className="shrink-0">
+              <BroadcastTab>{activeSeasonYear} FIA F1 Season</BroadcastTab>
+            </div>
+            <div className="min-w-0 flex-1 max-w-xl">
+              <div className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="text-neutral-400">
                   {completedRoundsCount > 0 ? (
                     <>
-                      <strong className="text-white font-black">{completedRoundsCount}</strong>
-                      <span className="text-neutral-400">/ {totalSeasonRaces} Rounds Completed</span>
+                      <strong className="font-black tabular-nums text-chalk">{completedRoundsCount}</strong>
+                      <span className="tabular-nums"> of {totalSeasonRaces} rounds run</span>
                     </>
                   ) : (
-                    <span className="text-neutral-400">Season Standby</span>
+                    'Season not started'
                   )}
                 </span>
-
                 {lastRace && (
-                  <>
-                    <span className="text-neutral-600" aria-hidden="true">·</span>
-                    <Link
-                      to={`/race/${activeSeasonYear}/${lastRace.round}`}
-                      className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white transition-colors whitespace-nowrap"
-                    >
-                      <span className="text-neutral-400 uppercase text-[10px] tracking-wider">Last GP:</span>
-                      <span className="font-bold text-white">{lastRace.winner || lastRace.name}</span>
-                      {lastRace.winner && (
-                        <span className="text-neutral-400 hidden 2xl:inline">({lastRace.name})</span>
-                      )}
-                    </Link>
-                  </>
+                  <Link
+                    to={`/race/${activeSeasonYear}/${lastRace.round}`}
+                    className="truncate text-neutral-400 hover:text-chalk transition-colors"
+                  >
+                    Last GP: <span className="font-bold text-chalk">{lastRace.winner || lastRace.name}</span>
+                  </Link>
                 )}
               </div>
+              <div className="season-progress mt-2" aria-hidden="true">
+                {progressSegments.map((seg) => (
+                  <span
+                    key={seg.round}
+                    title={seg.title}
+                    data-state={seg.state}
+                    data-latest={seg.latest || undefined}
+                    data-final={seg.final || undefined}
+                    data-sprint={seg.sprint || undefined}
+                  />
+                ))}
+              </div>
+              <div className="mt-1 flex justify-between text-[10px] font-semibold tabular-nums text-neutral-500" aria-hidden="true">
+                <span>R1</span>
+                <span>R{segmentCount}</span>
+              </div>
             </div>
-
-            <nav aria-label="Quick Actions" className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
-              <Link
-                to="/live"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-red-600/15 hover:bg-red-600/25 border border-red-500/35 text-[11px] font-mono font-bold uppercase tracking-wider text-red-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
-              >
-                <Activity size={13} className="text-red-400 shrink-0" aria-hidden="true" />
-                Live Timing
-              </Link>
-              <Link
-                to="/stats"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
-              >
-                <Crown size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
-                Standings
-              </Link>
-              <Link
-                to="/simulator"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
-              >
-                <Calculator size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
-                Simulator
-              </Link>
-              <Link
-                to="/races"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 whitespace-nowrap shrink-0 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
-              >
-                <Gauge size={13} className="text-neutral-400 shrink-0" aria-hidden="true" />
-                Calendar
-              </Link>
-            </nav>
           </div>
+
+          <nav aria-label="Quick Actions" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto shrink-0">
+            {quickLinks.map((l, idx) => (
+              <Link
+                key={l.to}
+                to={l.to}
+                className={`bc-button inline-flex min-h-11 sm:min-h-0 sm:h-9 items-center justify-center px-4 text-xs font-bold transition-colors focus-visible:outline-hidden ${
+                  idx === 0
+                    ? 'bg-red-600 text-white hover:bg-red-500'
+                    : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700 hover:text-white'
+                }`}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
         </motion.section>
 
-        {/* 2. FULL-WIDTH NEXT GRAND PRIX HERO & CIRCUIT HUB */}
+        {/* 2. HERO: featured Grand Prix, championship spotlight and circuit */}
         <motion.section
-          aria-label="Next Grand Prix Command Center"
+          aria-label={seasonComplete ? 'Season finale' : 'Next Grand Prix Command Center'}
           initial="hidden"
           animate="visible"
           custom={1}
           variants={sectionVariants}
-          className="relative rounded-xs pit-panel border-l-2 border-l-red-600 p-5 sm:p-6 md:p-7 overflow-hidden"
+          className="bc-shadow"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-stretch relative z-10">
-            {/* Left 6 Columns: Event Identity & Countdown */}
-            <div className="lg:col-span-6 flex flex-col justify-between space-y-5">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span className="bg-red-600/15 text-red-400 border border-red-500/35 text-[11px] font-mono font-black uppercase tracking-wider px-2.5 py-1 rounded-xs inline-flex items-center gap-1.5">
-                    <Flag size={11} aria-hidden="true" />
-                    {nextEvent?.round ? `Round ${nextEvent.round} · Next Grand Prix` : 'Next Grand Prix'}
-                  </span>
+          <div className="bc-frame">
+            <div className="bc-panel p-4 sm:p-6 md:p-7">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-stretch">
+                {/* Left: event identity, countdown and championship spotlight */}
+                <div className="lg:col-span-7 flex flex-col gap-6">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2.5 mb-4">
+                      <BroadcastTab tone={seasonComplete ? 'dark' : 'red'}>
+                        {seasonComplete
+                          ? `Round ${lastRace?.round} · Season finale`
+                          : nextEvent?.round
+                            ? `Round ${nextEvent.round} · Next Grand Prix`
+                            : 'Next Grand Prix'}
+                      </BroadcastTab>
 
-                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xs bg-[#08090b] border border-white/10 text-neutral-200 text-xs font-bold">
-                    {countryCode && <CountryFlag code={countryCode} alt="" className="w-4 h-auto rounded-xs" />}
-                    <span>{nextEvent?.location || circuitSpec.circuitName}</span>
-                  </div>
-
-                  {heroPhase === 'race_day' && (
-                    <span className="bg-amber-500/15 text-amber-300 border border-amber-500/45 text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-xs inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
-                      Race Day · Today
-                    </span>
-                  )}
-                  {heroPhase === 'live' && (
-                    <span className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/45 text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-xs inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                      Live On Track
-                    </span>
-                  )}
-                </div>
-
-                <h1 className="text-3xl sm:text-5xl xl:text-[54px] font-black italic uppercase tracking-tight text-white leading-[0.98]">
-                  {heroRaceName}
-                </h1>
-
-                <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-neutral-300 font-medium">
-                  <span className="font-bold text-white">{circuitSpec.circuitName}</span>
-                  <span className="text-neutral-600 hidden sm:inline" aria-hidden="true">·</span>
-                  <span className="text-neutral-400 font-mono">{circuitSpec.laps} Laps ({circuitSpec.raceDistance})</span>
-                  {nextSessionLabel && (
-                    <>
-                      <span className="text-neutral-600 hidden sm:inline" aria-hidden="true">·</span>
-                      <span className="text-neutral-400">
-                        Session: <strong className="text-neutral-200 font-semibold">{nextSessionLabel}</strong>
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-300">
+                        {countryCode && <CountryFlag code={countryCode} alt="" className="w-5 h-auto rounded-xs" />}
+                        <span>{(seasonComplete ? lastRace?.location : nextEvent?.location) || circuitSpec.circuitName}</span>
                       </span>
-                    </>
+
+                      {!seasonComplete && heroPhase === 'race_day' && (
+                        <span className="bg-amber-500/15 text-amber-300 border border-amber-500/45 text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-xs inline-flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+                          Race Day · Today
+                        </span>
+                      )}
+                      {!seasonComplete && heroPhase === 'live' && (
+                        <span className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/45 text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-xs inline-flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                          Live On Track
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-stretch gap-4">
+                      <span aria-hidden="true" className="ml-1 w-1.5 shrink-0 -skew-x-12 bg-red-600" />
+                      <h1 className="text-3xl sm:text-5xl xl:text-[56px] font-black italic uppercase tracking-tight text-white leading-[0.96]">
+                        {heroRaceName}
+                      </h1>
+                    </div>
+
+                    <p className="mt-3 text-sm text-neutral-400">
+                      <span className="font-bold text-chalk">{circuitSpec.circuitName}</span>
+                      <span className="tabular-nums">, {circuitSpec.laps} laps ({circuitSpec.raceDistance})</span>
+                      {!seasonComplete && nextSessionLabel && (
+                        <span>
+                          . Next session: <strong className="font-semibold text-neutral-200">{nextSessionLabel}</strong>
+                        </span>
+                      )}
+                      {seasonComplete && lastRace?.winner && (
+                        <span>
+                          . Won by <strong className="font-semibold text-neutral-200">{lastRace.winner}</strong>
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  {!seasonComplete && targetCountdownDate && (
+                    <div>
+                      <p className="text-xs font-semibold text-neutral-400 mb-2">Countdown to lights out</p>
+                      <HeroCountdown targetDate={targetCountdownDate} phase={heroPhase} />
+                    </div>
                   )}
-                </div>
-              </div>
 
-              {targetCountdownDate && (
-                <div>
-                  <div className="text-[10px] font-mono font-black uppercase tracking-[0.2em] text-neutral-400 mb-2 flex items-center gap-1.5">
-                    <Activity size={12} className="text-red-500" aria-hidden="true" />
-                    <span>Countdown To Lights Out</span>
+                  {spotlight && (
+                    <Link
+                      to={`/driver/${spotlight.name.toLowerCase().replace(/\s+/g, '_')}`}
+                      className="group relative grid grid-cols-[88px_minmax(0,1fr)] min-[420px]:grid-cols-[112px_minmax(0,1fr)] sm:grid-cols-[136px_minmax(0,1fr)] overflow-hidden border-t border-white/10 pt-5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="portrait-fade relative h-32 min-[420px]:h-36 sm:h-40 overflow-hidden"
+                        style={{
+                          background: `linear-gradient(180deg, ${spotlightColor}66 0%, ${spotlightColor}14 70%, transparent 100%)`,
+                        }}
+                      >
+                        {spotlightPortrait && (
+                          <img
+                            src={spotlightPortrait}
+                            alt=""
+                            loading="lazy"
+                            className="absolute left-1/2 top-2 w-[82%] -translate-x-1/2"
+                          />
+                        )}
+                      </span>
+                      <div className="min-w-0 pl-3 sm:pl-5 flex flex-col justify-center">
+                        <span className="text-xs font-semibold text-neutral-400">
+                          {spotlightIsChampion ? `${activeSeasonYear} World Champion` : 'Championship leader'}
+                        </span>
+                        <span className="mt-0.5 text-lg min-[400px]:text-xl leading-tight sm:text-3xl font-black italic uppercase tracking-tight text-chalk group-hover:text-red-400 transition-colors wrap-break-word">
+                          {spotlight.name}
+                        </span>
+                        <span className="flex items-center gap-2 text-xs sm:text-sm text-neutral-400">
+                          <span aria-hidden="true" className="h-3 w-1 shrink-0 -skew-x-12" style={{ backgroundColor: spotlightColor }} />
+                          <span className="truncate">{spotlight.team}</span>
+                        </span>
+                        <dl className="mt-3 grid max-w-sm grid-cols-3 divide-x divide-white/10 border-y border-white/10">
+                          <div className="px-2 sm:px-3 py-2 first:pl-0">
+                            <dt className="text-[11px] text-neutral-500">Points</dt>
+                            <dd className="text-base sm:text-lg font-black tabular-nums text-chalk">{roundPoints(spotlight.points)}</dd>
+                          </div>
+                          <div className="px-2 sm:px-3 py-2">
+                            <dt className="text-[11px] text-neutral-500">Wins</dt>
+                            <dd className="text-base sm:text-lg font-black tabular-nums text-chalk">{spotlight.wins ?? 0}</dd>
+                          </div>
+                          <div className="px-2 sm:px-3 py-2">
+                            <dt className="text-[11px] text-neutral-500">Margin</dt>
+                            <dd className="text-base sm:text-lg font-black tabular-nums text-chalk">
+                              {secondPoints !== null ? `+${roundPoints(roundPoints(spotlight.points) - secondPoints)}` : '-'}
+                            </dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </Link>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
+                    <Link
+                      to={
+                        seasonComplete && lastRace
+                          ? `/race/${activeSeasonYear}/${lastRace.round}`
+                          : nextEvent?.round
+                            ? `/race/${activeSeasonYear}/${nextEvent.round}`
+                            : '/races'
+                      }
+                      className="bc-button inline-flex h-11 items-center justify-center px-4 sm:px-6 bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      {seasonComplete ? 'Finale results' : 'View race details'}
+                    </Link>
+                    <Link
+                      to="/races"
+                      className="bc-button inline-flex h-11 items-center justify-center px-4 sm:px-6 bg-neutral-800 hover:bg-neutral-700 text-chalk text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      Open telemetry
+                    </Link>
                   </div>
-                  <HeroCountdown targetDate={targetCountdownDate} phase={heroPhase} />
                 </div>
-              )}
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <Link
-                  to={nextEvent?.round ? `/race/${activeSeasonYear}/${nextEvent.round}` : '/races'}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xs font-black uppercase tracking-wider text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400"
-                >
-                  <Flag size={14} aria-hidden="true" />
-                  View Race Details
-                </Link>
-                <Link
-                  to="/races"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-white/10 hover:border-white/25 rounded-xs font-bold text-xs uppercase tracking-wider transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400"
-                >
-                  <Gauge size={14} className="text-neutral-400" aria-hidden="true" />
-                  Open Telemetry
-                </Link>
-              </div>
-            </div>
-
-            {/* Right 6 Columns: Expanded Circuit Telemetry Hub */}
-            <div className="lg:col-span-6 flex flex-col justify-between bg-[#08090b] border border-white/10 rounded-xs p-4 sm:p-5 relative overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
-                <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300">
-                  <Activity size={13} className="text-red-500 shrink-0" aria-hidden="true" />
-                  <span className="whitespace-nowrap">Circuit Map</span>
-                  <span className="hidden sm:inline text-neutral-500 truncate max-w-[200px]">
-                    · {circuitSpec.circuitName}
-                  </span>
-                </div>
-                {hasVectorGeom && (
-                  <div
-                    role="tablist"
-                    aria-label="Dashboard Circuit View Modes"
-                    className="inline-grid grid-cols-3 p-0.5 rounded-xs bg-neutral-900 border border-white/10 shrink-0"
-                  >
-                    {(['Turns', 'Sectors', 'Aero'] as const).map((mode) => {
-                      const isActive = dashTrackMode === mode;
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
-                          onClick={() => setDashTrackMode(mode)}
-                          className={`min-h-7 px-3 py-1 rounded-xs text-[10px] font-mono font-bold uppercase tracking-wider text-center whitespace-nowrap transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-red-600 text-white'
-                              : 'text-neutral-300 hover:text-white'
-                          }`}
-                        >
-                          {mode}
-                        </button>
-                      );
-                    })}
+                {/* Right: circuit map */}
+                <div className="lg:col-span-5 flex flex-col justify-between border border-white/10 bg-[#08090b]/80 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-semibold text-neutral-300">
+                      <span className="whitespace-nowrap">Circuit Map</span>
+                      <span className="truncate max-w-[190px] sm:max-w-[200px] text-xs sm:text-sm text-neutral-400">{circuitSpec.circuitName}</span>
+                    </div>
+                    {hasVectorGeom && (
+                      <div
+                        role="tablist"
+                        aria-label="Dashboard Circuit View Modes"
+                        className="grid sm:inline-grid w-full sm:w-auto grid-cols-3 gap-1 sm:gap-0.5 shrink-0"
+                      >
+                        {(['Turns', 'Sectors', 'Aero'] as const).map((mode) => {
+                          const isActive = dashTrackMode === mode;
+                          return (
+                            <button
+                              key={mode}
+                              type="button"
+                              role="tab"
+                              aria-selected={isActive}
+                              title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
+                              onClick={() => setDashTrackMode(mode)}
+                              className={`bc-button min-h-11 sm:min-h-8 px-3 sm:px-3.5 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                                isActive ? 'bg-red-600 text-white' : 'bg-neutral-850 text-neutral-300 hover:text-white'
+                              }`}
+                            >
+                              {mode}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div className="relative flex items-center justify-center py-2 my-auto min-h-[210px] sm:min-h-[250px] w-full">
-                <CircuitVectorView
-                  circuitLookup={circuitLookup}
-                  mode={dashTrackMode}
-                  tone="red"
-                  fallbackImg={trackMapImg}
-                  showCornerFunFact={false}
-                  interactiveCorners={false}
-                  className="w-full h-full min-h-[210px] sm:min-h-[250px] max-h-[280px]"
-                />
-              </div>
+                  <div className="relative flex items-center justify-center py-2 my-auto min-h-[230px] sm:min-h-[280px] w-full">
+                    <CircuitVectorView
+                      circuitLookup={circuitLookup}
+                      mode={dashTrackMode}
+                      tone="red"
+                      fallbackImg={trackMapImg}
+                      showCornerFunFact={false}
+                      interactiveCorners={false}
+                      className="w-full h-full min-h-[230px] sm:min-h-[280px] max-h-[320px]"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden mt-2">
-                <div className="bg-[#0b0d10] px-2.5 py-2 text-center">
-                  <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">LEN</span>
-                  <span className="font-mono font-black text-xs text-white mt-0.5 block whitespace-nowrap telemetry-readout">{circuitSpec.length}</span>
-                </div>
-                <div className="bg-[#0b0d10] px-2.5 py-2 text-center">
-                  <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">TURNS</span>
-                  <span className="font-mono font-black text-xs text-white mt-0.5 block whitespace-nowrap telemetry-readout">{circuitSpec.turns}</span>
-                </div>
-                <div className="bg-[#0b0d10] px-2.5 py-2 text-center">
-                  <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">LAPS</span>
-                  <span className="font-mono font-black text-xs text-white mt-0.5 block whitespace-nowrap telemetry-readout">{circuitSpec.laps}</span>
-                </div>
-                <div className="bg-[#0b0d10] px-2.5 py-2 text-center">
-                  <span className="block text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">LAP REC</span>
-                  <span
-                    className="font-mono font-black text-xs text-red-400 mt-0.5 block whitespace-nowrap telemetry-readout"
-                    title={circuitSpec.lapRecord || 'Official'}
-                  >
-                    {circuitSpec.lapRecord ? circuitSpec.lapRecord.split(' ')[0] : 'N/A'}
-                  </span>
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border border-white/10 mt-2">
+                    {[
+                      { label: 'Length', value: circuitSpec.length },
+                      { label: 'Turns', value: circuitSpec.turns },
+                      { label: 'Laps', value: circuitSpec.laps },
+                      {
+                        label: 'Lap record',
+                        value: circuitSpec.lapRecord ? circuitSpec.lapRecord.split(' ')[0] : 'N/A',
+                        accent: true,
+                      },
+                    ].map((stat) => (
+                      <div key={stat.label} className="bg-[#08090b] px-3 py-2.5 text-center">
+                        <dt className="text-[11px] text-neutral-500">{stat.label}</dt>
+                        <dd className={`text-sm font-black tabular-nums whitespace-nowrap ${stat.accent ? 'text-red-400' : 'text-chalk'}`}>
+                          {stat.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
               </div>
             </div>
@@ -574,7 +648,7 @@ function DashboardPage() {
           {/* Column 2: Constructors Championship Matrix (4 cols) */}
           <div
             aria-label="Top Constructors Championship"
-            className={`2xl:col-span-4 pit-panel rounded-xs p-5 sm:p-6 flex flex-col relative overflow-hidden ${sortedTeamStandings.length >= 4 ? '' : 'self-start'}`}
+            className={`2xl:col-span-4 bc-card p-4 sm:p-6 flex flex-col ${sortedTeamStandings.length >= 4 ? '' : 'self-start'}`}
           >
             <div className="flex items-center justify-between gap-3 mb-3 pb-3.5 border-b border-white/10">
               <div className="flex items-center gap-2.5">
@@ -590,7 +664,7 @@ function DashboardPage() {
               </div>
               <Link
                 to="/stats"
-                className="text-xs font-mono font-bold uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors inline-flex items-center group"
+                className="min-h-11 sm:min-h-0 text-xs font-mono font-bold uppercase tracking-wider text-red-400 hover:text-red-300 transition-colors inline-flex items-center group"
               >
                 Full Table <ChevronRight size={14} className="ml-0.5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
               </Link>
@@ -625,7 +699,7 @@ function DashboardPage() {
 
         {/* 4. EMPTY SEASON NOTICE */}
         {driverStandings.length === 0 && raceAnalytics.length === 0 && (
-          <section className="rounded-xs border border-white/10 bg-[#0b0d10] p-8 text-center">
+          <section className="bc-card p-8 text-center">
             <FlagTriangleRight className="mx-auto mb-3 text-neutral-600" size={34} aria-hidden="true" />
             <h3 className="text-lg font-black uppercase tracking-tight text-white">
               No live data available

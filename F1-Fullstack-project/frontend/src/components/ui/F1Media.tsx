@@ -14,6 +14,7 @@ interface DriverPortraitProps {
   variant?: 'cutout' | 'avatar';
   pose?: DriverPortraitPose;
   decorative?: boolean;
+  priority?: boolean;
   className?: string;
   imgClassName?: string;
 }
@@ -41,6 +42,7 @@ export function DriverPortrait({
   variant = 'cutout',
   pose,
   decorative = false,
+  priority = false,
   className = '',
   imgClassName = '',
 }: DriverPortraitProps) {
@@ -102,7 +104,10 @@ export function DriverPortrait({
       src={activeSrc}
       alt={altText}
       aria-hidden={decorative ? true : undefined}
-      loading="lazy"
+      width={variant === 'avatar' ? 96 : 320}
+      height={variant === 'avatar' ? 96 : 320}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
       decoding="async"
       onError={() => {
         if (srcStage === 0 && fallbackSrc && fallbackSrc !== primarySrc) {
@@ -150,6 +155,8 @@ export function TeamCarImage({
         <img
           src={logoSrc}
           alt={teamName ? `${teamName} logo` : ''}
+          width={96}
+          height={48}
           loading="lazy"
           decoding="async"
           className={`h-12 w-auto object-contain opacity-85 ${getTeamLogoToneClass(teamName)} ${imgClassName}`}
@@ -163,10 +170,12 @@ export function TeamCarImage({
       <img
         src={carSrc}
         alt={teamName ? `${teamName} F1 car` : 'F1 car'}
+        width={640}
+        height={200}
         loading="lazy"
         decoding="async"
         onError={() => setErroredSrc(carSrc)}
-        className={`w-full h-auto object-contain ${imgClassName}`}
+        className={`w-full h-auto aspect-[16/5] object-contain ${imgClassName}`}
       />
     </div>
   );

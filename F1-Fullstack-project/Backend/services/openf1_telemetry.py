@@ -26,7 +26,9 @@ another driver's data.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import threading
 import time
 from collections import defaultdict
@@ -37,6 +39,7 @@ import numpy as np
 
 import pandas as pd
 
+from config.cache import _CACHE_DIR, get_races_cache_filename
 from services import openf1_service
 from services.fastf1_safe import load_event_schedule
 from services.spline_smooth import apply_smoothed_position
@@ -52,13 +55,15 @@ _last_request_at = 0.0
 
 
 def _throttle() -> None:
-    """Keep consecutive OpenF1 calls below the 3 req/s limit."""
+    """Keep consecutive OpenF1 calls below the 3 req/s limit without sleeping under the lock."""
     global _last_request_at
     with _throttle_lock:
-        wait = _MIN_REQUEST_SPACING - (time.monotonic() - _last_request_at)
-        if wait > 0:
-            time.sleep(wait)
-        _last_request_at = time.monotonic()
+        now = time.monotonic()
+        target = max(now, _last_request_at + _MIN_REQUEST_SPACING)
+        _last_request_at = target
+        wait = target - now
+    if wait > 0:
+        time.sleep(wait)
 
 
 def _naive_utc(raw: Any) -> Optional[datetime]:
@@ -83,18 +88,89 @@ def _iso(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S.%f")
 
 
-def _circuit_for_round(year: int, round_number: int) -> Optional[str]:
+_CANONICAL_ROUND_LOCATIONS: dict[int, dict[int, str]] = {
+    2026: {
+        1: "Melbourne",
+        2: "Shanghai",
+        3: "Suzuka",
+        4: "Miami Gardens",
+        5: "Montréal",
+        6: "Monte Carlo",
+        7: "Barcelona",
+        8: "Spielberg",
+        9: "Silverstone",
+        10: "Spa-Francorchamps",
+        11: "Budapest",
+        12: "Zandvoort",
+        13: "Monza",
+        14: "Madrid",
+        15: "Baku",
+        16: "Sakhir",
+        17: "Marina Bay",
+        18: "Austin",
+        19: "Mexico City",
+        20: "São Paulo",
+        21: "Las Vegas",
+        22: "Lusail",
+        23: "Yas Marina",
+    },
+}
+
+
+def _circuit_from_races_cache(year: int, round_number: int) -> Optional[str]:
+    """Read round location from cached all_races_cache_{year}.json when schedule fails."""
+    cache_path = os.path.join(_CACHE_DIR, get_races_cache_filename(year))
+    if not os.path.exists(cache_path):
+        return None
+    try:
+        with open(cache_path, "r", encoding="utf-8") as handle:
+            raw = json.load(handle)
+    except Exception:  # noqa: BLE001
+        return None
+
+    if isinstance(raw, dict) and "_payload" in raw:
+        raw = raw["_payload"]
+    races = raw.get("races") if isinstance(raw, dict) else raw
+    if not isinstance(races, list):
+        return None
+
+    for race in races:
+        if not isinstance(race, dict):
+            continue
+        try:
+            if int(race.get("round", -1)) != int(round_number):
+                continue
+        except (TypeError, ValueError):
+            continue
+        for field in ("location", "circuit", "name", "race_name"):
+            val = str(race.get(field) or "").strip()
+            if val:
+                return val
+    return None
+
+
+def resolve_circuit_for_round(year: int, round_number: int) -> Optional[str]:
     """The schedule's circuit name, which disambiguates OpenF1's 'Race' sessions."""
     schedule = load_event_schedule(year)
-    if schedule is None or getattr(schedule, "empty", True):
-        return None
-    if "RoundNumber" not in schedule.columns:
-        return None
-    rows = schedule[schedule["RoundNumber"] == round_number]
-    if rows.empty:
-        return None
-    location = rows.iloc[0].get("Location")
-    return str(location) if pd.notna(location) else None
+    if (
+        schedule is not None
+        and not getattr(schedule, "empty", True)
+        and "RoundNumber" in schedule.columns
+    ):
+        rows = schedule[schedule["RoundNumber"] == round_number]
+        if not rows.empty:
+            location = rows.iloc[0].get("Location")
+            if pd.notna(location) and str(location).strip():
+                return str(location).strip()
+
+    cached_loc = _circuit_from_races_cache(year, round_number)
+    if cached_loc:
+        return cached_loc
+
+    return _CANONICAL_ROUND_LOCATIONS.get(int(year), {}).get(int(round_number))
+
+
+_circuit_for_round = resolve_circuit_for_round
 
 
 def _format_lap_time(seconds: float) -> str:
@@ -102,26 +178,107 @@ def _format_lap_time(seconds: float) -> str:
     return f"{int(minutes)}:{rest:06.3f}"
 
 
+def _positive_float(raw: Any) -> Optional[float]:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        val = float(raw)
+        if val > 0:
+            return val
+    return None
+
+
+def _lap_int(raw: Any) -> Optional[int]:
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 def _pick_lap(driver_laps: list[dict[str, Any]], lap: Optional[int]):
-    """The requested lap, or the fastest clean lap when none was requested."""
+    """The requested lap, or the fastest clean lap when none was requested.
+
+    For explicit manual laps (`lap is not None`), standing-start Lap 1 and
+    other untimed laps are matched even when `lap_duration` or `date_start`
+    is missing in OpenF1 `/v1/laps`; `_resolve_lap_window` derives the window.
+    """
+    if lap is not None:
+        matched = [
+            row for row in driver_laps if _lap_int(row.get("lap_number")) == int(lap)
+        ]
+        if not matched:
+            return None
+        for row in matched:
+            if _positive_float(row.get("lap_duration")) and row.get("date_start"):
+                return row
+        return matched[0]
+
     timed = [
         row
         for row in driver_laps
-        if isinstance(row.get("lap_duration"), (int, float))
-        and row.get("lap_duration")
-        and row.get("date_start")
+        if _positive_float(row.get("lap_duration")) and row.get("date_start")
     ]
     if not timed:
-        return None
-    if lap is not None:
-        for row in timed:
-            if row.get("lap_number") == lap:
-                return row
         return None
     # A pit-out lap is never the fastest, but exclude it explicitly so a
     # red-flagged session cannot pick one by accident.
     clean = [row for row in timed if not row.get("is_pit_out_lap")] or timed
     return min(clean, key=lambda row: float(row["lap_duration"]))
+
+
+def _resolve_lap_window(
+    target: dict[str, Any],
+    driver_laps: list[dict[str, Any]],
+) -> tuple[Optional[datetime], Optional[datetime], Optional[float]]:
+    """Resolve `(start, end, lap_duration)` for a lap row, handling untimed Lap 1."""
+    start = _naive_utc(target.get("date_start"))
+    lap_dur = _positive_float(target.get("lap_duration"))
+
+    sector_vals = [
+        val
+        for key in ("duration_sector_1", "duration_sector_2", "duration_sector_3")
+        if (val := _positive_float(target.get(key))) is not None
+    ]
+    full_sector_sum = sum(sector_vals) if len(sector_vals) == 3 else None
+    any_sector_sum = sum(sector_vals) if sector_vals else None
+
+    target_lap_no = _lap_int(target.get("lap_number"))
+    next_lap_start: Optional[datetime] = None
+    if target_lap_no is not None:
+        for row in driver_laps:
+            if _lap_int(row.get("lap_number")) == target_lap_no + 1:
+                candidate = _naive_utc(row.get("date_start"))
+                if candidate is not None:
+                    next_lap_start = candidate
+                    break
+
+    if start is not None:
+        if lap_dur is not None:
+            return start, start + timedelta(seconds=lap_dur), lap_dur
+        if next_lap_start is not None and next_lap_start > start:
+            derived = (next_lap_start - start).total_seconds()
+            if derived > 0:
+                return start, next_lap_start, derived
+        if any_sector_sum is not None:
+            return start, start + timedelta(seconds=any_sector_sum), any_sector_sum
+        return None, None, None
+
+    # Standing-start Lap 1 (or untimed lap) with missing date_start: anchor end
+    # on lap (N + 1)'s date_start and walk back by lap_duration / sectors / 95s.
+    if next_lap_start is not None:
+        fallback_dur = (
+            lap_dur
+            or full_sector_sum
+            or (any_sector_sum if any_sector_sum and any_sector_sum >= 45.0 else None)
+            or 95.0
+        )
+        return (
+            next_lap_start - timedelta(seconds=fallback_dur),
+            next_lap_start,
+            fallback_dur,
+        )
+
+    return None, None, None
 
 
 def _compound_for(
@@ -325,16 +482,16 @@ def collect(
             continue
 
         number = entry.get("driver_number")
-        target = _pick_lap(laps_by_driver.get(number, []), lap)
+        driver_laps = laps_by_driver.get(number, [])
+        target = _pick_lap(driver_laps, lap)
         if target is None:
             no_laps.add(drv)
             continue
 
-        start = _naive_utc(target.get("date_start"))
-        if start is None:
+        start, end, lap_dur = _resolve_lap_window(target, driver_laps)
+        if start is None or end is None or lap_dur is None:
             no_laps.add(drv)
             continue
-        end = start + timedelta(seconds=float(target["lap_duration"]))
 
         _throttle()
         car_rows = openf1_service.get_car_data(
@@ -363,7 +520,6 @@ def collect(
                 or []
             )
 
-        lap_dur = float(target["lap_duration"])
         frame = _frame_from_rows(
             car_rows,
             location_rows,

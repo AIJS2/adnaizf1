@@ -46,7 +46,7 @@ import {
   LIVE_TIMING_UNAVAILABLE_MESSAGE,
   REAL_DATA_ONLY_NOTE,
 } from '../utils/liveTimingCopy';
-import { getDriverColor } from '../data/teamData';
+import { getDriverColor, getDriverPortraitUrl } from '../data/teamData';
 import { getCircuitGeometry } from '../data/circuitPaths';
 import { Track3D } from '../components/ui/Track3D';
 import { LiveCircuitMap } from '../components/ui/LiveCircuitMap';
@@ -160,9 +160,22 @@ const LiveTimingPage: React.FC = () => {
     );
   }, [dashboardData]);
 
+  // After the finale there is no next round: preview the last one instead.
+  const lastFinishedRace = useMemo(() => {
+    const finished = (dashboardData?.race_analytics ?? []).filter((r) =>
+      ['finished', 'completed'].includes(String(r.status).trim().toLowerCase()),
+    );
+    return finished.length ? finished[finished.length - 1] : null;
+  }, [dashboardData]);
+
   const heroRaceName = nextEvent
     ? (nextEvent.name || '').split(' - ')[0] || 'Grand Prix'
     : null;
+  const previewLabel = nextEvent
+    ? `Next · ${heroRaceName ?? 'Grand Prix'}`
+    : lastFinishedRace
+      ? `Season finale · ${lastFinishedRace.name}`
+      : 'Next · Grand Prix';
   const heroSessionName = dashboardData?.next_race_event?.name
     ? dashboardData.next_race_event.name.split(' - ')[1] ?? null
     : null;
@@ -218,13 +231,21 @@ const LiveTimingPage: React.FC = () => {
             name: nextEvent.name,
             location: nextEvent.location,
           })
-        : null) ?? getCircuitGeometry({ round: 21 });
+        : lastFinishedRace
+          ? getCircuitGeometry({
+              round: lastFinishedRace.round,
+              name: lastFinishedRace.name,
+              location: lastFinishedRace.location,
+            })
+          : null) ?? getCircuitGeometry({ round: 21 });
     return geom ? buildPreviewCircuit(geom) : null;
-  }, [data.circuit, nextEvent]);
+  }, [data.circuit, nextEvent, lastFinishedRace]);
 
+  // The simulator models a São Paulo race (71 laps, ~1:12 laps), so it draws
+  // its own Interlagos layout instead of whatever round happens to be next.
   const simControls = useLiveTimingSimulation({
     enabled: sessionView === 'simulation',
-    circuit: previewCircuit,
+    circuit: null,
   });
 
   const hasEmbeddedPreviousLines = Boolean(
@@ -539,23 +560,23 @@ const LiveTimingPage: React.FC = () => {
 
   return (
     <div
-      className="bg-tarmac min-h-screen text-chalk font-sans selection:bg-red-600 w-full overflow-hidden"
+      className="dash-backdrop min-h-screen text-chalk font-sans selection:bg-red-600 w-full overflow-x-clip"
       style={{ overflowAnchor: 'none' }}
     >
-      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 xl:px-10 py-5 md:py-6 space-y-5">
+      <div className="relative w-full max-w-[1920px] mx-auto px-4 sm:px-6 xl:px-10 py-5 md:py-6 space-y-5">
         {/* DECK 1: STREAMLINED PIT WALL BROADCAST CONTROL RIBBON */}
-        <div className="pit-panel rounded-xs border-l-2 border-l-red-600 p-4 sm:p-5 relative overflow-hidden">
+        <div className="bc-card p-4 sm:p-5">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-black italic tracking-tight flex items-center gap-2.5 font-display uppercase">
-                <span className="h-6 w-1.5 -skew-x-12 bg-red-600 rounded-[1px]" aria-hidden="true" />
+              <h1 className="text-2xl sm:text-4xl 2xl:text-5xl font-black italic tracking-tight flex flex-wrap items-center gap-x-3 gap-y-1 font-display uppercase leading-none">
+                <span className="h-9 sm:h-11 w-2 sm:w-2.5 -skew-x-12 bg-red-600" aria-hidden="true" />
                 <span>Pit Wall</span>
-                <span className="text-neutral-300">Telemetry</span>
+                <span className="text-neutral-400">Telemetry</span>
               </h1>
 
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <div
-                  className={`inline-flex items-center gap-2 border text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded-xs ${
+                  className={`bc-chip inline-flex items-center gap-2 border text-[11px] font-bold italic uppercase tracking-wider px-4 py-1.5 ${
                     isViewingSimulation
                       ? 'bg-[#08090b] border-white/15 text-neutral-200'
                       : connectionStatus === 'connected'
@@ -602,48 +623,51 @@ const LiveTimingPage: React.FC = () => {
                 </div>
 
                 {sessionSubBadge && (
-                  <div className="inline-flex items-center gap-2 border border-white/10 bg-[#08090b] text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-200 px-2.5 py-1 rounded-xs">
+                  <div className="bc-chip inline-flex items-center gap-2 border border-white/10 bg-neutral-850 text-[11px] font-bold italic uppercase tracking-wider text-neutral-200 px-4 py-1.5">
                     {sessionSubBadge}
                   </div>
                 )}
 
                 {qualiPartLabel && (
-                  <div className="inline-flex items-center gap-1.5 border border-red-500/45 bg-red-600/15 text-[10px] font-mono font-black uppercase tracking-widest text-red-200 px-2 py-1 rounded-xs">
+                  <div className="bc-chip inline-flex items-center gap-1.5 border border-red-500/45 bg-red-600 text-[11px] font-black italic uppercase tracking-wider text-white px-4 py-1.5">
                     {qualiPartLabel}
                   </div>
                 )}
 
-                <div className="hidden 2xl:inline-flex items-center gap-3 text-[10px] font-mono font-bold bg-[#08090b] border border-white/10 rounded-xs px-2.5 py-1 uppercase tracking-wider text-neutral-400">
+                <div
+                  aria-label="Sector time color legend"
+                  className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold px-2.5 py-1 text-neutral-300 bg-[#08090b]/80 border border-white/10 rounded-xs"
+                >
                   <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-purple-400" aria-hidden="true" />
+                    <span className="w-2 h-2 rounded-full bg-purple-400 shrink-0" aria-hidden="true" />
                     Overall Best
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-green-400" aria-hidden="true" />
+                    <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" aria-hidden="true" />
                     Personal Best
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-yellow-400" aria-hidden="true" />
+                    <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0" aria-hidden="true" />
                     Completed
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div
                 role="group"
                 aria-label="Session feed mode"
-                className="inline-flex h-9 items-center bg-[#08090b] border border-white/15 rounded-xs p-0.5 shrink-0"
+                className="inline-flex flex-wrap items-center gap-1"
               >
                 <button
                   type="button"
                   aria-pressed={sessionView === 'latest'}
                   onClick={() => setSessionView('latest')}
-                  className={`h-full px-3 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`bc-button min-h-11 sm:min-h-9 px-3.5 sm:px-4 text-[11px] font-bold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     sessionView === 'latest'
-                      ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                      ? 'bg-red-600 text-white active:bg-red-700'
+                      : 'bg-neutral-850 text-neutral-300 hover:text-white hover:bg-neutral-800 active:bg-neutral-700'
                   }`}
                 >
                   <span
@@ -666,10 +690,10 @@ const LiveTimingPage: React.FC = () => {
                   type="button"
                   aria-pressed={sessionView === 'previous'}
                   onClick={() => setSessionView('previous')}
-                  className={`h-full px-3 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`bc-button min-h-11 sm:min-h-9 px-3.5 sm:px-4 text-[11px] font-bold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     sessionView === 'previous'
-                      ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                      ? 'bg-red-600 text-white active:bg-red-700'
+                      : 'bg-neutral-850 text-neutral-300 hover:text-white hover:bg-neutral-800 active:bg-neutral-700'
                   }`}
                 >
                   <Flag size={12} aria-hidden="true" />
@@ -680,10 +704,10 @@ const LiveTimingPage: React.FC = () => {
                   aria-pressed={sessionView === 'simulation'}
                   onClick={() => setSessionView('simulation')}
                   data-testid="toggle-simulation"
-                  className={`h-full px-3 text-[11px] font-mono font-bold uppercase tracking-wider rounded-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`bc-button min-h-11 sm:min-h-9 px-3.5 sm:px-4 text-[11px] font-bold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     sessionView === 'simulation'
-                      ? 'bg-red-600 text-white'
-                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                      ? 'bg-red-600 text-white active:bg-red-700'
+                      : 'bg-neutral-850 text-neutral-300 hover:text-white hover:bg-neutral-800 active:bg-neutral-700'
                   }`}
                 >
                   <Zap size={12} aria-hidden="true" />
@@ -696,7 +720,7 @@ const LiveTimingPage: React.FC = () => {
                 aria-expanded={showTrackDeck}
                 onClick={() => setShowTrackDeck((prev) => !prev)}
                 data-testid="toggle-track-deck"
-                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-xs border border-white/15 bg-[#08090b] px-3 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
+                className="bc-button inline-flex min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap items-center gap-2 bg-neutral-850 px-3.5 sm:px-4 text-[11px] font-bold text-neutral-200 transition-colors hover:bg-neutral-800 active:bg-neutral-700 hover:text-white cursor-pointer"
               >
                 <Compass size={14} className="text-neutral-300" aria-hidden="true" />
                 {showTrackDeck ? 'Hide Track & Weather' : 'Show Track & Weather'}
@@ -707,7 +731,7 @@ const LiveTimingPage: React.FC = () => {
                 viewTransition
                 onMouseEnter={() => preloadRouteChunk('/overlay/live')}
                 onClick={() => applyNavigationDirection(location.pathname, '/overlay/live')}
-                className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-xs border border-white/15 bg-[#08090b] px-3 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 transition-colors hover:border-red-500/50 hover:text-white"
+                className="bc-button inline-flex min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap items-center gap-2 bg-neutral-850 px-3.5 sm:px-4 text-[11px] font-bold text-neutral-200 transition-colors hover:bg-neutral-800 active:bg-neutral-700 hover:text-white cursor-pointer"
                 title="Open the transparent stream overlay"
               >
                 <MonitorPlay size={14} className="text-red-400" aria-hidden="true" /> Stream Overlay
@@ -716,11 +740,11 @@ const LiveTimingPage: React.FC = () => {
           </div>
 
           {!hasNoSessionData && (
-            <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden">
-              <div className="bg-[#08090b] px-3.5 py-2.5 flex items-center justify-between">
+            <div className="mt-5 grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2">
+              <div className="lt-stat lt-stat--red px-4 py-3 flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Session Clock</div>
-                  <div className="mt-0.5 text-base font-mono telemetry-readout">
+                  <div className="text-[11px] font-semibold text-neutral-400">Session Clock</div>
+                  <div className="mt-1 text-xl sm:text-2xl font-black tabular-nums telemetry-readout">
                     <SessionClockDisplay
                       clock={activeData.clock}
                       isFinished={isFinished}
@@ -731,18 +755,18 @@ const LiveTimingPage: React.FC = () => {
                 <Clock size={16} className="text-red-500 shrink-0" aria-hidden="true" />
               </div>
 
-              <div className="bg-[#08090b] px-3.5 py-2.5 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">
+              <div className="lt-stat lt-stat--neutral px-4 py-3 flex flex-col justify-between min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <span className="text-[11px] font-semibold text-neutral-400 whitespace-nowrap">
                     {isQualifyingSession ? 'Session Segment' : 'Race Distance'}
                   </span>
-                  <span className="text-chalk font-mono font-black text-xs tabular-nums telemetry-readout">
+                  <span className="text-chalk font-black italic text-xs sm:text-sm tabular-nums telemetry-readout whitespace-nowrap">
                     {isQualifyingSession
                       ? `${qualiPartLabel || 'Qualifying'} · ${activeDriverCount} Active${koDriverCount > 0 ? ` · ${koDriverCount} KO` : ''}`
                       : `Lap ${activeData.lap ?? '-'} / ${activeData.total_laps ?? '-'}`}
                   </span>
                 </div>
-                <div className="mt-2 h-1.5 w-full rounded-none bg-white/10 overflow-hidden">
+                <div className="lt-lapbar mt-2.5 h-2 w-full bg-white/10 overflow-hidden">
                   <div
                     className="h-full rounded-none bg-red-600 transition-[width] duration-300"
                     style={{
@@ -752,10 +776,10 @@ const LiveTimingPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-[#08090b] px-3.5 py-2.5 flex items-center justify-between">
+              <div className="lt-stat lt-stat--purple px-4 py-3 flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Fastest Lap</div>
-                  <div className="mt-0.5 text-sm font-mono font-black tabular-nums text-purple-300 telemetry-readout">
+                  <div className="text-[11px] font-semibold text-neutral-400">Fastest Lap</div>
+                  <div className="mt-1 text-sm sm:text-lg font-black italic tabular-nums text-purple-300 telemetry-readout whitespace-nowrap">
                     {fastestLapEntry ? `${fastestLapEntry.driver} · ${fastestLapEntry.lap}` : 'Awaiting lap'}
                   </div>
                 </div>
@@ -764,11 +788,11 @@ const LiveTimingPage: React.FC = () => {
 
               <div
                 data-testid="live-title-pulse"
-                className="bg-[#08090b] px-3.5 py-2.5 flex items-center justify-between"
+                className="lt-stat lt-stat--amber px-4 py-3 flex items-center justify-between"
               >
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-400">Title Pulse</div>
-                  <div className="mt-0.5 text-sm font-mono font-black text-chalk telemetry-readout truncate">
+                  <div className="text-[11px] font-semibold text-neutral-400">Title Pulse</div>
+                  <div className="mt-1 text-sm sm:text-lg font-black italic text-chalk telemetry-readout truncate">
                     {liveImpact.drivers[0]
                       ? `${liveImpact.drivers[0].code || liveImpact.drivers[0].name} · ${liveImpact.drivers[0].provisionalPoints} PTS${liveImpact.drivers[0].livePointsDelta > 0 ? ` (+${liveImpact.drivers[0].livePointsDelta})` : ''}`
                       : 'Standings synced'}
@@ -783,28 +807,28 @@ const LiveTimingPage: React.FC = () => {
         {/* DECK 2: COLLAPSIBLE TRACK RADAR, WEATHER STATION & RACE CONTROL COCKPIT */}
         {showTrackDeck && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-          <div className="xl:col-span-5 pit-panel rounded-xs p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="xl:col-span-5 bc-card p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3 w-full">
-              <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2">
+              <h3 className="lt-heading flex items-center gap-2">
                 <Activity size={14} className="text-red-500" aria-hidden="true" />
-                {!previewCircuit && trackCircuit
+                {(!previewCircuit || isViewingSimulation) && trackCircuit
                   ? `${trackCircuit.name.toUpperCase()} · TRACK MAP`
                   : 'TRACK MAP'}
               </h3>
               <div role="group" aria-label="Track map view options" className="flex flex-wrap items-center gap-1.5 ml-auto">
-                {previewCircuit && (
-                  <span className="shrink-0 rounded-xs border border-white/15 bg-neutral-900 px-2 py-1 text-[10px] font-mono font-bold tracking-widest text-neutral-300">
-                    NEXT ROUND
+                {previewCircuit && !isViewingSimulation && (
+                  <span className="bc-chip shrink-0 bg-neutral-800 px-3 py-1 text-[10px] font-bold italic tracking-wider text-neutral-200">
+                    {nextEvent ? 'NEXT ROUND' : 'LAST ROUND'}
                   </span>
                 )}
                 <button
                   type="button"
                   aria-pressed={topDownView}
                   onClick={() => setTopDownView((prev) => !prev)}
-                  className={`min-h-8 rounded-xs border px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                  className={`bc-button min-h-11 sm:min-h-8 px-3.5 text-[10px] font-bold transition cursor-pointer ${
                     topDownView
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
+                      ? 'bg-emerald-500/25 text-emerald-200 active:bg-emerald-500/35'
+                      : 'bg-neutral-850 text-neutral-300 hover:text-white active:bg-neutral-700'
                   }`}
                   title="Toggle flat top-down view vs 3D perspective"
                 >
@@ -814,10 +838,10 @@ const LiveTimingPage: React.FC = () => {
                   type="button"
                   aria-pressed={satelliteView}
                   onClick={() => setSatelliteView((prev) => !prev)}
-                  className={`min-h-8 rounded-xs border px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                  className={`bc-button min-h-11 sm:min-h-8 px-3.5 text-[10px] font-bold transition cursor-pointer ${
                     satelliteView
-                      ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
-                      : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
+                      ? 'bg-cyan-500/25 text-cyan-200 active:bg-cyan-500/35'
+                      : 'bg-neutral-850 text-neutral-300 hover:text-white active:bg-neutral-700'
                   }`}
                   title="Toggle aerial satellite imagery backdrop"
                 >
@@ -828,10 +852,10 @@ const LiveTimingPage: React.FC = () => {
                   aria-pressed={showMapCorners}
                   data-testid="toggle-map-corners"
                   onClick={() => setShowMapCorners((prev) => !prev)}
-                  className={`min-h-8 inline-flex items-center gap-1.5 rounded-xs border px-2.5 py-1 text-[10px] font-mono font-black uppercase tracking-widest transition cursor-pointer ${
+                  className={`bc-button min-h-11 sm:min-h-8 inline-flex items-center gap-1.5 px-3.5 text-[10px] font-bold transition cursor-pointer ${
                     showMapCorners
-                      ? 'border-red-500/40 bg-red-600/15 text-red-300'
-                      : 'border-white/10 bg-white/5 text-neutral-300 hover:border-white/25 hover:text-white'
+                      ? 'bg-red-600 text-white active:bg-red-700'
+                      : 'bg-neutral-850 text-neutral-300 hover:text-white active:bg-neutral-700'
                   }`}
                   title={showMapCorners ? 'Hide corner numbers' : 'Show corner numbers'}
                 >
@@ -846,7 +870,7 @@ const LiveTimingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="relative w-full h-[240px] sm:h-[260px] bg-[#08090b] rounded-xs border border-white/10 flex items-center justify-center overflow-hidden">
+            <div className="lt-map relative w-full h-[260px] sm:h-[300px] border border-white/[0.07] flex items-center justify-center overflow-hidden">
               {trackCircuit ? (
                 <Track3D
                   className="w-full h-full p-1"
@@ -893,7 +917,7 @@ const LiveTimingPage: React.FC = () => {
               {previewCircuit && !isViewingSimulation && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-3 pb-2 pt-6">
                   <p className="truncate text-center text-[9px] font-mono font-bold uppercase tracking-[0.2em] text-neutral-200">
-                    Next · {heroRaceName ?? 'Grand Prix'}
+                    {previewLabel}
                   </p>
                 </div>
               )}
@@ -936,13 +960,13 @@ const LiveTimingPage: React.FC = () => {
           </div>
 
           <div className="xl:col-span-4 flex flex-col gap-4">
-            <div className="pit-panel rounded-xs p-4 relative overflow-hidden">
+            <div className="bc-card p-4 relative overflow-hidden">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2 shrink-0">
+                <h3 className="lt-heading flex items-center gap-2 shrink-0">
                   <Flag size={14} className="text-red-500" aria-hidden="true" /> Track Status
                 </h3>
                 <div
-                  className={`flex-1 py-2 px-3 rounded-xs font-mono font-black text-center tracking-widest border ${trackStatusClass}`}
+                  className={`lt-flag flex-1 py-3 px-5 font-black italic text-center tracking-wider border ${trackStatusClass}`}
                 >
                   {isFinished
                     ? 'CHEQUERED FLAG (SESSION ENDED)'
@@ -955,34 +979,34 @@ const LiveTimingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pit-panel rounded-xs p-4 sm:p-5 relative overflow-hidden flex-1 flex flex-col justify-between">
-              <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2 mb-3">
+            <div className="bc-card p-4 sm:p-5 relative overflow-hidden flex-1 flex flex-col justify-between">
+              <h3 className="lt-heading flex items-center gap-2 mb-3">
                 <CloudRain size={14} className="text-neutral-300" aria-hidden="true" /> Weather &amp; Surface
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-white/10 border border-white/10 rounded-xs overflow-hidden my-auto">
-                <div className="bg-[#08090b] p-2.5">
-                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Air Temp</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-white/[0.07] border border-white/[0.07] overflow-hidden my-auto">
+                <div className="bg-[#0d1014] p-3">
+                  <div className="text-[11px] text-neutral-500 mb-1 font-semibold">Air Temp</div>
                   <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums text-chalk telemetry-readout">
                     <Thermometer size={13} className="text-red-400 shrink-0" aria-hidden="true" />
                     {activeData.weather.air}
                   </div>
                 </div>
-                <div className="bg-[#08090b] p-2.5">
-                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Track Temp</div>
+                <div className="bg-[#0d1014] p-3">
+                  <div className="text-[11px] text-neutral-500 mb-1 font-semibold">Track Temp</div>
                   <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums text-chalk telemetry-readout">
                     <Thermometer size={13} className="text-amber-400 shrink-0" aria-hidden="true" />
                     {activeData.weather.track}
                   </div>
                 </div>
-                <div className="bg-[#08090b] p-2.5">
-                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Humidity</div>
+                <div className="bg-[#0d1014] p-3">
+                  <div className="text-[11px] text-neutral-500 mb-1 font-semibold">Humidity</div>
                   <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums text-chalk telemetry-readout">
                     <Wind size={13} className="text-sky-400 shrink-0" aria-hidden="true" />
                     {activeData.weather.humidity}
                   </div>
                 </div>
-                <div className="bg-[#08090b] p-2.5">
-                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Rainfall</div>
+                <div className="bg-[#0d1014] p-3">
+                  <div className="text-[11px] text-neutral-500 mb-1 font-semibold">Rainfall</div>
                   <div className="font-mono font-black flex items-center gap-1.5 text-sm tabular-nums telemetry-readout">
                     <CloudRain size={13} className="text-cyan-400 shrink-0" aria-hidden="true" />
                     <span
@@ -998,8 +1022,8 @@ const LiveTimingPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <div className="bg-[#08090b] p-2.5">
-                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Wind</div>
+                <div className="bg-[#0d1014] p-3">
+                  <div className="text-[11px] text-neutral-500 mb-1 font-semibold">Wind</div>
                   <div className="font-mono font-black flex items-center gap-1.5 text-xs tabular-nums text-chalk telemetry-readout">
                     <Compass size={13} className="text-emerald-400 shrink-0" aria-hidden="true" />
                     <span className="truncate">
@@ -1013,8 +1037,8 @@ const LiveTimingPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <div className="bg-[#08090b] p-2.5">
-                  <div className="text-[9px] font-mono text-neutral-400 mb-1 font-bold tracking-wider uppercase">Pressure</div>
+                <div className="bg-[#0d1014] p-3">
+                  <div className="text-[11px] text-neutral-500 mb-1 font-semibold">Pressure</div>
                   <div className="font-mono font-black flex items-center gap-1.5 text-xs tabular-nums text-chalk telemetry-readout">
                     <Gauge size={13} className="text-purple-400 shrink-0" aria-hidden="true" />
                     <span>{activeData.weather.pressure ?? '--'}</span>
@@ -1024,11 +1048,11 @@ const LiveTimingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="xl:col-span-3 pit-panel rounded-xs p-4 sm:p-5 flex flex-col min-h-[260px] relative overflow-hidden">
-            <h3 className="text-[11px] font-mono text-neutral-200 uppercase font-black tracking-widest flex items-center gap-2 mb-3">
+          <div className="xl:col-span-3 bc-card p-4 sm:p-5 flex flex-col min-h-[260px] relative overflow-hidden">
+            <h3 className="lt-heading flex items-center gap-2 mb-3">
               <Radio size={14} className="text-red-500" aria-hidden="true" /> Race Control Log
             </h3>
-            <div className="flex-1 overflow-y-auto pr-1 text-xs max-h-[260px] border-t border-white/10">
+            <div className="flex-1 overflow-y-auto pr-1 text-xs max-h-[300px] border-t border-white/10 pt-1">
               {isUnavailable ? (
                 <div className="text-neutral-400 font-semibold flex items-center justify-center h-full text-center px-4 leading-relaxed">
                   Live race control is unavailable: real-time messages require a paid data feed
@@ -1039,7 +1063,9 @@ const LiveTimingPage: React.FC = () => {
                   {activeData.messages.map((m, idx) => (
                     <div
                       key={`${m.time}-${idx}`}
-                      className="flex items-start gap-2.5 py-2 px-1.5 hover:bg-white/[0.02] transition-colors"
+                      className={`flex items-start gap-2.5 py-2 pl-2.5 pr-1.5 border-l-2 hover:bg-white/[0.02] transition-colors ${
+                        m.type === 'pit' ? 'border-l-sky-400' : m.type === 'flag' ? 'border-l-amber-400' : 'border-l-white/15'
+                      }`}
                     >
                       <span className="text-[10px] font-mono text-neutral-400 font-bold tabular-nums shrink-0 mt-0.5 telemetry-readout">
                         {formatRcTimestamp(m.time)}
@@ -1071,9 +1097,9 @@ const LiveTimingPage: React.FC = () => {
         {/* DECK 3: FIA TIMING TOWER (8 COLS) + CHAMPIONSHIP LIVE IMPACT, STINT STRATEGY & TEAM RADIO (4 COLS) */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* Main Timing Table (Left 8 cols) */}
-          <div className="xl:col-span-8 pit-panel rounded-xs overflow-hidden flex flex-col relative min-w-0">
+          <div className="xl:col-span-8 bc-card overflow-hidden flex flex-col relative min-w-0">
             {isViewingPrevious && (
-              <div className="bg-[#08090b] border-b border-white/10 px-4 py-2.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300 flex flex-wrap items-center justify-between gap-3 z-20">
+              <div className="bg-[#0e1115] border-b border-white/10 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-neutral-300 flex flex-wrap items-center justify-between gap-3 z-20">
                 <div className="flex items-center gap-2">
                   <Flag size={13} className="text-amber-400 shrink-0" aria-hidden="true" />
                   <span>
@@ -1084,7 +1110,7 @@ const LiveTimingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSessionView('latest')}
-                  className="inline-flex h-7 items-center gap-1.5 px-2.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 border border-white/15 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors cursor-pointer"
+                  className="bc-button inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 px-3.5 bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 border border-white/15 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-colors cursor-pointer"
                 >
                   Return to Live feed
                 </button>
@@ -1092,7 +1118,7 @@ const LiveTimingPage: React.FC = () => {
             )}
 
             {isViewingSimulation && (
-              <div className="bg-[#08090b] border-b border-white/10 px-4 py-2.5 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-300 flex flex-wrap items-center justify-between gap-3 z-20">
+              <div className="bg-[#0e1115] border-b border-white/10 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-neutral-300 flex flex-wrap items-center justify-between gap-3 z-20">
                 <div className="flex items-center gap-3">
                   <span className="flex items-center gap-1.5 text-white">
                     <span
@@ -1113,7 +1139,7 @@ const LiveTimingPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={simControls.togglePlayPause}
-                    className="inline-flex h-7 items-center gap-1 px-2.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 text-[11px] font-mono font-bold uppercase border border-white/15 text-neutral-200 transition-colors cursor-pointer"
+                    className="bc-button inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3.5 bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 text-[11px] font-bold uppercase border border-white/10 text-neutral-200 transition-colors cursor-pointer"
                   >
                     {simControls.isRunning ? (
                       <Pause size={11} aria-hidden="true" />
@@ -1127,10 +1153,10 @@ const LiveTimingPage: React.FC = () => {
                     type="button"
                     aria-pressed={simControls.isSafetyCar}
                     onClick={simControls.toggleSafetyCar}
-                    className={`inline-flex h-7 items-center gap-1 px-2.5 rounded-xs text-[11px] font-mono font-bold uppercase border transition-colors cursor-pointer ${
+                    className={`bc-button inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3.5 text-[11px] font-mono font-bold uppercase border transition-colors cursor-pointer ${
                       simControls.isSafetyCar
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-200'
-                        : 'bg-neutral-900 hover:bg-neutral-800 border-white/15 text-neutral-300'
+                        ? 'bg-amber-500/25 border-amber-400 text-amber-200 active:bg-amber-500/35'
+                        : 'bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 border-white/15 text-neutral-300'
                     }`}
                   >
                     <AlertTriangle size={11} aria-hidden="true" />
@@ -1141,10 +1167,10 @@ const LiveTimingPage: React.FC = () => {
                     type="button"
                     aria-pressed={simControls.isRain}
                     onClick={simControls.toggleRain}
-                    className={`inline-flex h-7 items-center gap-1 px-2.5 rounded-xs text-[11px] font-mono font-bold uppercase border transition-colors cursor-pointer ${
+                    className={`bc-button inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3.5 text-[11px] font-mono font-bold uppercase border transition-colors cursor-pointer ${
                       simControls.isRain
-                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
-                        : 'bg-neutral-900 hover:bg-neutral-800 border-white/15 text-neutral-300'
+                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200 active:bg-cyan-500/35'
+                        : 'bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 border-white/15 text-neutral-300'
                     }`}
                   >
                     <CloudRain size={11} aria-hidden="true" />
@@ -1158,7 +1184,7 @@ const LiveTimingPage: React.FC = () => {
                         simControls.speed === 1 ? 2 : simControls.speed === 2 ? 4 : 1;
                       simControls.setSpeed(nextSpeed);
                     }}
-                    className="inline-flex h-7 items-center gap-1 px-2.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 text-[11px] font-mono font-bold uppercase border border-white/15 text-neutral-300 transition-colors tabular-nums cursor-pointer"
+                    className="bc-button inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3.5 bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 text-[11px] font-bold uppercase border border-white/10 text-neutral-300 transition-colors tabular-nums cursor-pointer"
                   >
                     <Zap size={11} aria-hidden="true" />
                     {simControls.speed}x
@@ -1167,7 +1193,7 @@ const LiveTimingPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={simControls.reset}
-                    className="inline-flex h-7 items-center gap-1 px-2.5 rounded-xs bg-neutral-900 hover:bg-neutral-800 text-[11px] font-mono font-bold uppercase border border-white/15 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                    className="bc-button inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3.5 bg-neutral-900 hover:bg-neutral-800 active:bg-neutral-700 text-[11px] font-bold uppercase border border-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
                     title="Reset simulation"
                   >
                     <RotateCcw size={11} aria-hidden="true" />
@@ -1179,9 +1205,9 @@ const LiveTimingPage: React.FC = () => {
 
             {/* TIMING TOWER SEARCH, QUICK FILTERS & DENSITY TOOLBAR */}
             {!hasNoSessionData && (
-              <div className="bg-neutral-950 border-b border-white/10 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="bg-[#0e1115] border-b border-white/10 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 flex-1">
-                  <div className="relative min-w-[200px] flex-1 max-w-xs">
+                  <div className="relative min-w-0 w-full sm:min-w-[200px] sm:flex-1 sm:max-w-xs">
                     <Search
                       size={13}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
@@ -1193,13 +1219,14 @@ const LiveTimingPage: React.FC = () => {
                       placeholder="Search driver, code, or team..."
                       value={towerSearch}
                       onChange={(e) => setTowerSearch(e.target.value)}
-                      className="w-full bg-neutral-900 border border-white/10 rounded-xs py-1.5 pl-8 pr-12 text-xs font-mono text-white placeholder-neutral-400 focus:outline-hidden focus:border-red-500"
+                      className="w-full min-h-11 sm:min-h-9 bg-[#08090b] border border-white/10 py-2 pl-8 pr-16 text-xs text-white placeholder-neutral-500 focus:outline-hidden focus:border-red-500"
                     />
                     {towerSearch && (
                       <button
                         type="button"
                         onClick={() => setTowerSearch('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-neutral-400 hover:text-white cursor-pointer"
+                        aria-label="Clear driver search"
+                        className="absolute right-0 top-0 bottom-0 min-w-11 px-2.5 text-[10px] font-mono font-bold text-neutral-300 hover:text-white active:bg-white/[0.06] cursor-pointer"
                       >
                         CLEAR
                       </button>
@@ -1226,10 +1253,10 @@ const LiveTimingPage: React.FC = () => {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setTowerFilter(f.id)}
-                          className={`inline-flex min-h-9 items-center px-2.5 py-1.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                          className={`bc-button inline-flex min-h-11 sm:min-h-9 items-center px-3.5 sm:px-4 py-1.5 text-[11px] font-bold border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-red-600 text-white border-red-500'
-                              : 'bg-neutral-900 text-neutral-300 border-white/10 hover:text-white hover:border-white/25'
+                              ? 'bg-red-600 text-white border-red-500 active:bg-red-700'
+                              : 'bg-neutral-850 text-neutral-300 border-transparent hover:text-white hover:bg-neutral-800 active:bg-neutral-700'
                           }`}
                         >
                           {f.label}
@@ -1240,7 +1267,7 @@ const LiveTimingPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedContenderCode(null)}
-                        className="inline-flex min-h-9 items-center px-2.5 py-1.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                        className="bc-button inline-flex min-h-11 sm:min-h-9 items-center px-3.5 sm:px-4 py-1.5 text-[11px] font-bold border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 active:bg-amber-500/35 transition-colors cursor-pointer"
                       >
                         Clear focus ({selectedContenderCode})
                       </button>
@@ -1260,10 +1287,10 @@ const LiveTimingPage: React.FC = () => {
                       type="button"
                       aria-pressed={towerDensity === 'focus'}
                       onClick={() => setTowerDensity('focus')}
-                      className={`px-2.5 py-1 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                      className={`min-h-11 sm:min-h-8 px-3 sm:px-2.5 py-1 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
                         towerDensity === 'focus'
                           ? 'bg-neutral-100 text-neutral-950'
-                          : 'text-neutral-400 hover:text-white'
+                          : 'text-neutral-400 hover:text-white active:bg-white/[0.06]'
                       }`}
                     >
                       Focus
@@ -1272,10 +1299,10 @@ const LiveTimingPage: React.FC = () => {
                       type="button"
                       aria-pressed={towerDensity === 'full'}
                       onClick={() => setTowerDensity('full')}
-                      className={`px-2.5 py-1 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                      className={`min-h-11 sm:min-h-8 px-3 sm:px-2.5 py-1 rounded-xs text-[10px] font-mono font-black uppercase tracking-wider transition-colors cursor-pointer ${
                         towerDensity === 'full'
                           ? 'bg-neutral-100 text-neutral-950'
-                          : 'text-neutral-400 hover:text-white'
+                          : 'text-neutral-400 hover:text-white active:bg-white/[0.06]'
                       }`}
                     >
                       Full Sectors
@@ -1299,7 +1326,7 @@ const LiveTimingPage: React.FC = () => {
                       <Radio size={24} className="text-amber-400" aria-hidden="true" />
                     </div>
 
-                    <h2 className="text-base font-black uppercase tracking-[0.22em] text-amber-300">
+                    <h2 className="text-2xl sm:text-3xl font-black italic uppercase tracking-tight text-amber-300">
                       {LIVE_TIMING_UNAVAILABLE_TITLE}
                     </h2>
                     <p className="text-xs text-neutral-300 mt-3 max-w-md leading-relaxed">
@@ -1316,7 +1343,7 @@ const LiveTimingPage: React.FC = () => {
                       <Radio size={20} className="text-red-500" aria-hidden="true" />
                     </div>
 
-                    <h2 className="text-base font-black uppercase tracking-[0.2em] text-chalk">
+                    <h2 className="text-2xl sm:text-3xl font-black italic uppercase tracking-tight text-chalk">
                       No Live Session Data
                     </h2>
                     <p className="text-xs text-neutral-400 mt-2 max-w-md leading-relaxed">
@@ -1358,7 +1385,7 @@ const LiveTimingPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSessionView('previous')}
-                        className="mt-5 w-full max-w-lg rounded-xs border border-amber-500/30 bg-[#08090b] p-4 text-left cursor-pointer hover:border-amber-400/60 hover:bg-neutral-900 transition-colors group"
+                        className="bc-card mt-5 w-full max-w-lg border-l-2 border-amber-400 p-4 text-left cursor-pointer hover:border-amber-400/60 hover:bg-neutral-900 transition-colors group"
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400 font-black">
@@ -1387,7 +1414,7 @@ const LiveTimingPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSessionView('simulation')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-xs border border-red-500/45 bg-red-600/15 px-4 py-2 text-[11px] font-mono font-black uppercase tracking-wider text-red-200 hover:bg-red-600/25 hover:text-white transition-colors cursor-pointer"
+                        className="bc-button inline-flex min-h-11 items-center gap-2 border border-red-500/45 bg-red-600/15 px-4 py-2 text-[11px] font-mono font-black uppercase tracking-wider text-red-200 hover:bg-red-600/25 active:bg-red-600/35 hover:text-white transition-colors cursor-pointer"
                       >
                         <Zap size={13} className="text-red-400" aria-hidden="true" />
                         Start Live Sim Demo
@@ -1397,7 +1424,7 @@ const LiveTimingPage: React.FC = () => {
                         viewTransition
                         onMouseEnter={() => preloadRouteChunk('/races')}
                         onClick={() => applyNavigationDirection(location.pathname, '/races')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-xs border border-white/10 bg-neutral-900 px-4 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/25 hover:text-white transition-colors"
+                        className="bc-button inline-flex min-h-11 items-center gap-2 border border-white/10 bg-neutral-900 px-4 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/25 active:bg-neutral-800 hover:text-white transition-colors"
                       >
                         <Flag size={13} className="text-neutral-400" aria-hidden="true" />
                         View Race Archive
@@ -1407,7 +1434,7 @@ const LiveTimingPage: React.FC = () => {
                         viewTransition
                         onMouseEnter={() => preloadRouteChunk('/simulator')}
                         onClick={() => applyNavigationDirection(location.pathname, '/simulator')}
-                        className="inline-flex min-h-10 items-center gap-2 rounded-xs border border-white/10 bg-neutral-900 px-4 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/25 hover:text-white transition-colors"
+                        className="bc-button inline-flex min-h-11 items-center gap-2 border border-white/10 bg-neutral-900 px-4 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-200 hover:border-white/25 active:bg-neutral-800 hover:text-white transition-colors"
                       >
                         <Activity size={13} className="text-neutral-400" aria-hidden="true" />
                         Open Simulator
@@ -1421,12 +1448,12 @@ const LiveTimingPage: React.FC = () => {
                     isFocusDensity ? 'min-w-[620px]' : 'min-w-[880px]'
                   }`}
                 >
-                  <thead className="bg-neutral-950 text-neutral-400 text-[11px] uppercase tracking-wider font-black text-left border-b border-white/10 sticky top-0 z-10">
+                  <thead className="lt-thead bg-[#0e1115] text-neutral-400 text-[11px] uppercase tracking-wider font-black italic text-left sticky top-0 z-10">
                     <tr>
-                      <th className="p-2.5 w-14 text-center border-r border-white/5 sticky left-0 bg-neutral-950 z-20">
+                      <th className="p-2.5 w-14 text-center border-r border-white/5 sticky left-0 bg-[#0e1115] z-20">
                         POS
                       </th>
-                      <th className="p-2.5 min-w-[175px] border-r border-white/5 sticky left-14 bg-neutral-950 z-20">
+                      <th className="p-2.5 min-w-[156px] sm:min-w-[215px] border-r border-white/5 md:sticky md:left-14 bg-[#0e1115] md:z-20">
                         DRIVER
                       </th>
                       <th className="p-2.5 w-24 border-r border-white/5">TYRE</th>
@@ -1642,14 +1669,14 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
   const isInCutoff = Boolean(row.cutoff && !isKnockedOut && !isOut);
 
   const posBadgeClass = isInCutoff
-    ? 'bg-red-600/20 text-red-300 border border-red-500/45'
+    ? 'bg-red-600 text-white'
     : posNum === 1
-      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
+      ? 'bg-[#f2c94c] text-neutral-950'
       : posNum === 2
-        ? 'bg-slate-300/15 text-slate-200 border border-slate-300/40'
+        ? 'bg-[#d7dce2] text-neutral-950'
         : posNum === 3
-          ? 'bg-amber-600/20 text-amber-400 border border-amber-500/40'
-          : 'text-chalk';
+          ? 'bg-[#c98a4b] text-neutral-950'
+          : 'bg-neutral-850 text-chalk';
 
   return (
     <tr
@@ -1660,7 +1687,7 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
       <td className="p-2.5 text-center font-mono font-black text-chalk border-r border-white/5 sticky left-0 bg-neutral-950 group-hover:bg-neutral-900 z-10 tabular-nums telemetry-readout">
         <div className="inline-flex items-center justify-center gap-1">
           <span
-            className={`inline-flex items-center justify-center min-w-6 h-5 px-1 rounded-xs text-xs ${posBadgeClass}`}
+            className={`lt-pos inline-flex items-center justify-center min-w-8 h-6 px-2 text-xs font-black italic ${posBadgeClass}`}
             title={isInCutoff ? 'In Elimination Zone' : undefined}
           >
             {row.position}
@@ -1679,13 +1706,14 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
         </div>
       </td>
 
-      <td className="p-2.5 font-black text-chalk text-[13px] border-r border-white/5 sticky left-14 bg-neutral-950 group-hover:bg-neutral-900 z-10">
+      <td className="p-2.5 font-black text-chalk text-[13px] border-r border-white/5 md:sticky md:left-14 bg-neutral-950 group-hover:bg-neutral-900 md:z-10">
         <div className="flex items-center gap-2">
           <span
-            className="w-1 h-6 rounded-xs shrink-0"
+            className="w-1.5 h-7 -skew-x-12 shrink-0"
             style={{ backgroundColor: teamColor }}
             aria-hidden="true"
           />
+          <DriverHead code={row.driver} color={teamColor} />
           {row.racing_number && (
             <span className="text-[11px] font-mono font-bold text-neutral-400 tabular-nums w-5 shrink-0">
               #{row.racing_number}
@@ -1693,7 +1721,7 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
           )}
           <div className="min-w-0 flex flex-col leading-tight">
             <div className="flex items-center gap-1.5">
-              <span className="tracking-wide font-mono font-black text-white">{row.driver}</span>
+              <span className="font-black italic text-[15px] tracking-tight text-white">{row.driver}</span>
               {isContender && (
                 <span
                   title="Championship Title Contender"
@@ -1807,7 +1835,7 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
 
       <td className="p-2.5 text-right text-neutral-200 font-mono font-bold border-r border-white/5 tabular-nums telemetry-readout">
         {row.gap === 'LEADER' ? (
-          <span className="rounded-xs bg-red-600/20 border border-red-500/35 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-red-300">
+          <span className="bc-chip bg-red-600 px-3 py-0.5 text-[10px] font-black italic tracking-wider text-white">
             LEADER
           </span>
         ) : row.gap === 'DNF' || row.gap === 'DNS' || row.gap === 'OUT' ? (
@@ -1860,6 +1888,30 @@ const TimingRow = memo<TimingRowProps>(({ row, density, isContender, livePointsD
   );
 }, areTimingRowsEqual);
 TimingRow.displayName = 'TimingRow';
+
+/** Small driver headshot on a team-colour wash; hides itself if the asset is missing. */
+const DriverHead: React.FC<{ code: string; color: string }> = ({ code, color }) => {
+  const [failed, setFailed] = useState(false);
+  const src = getDriverPortraitUrl(code, 'headshot');
+  if (!src || failed) return null;
+  return (
+    <span
+      className="block h-6 w-6 sm:h-7 sm:w-7 shrink-0 overflow-hidden"
+      style={{ background: `linear-gradient(180deg, ${color}66, ${color}1a)` }}
+      aria-hidden="true"
+    >
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        width={28}
+        height={28}
+        className="h-full w-full object-cover object-top"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+};
 
 interface TyreIconProps {
   compound: string;

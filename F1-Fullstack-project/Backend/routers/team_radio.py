@@ -74,7 +74,10 @@ def _get_radio_inflight_lock(
 def _get_radio_client() -> httpx.AsyncClient:
     global _http_client
     if _http_client is None or _http_client.is_closed:
-        _http_client = httpx.AsyncClient(timeout=OPENF1_TIMEOUT_SECONDS)
+        _http_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(3.5, connect=2.0),
+            headers=openf1_service.DEFAULT_HEADERS,
+        )
     return _http_client
 
 
@@ -244,7 +247,7 @@ async def _latest_session_has_ended(client: httpx.AsyncClient) -> Optional[bool]
 
         date_end = _parse_utc_datetime(sessions[0].get("date_end"))
         if date_end is None:
-            return None
+            return False
         return datetime.now(timezone.utc) > date_end
     except (httpx.HTTPError, ValueError) as e:
         logger.warning(
@@ -262,6 +265,8 @@ async def _fetch_openf1(params: Dict[str, Any]) -> Dict[str, Any]:
 
     if query_params.get("session_key") == "previous":
         resolved = await _resolve_previous_session(client)
+        if resolved is None and not openf1_service.paywall_active():
+            raise httpx.ConnectError("OpenF1 session lookup failed")
         query_params["session_key"] = resolved or "latest"
 
     if openf1_service.paywall_active():
@@ -291,6 +296,8 @@ async def _fetch_openf1(params: Dict[str, Any]) -> Dict[str, Any]:
                 "warning": "No live session currently running.",
                 "data": [],
             }
+        if ended is None:
+            raise httpx.ConnectError("OpenF1 latest-session check failed")
 
     response = await client.get(OPENF1_TEAM_RADIO_URL, params=query_params)
     if _is_paywall(response.status_code):

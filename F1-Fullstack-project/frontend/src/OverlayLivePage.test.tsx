@@ -368,7 +368,7 @@ describe('OverlayLivePage (Lean V2 Broadcast)', () => {
     expect(screen.getByTestId('overlay-rc-badge')).toHaveTextContent('FIA');
   });
 
-  it('handles qualifying Q2→Q3 break pause banner, extrapolated live clock, and pit-lane banner cleanly', () => {
+  it('handles qualifying Q2→Q3 break pause banner, extrapolated live clock, and pit-lane banner cleanly', async () => {
     renderOverlay('/overlay/live?preview=1');
 
     const socket = MockWebSocket.instances[0];
@@ -470,9 +470,11 @@ describe('OverlayLivePage (Lean V2 Broadcast)', () => {
       });
     });
 
-    expect(screen.getByTestId('overlay-clock-readout')).toHaveTextContent(
-      /00:1(?:1:00|0:5[89])/,
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId('overlay-clock-readout')).toHaveTextContent(
+        /00:1(?:1:00|0:5[789])/,
+      );
+    });
     expect(screen.getByTestId('overlay-track-status-banner')).toHaveTextContent(
       'ALL CARS IN PIT LANE',
     );

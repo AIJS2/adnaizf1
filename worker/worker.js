@@ -1,4 +1,4 @@
-const UPSTREAM_HOST = 'adnaizf1-backend-fe4741597521.apps.smolmachines.com';
+const UPSTREAM_HOST = 'physics-peter-var-jim.trycloudflare.com';
 const UPSTREAM_ORIGIN = `https://${UPSTREAM_HOST}`;
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -71,7 +71,7 @@ export default {
       return jsonError(403, 'Admin endpoint is not exposed publicly', corsOrigin);
     }
 
-    if (!env?.SMOL_SHARE_TOKEN) {
+    if (UPSTREAM_HOST.endsWith('.smolmachines.com') && !env?.SMOL_SHARE_TOKEN) {
       return jsonError(503, 'Upstream proxy is not configured', corsOrigin);
     }
 
@@ -81,7 +81,11 @@ export default {
 
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.set('Host', UPSTREAM_HOST);
-    upstreamHeaders.set('Cookie', `smol_share=${env.SMOL_SHARE_TOKEN}`);
+    if (UPSTREAM_HOST.endsWith('.smolmachines.com') && env?.SMOL_SHARE_TOKEN) {
+      upstreamHeaders.set('Cookie', `smol_share=${env.SMOL_SHARE_TOKEN}`);
+    } else {
+      upstreamHeaders.delete('cookie');
+    }
     // Strip spoofable forwarding and admin headers
     upstreamHeaders.delete('x-api-key');
     upstreamHeaders.delete('x-real-ip');

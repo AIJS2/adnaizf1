@@ -271,7 +271,7 @@ export const ICONIC_CORNERS_DATABASE: Record<string, Record<string, Partial<Corn
       speedCategory: 'High Speed',
       gear: '6th',
       speedKmh: '290 km/h',
-      description: 'Mind-bending double-apex downhill left-hander. The ultimate showcase of modern aerodynamic downforce.',
+      description: 'Mind-bending double-apex downhill left-hander. High-speed directional changes at 290+ km/h sustained by peak aerodynamic downforce.',
       funFact: 'Drivers pull over 5.1G of lateral load for nearly 4 continuous seconds.',
     },
     '14': {

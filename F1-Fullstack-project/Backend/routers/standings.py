@@ -5,7 +5,10 @@ from fastapi import APIRouter, Path, Request
 
 from config.cache import fetch_with_coalescing, get_advanced_cache, is_cacheable_payload
 from config.limiter import limiter
-from routers.championship import load_championship_standings
+from routers.championship import (
+    _is_stale_championship_cache,
+    load_championship_standings,
+)
 from services.fastf1_safe import MAX_SEASON, MIN_SEASON
 from services.standings_db import (
     get_championship_from_db,
@@ -26,11 +29,15 @@ def _cacheable(payload) -> bool:
 
 
 def _is_standings_older_than_championship(cache_file: str, year: int) -> bool:
-    """Bypass standings cache when championship cache was updated more recently."""
+    """Bypass standings cache when championship cache is stale or updated more recently."""
     from config.cache import _read_cache_with_timestamp, get_championship_cache_filename
 
     _, standings_ts = _read_cache_with_timestamp(cache_file)
-    _, champ_ts = _read_cache_with_timestamp(get_championship_cache_filename(year))
+    champ_payload, champ_ts = _read_cache_with_timestamp(
+        get_championship_cache_filename(year)
+    )
+    if _is_stale_championship_cache(champ_payload, year):
+        return True
     return (
         standings_ts is not None
         and champ_ts is not None

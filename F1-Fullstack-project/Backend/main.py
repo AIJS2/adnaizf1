@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import logging
 import os
 import re
+import secrets
 import sys
 import asyncio
 
@@ -99,6 +100,25 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(SlowAPIMiddleware)
+
+
+@app.middleware("http")
+async def enforce_edge_proxy_secret(request: Request, call_next):
+    if os.getenv("REQUIRE_EDGE_PROXY_SECRET", "").strip().lower() == "true":
+        edge_secret = os.getenv("EDGE_PROXY_SECRET", "").strip()
+        if (
+            edge_secret
+            and request.method != "OPTIONS"
+            and request.url.path not in ("/", "/health")
+        ):
+            provided = request.headers.get("X-Edge-Proxy-Secret", "")
+            if not provided or not secrets.compare_digest(provided, edge_secret):
+                return JSONResponse(
+                    {"error": "Direct origin access forbidden."},
+                    status_code=403,
+                    headers=dict(SECURITY_HEADERS),
+                )
+    return await call_next(request)
 
 
 @app.middleware("http")

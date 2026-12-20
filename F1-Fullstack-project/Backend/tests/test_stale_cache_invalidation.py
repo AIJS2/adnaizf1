@@ -281,6 +281,64 @@ class StaleCacheInvalidationTests(unittest.TestCase):
             self.assertEqual(res.json()["drivers"][0]["name"], "Cached")
             mock_loader.assert_not_called()
 
+    def test_pascal_case_round_number_invalidates_championship_and_standings(self) -> None:
+        lagging_champ = {
+            "year": self.current_year,
+            "drivers": [{"name": "Lando Norris", "points": 25}],
+            "teams": [{"name": "McLaren", "points": 25}],
+            "session_results": [{"RoundNumber": 1, "EventName": "Australian Grand Prix"}],
+        }
+        newer_races_cache = [
+            {"round": 1, "status": "Finished"},
+            {"round": 2, "status": "Finished"},
+        ]
+        recomputed_champ = {
+            "year": self.current_year,
+            "drivers": [{"name": "Lando Norris", "points": 50}],
+            "teams": [{"name": "McLaren", "points": 50}],
+            "session_results": [{"RoundNumber": 1}, {"RoundNumber": 2}],
+        }
+
+        with (
+            patch("routers.championship.get_advanced_cache", return_value=lagging_champ),
+            patch("config.cache._read_cache", return_value=newer_races_cache),
+            patch(
+                "routers.championship.compute_fastf1_championship",
+                return_value=recomputed_champ,
+            ) as mock_compute,
+            patch(
+                "routers.championship.apply_f1_official_standings",
+                new=AsyncMock(return_value=recomputed_champ),
+            ),
+            patch("config.cache._write_cache_sync"),
+        ):
+            res = self.client.get(f"/api/championship/{self.current_year}")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["drivers"][0]["points"], 50)
+        mock_compute.assert_called_once_with(self.current_year)
+
+        stale_standings = {"year": self.current_year, "drivers": [{"name": "Old"}], "teams": []}
+
+        def fake_ts(key: str):
+            if "championship_cache" in key:
+                return (lagging_champ, 100.0)
+            return (stale_standings, 200.0)
+
+        with (
+            patch("routers.standings.get_advanced_cache", return_value=stale_standings),
+            patch("config.cache._read_cache_with_timestamp", side_effect=fake_ts),
+            patch("config.cache._read_cache", return_value=newer_races_cache),
+            patch(
+                "routers.standings.load_championship_standings",
+                new=AsyncMock(return_value=recomputed_champ),
+            ) as mock_loader,
+            patch("config.cache._write_cache_sync"),
+        ):
+            res = self.client.get(f"/api/standings/{self.current_year}")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["drivers"][0]["points"], 50)
+        mock_loader.assert_awaited_once_with(self.current_year)
+
 
 if __name__ == "__main__":
     unittest.main()

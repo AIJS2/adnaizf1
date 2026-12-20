@@ -764,6 +764,38 @@ class SecurityHardeningTests(unittest.TestCase):
             self.assertEqual(prev_resp.status_code, 200)
             self.assertEqual(prev_resp.headers.get("cache-control"), "no-cache, no-store, must-revalidate")
 
+    def test_optional_edge_proxy_secret_origin_guard(self):
+        with patch.dict(
+            os.environ,
+            {
+                "REQUIRE_EDGE_PROXY_SECRET": "true",
+                "EDGE_PROXY_SECRET": "test-edge-secret",
+            },
+            clear=False,
+        ):
+            health_resp = self.client.get("/health")
+            self.assertEqual(health_resp.status_code, 200)
+
+            blocked_resp = self.client.get("/api/races/2026")
+            self.assertEqual(blocked_resp.status_code, 403)
+            self.assertEqual(
+                blocked_resp.json().get("error"),
+                "Direct origin access forbidden.",
+            )
+
+            wrong_resp = self.client.get(
+                "/api/races/2026",
+                headers={"X-Edge-Proxy-Secret": "wrong-secret"},
+            )
+            self.assertEqual(wrong_resp.status_code, 403)
+
+            with patch.object(livetiming._state, "last_session_snapshot", return_value=None):
+                allowed_resp = self.client.get(
+                    "/api/livetiming/previous",
+                    headers={"X-Edge-Proxy-Secret": "test-edge-secret"},
+                )
+            self.assertEqual(allowed_resp.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

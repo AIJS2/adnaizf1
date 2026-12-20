@@ -553,9 +553,9 @@ const BingoPage = () => {
             </div>
 
             {/* The Card itself */}
-            <div className={size === 5 ? 'overflow-x-auto pb-1' : undefined}>
+            <div>
               <div
-                className={`grid ${GRID_COLS[size]} gap-1.5 sm:gap-2.5 ${size === 5 ? 'min-w-[440px] sm:min-w-0' : ''}`}
+                className={`grid ${GRID_COLS[size]} gap-1 sm:gap-2.5`}
                 role="grid"
                 aria-label="Race-day bingo card"
                 data-testid="bingo-card"

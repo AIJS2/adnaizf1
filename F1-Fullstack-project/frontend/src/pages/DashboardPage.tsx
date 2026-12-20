@@ -498,6 +498,8 @@ function DashboardPage() {
                           <img
                             src={spotlightPortrait}
                             alt=""
+                            width={120}
+                            height={150}
                             loading="lazy"
                             className="absolute left-1/2 top-2 w-[82%] -translate-x-1/2"
                           />
@@ -574,9 +576,11 @@ function DashboardPage() {
                           return (
                             <button
                               key={mode}
+                              id={`dash-circuit-tab-${mode.toLowerCase()}`}
                               type="button"
                               role="tab"
                               aria-selected={isActive}
+                              aria-controls="dash-circuit-tabpanel"
                               title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                               onClick={() => setDashTrackMode(mode)}
                               className={`bc-button min-h-11 sm:min-h-8 px-3 sm:px-3.5 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
@@ -591,7 +595,12 @@ function DashboardPage() {
                     )}
                   </div>
 
-                  <div className="relative flex items-center justify-center py-2 my-auto min-h-[230px] sm:min-h-[280px] w-full">
+                  <div
+                    id="dash-circuit-tabpanel"
+                    role="tabpanel"
+                    aria-labelledby={hasVectorGeom ? `dash-circuit-tab-${dashTrackMode.toLowerCase()}` : undefined}
+                    className="relative flex items-center justify-center py-2 my-auto min-h-[230px] sm:min-h-[280px] w-full"
+                  >
                     <CircuitVectorView
                       circuitLookup={circuitLookup}
                       mode={dashTrackMode}

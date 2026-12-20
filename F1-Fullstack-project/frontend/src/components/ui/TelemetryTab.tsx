@@ -595,7 +595,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
             className="w-full xl:w-auto bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-mono font-black uppercase tracking-wider px-6 rounded-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-xs min-h-11 xl:h-full xl:min-h-[140px]"
           >
             <div className="flex xl:flex-col items-center gap-2">
-              {loading ? <RefreshCw className="animate-spin" size={24} aria-hidden="true" /> : <Zap size={24} aria-hidden="true" />}
+              {loading ? <RefreshCw className="motion-safe:animate-spin" size={24} aria-hidden="true" /> : <Zap size={24} aria-hidden="true" />}
               <span>{loading ? 'Analyzing…' : 'Run Analysis'}</span>
             </div>
           </button>
@@ -635,7 +635,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
 
       {loading && !telemetryData && (
         <div role="status" className="bg-[#08090b] border border-white/10 rounded-xs p-12 sm:p-16 flex flex-col items-center justify-center min-h-[40vh] mb-8">
-          <RefreshCw className="animate-spin text-red-500 mb-4" size={44} aria-hidden="true" />
+          <RefreshCw className="motion-safe:animate-spin text-red-500 mb-4" size={44} aria-hidden="true" />
           <h3 className="text-xl font-bold text-white">Extracting Multi-Driver Telemetry…</h3>
           <p className="text-xs text-neutral-400 mt-2">Aligning GPS distance & channels for {selectedDrivers.length} drivers</p>
         </div>
@@ -676,7 +676,7 @@ const TelemetryTab = ({ year, round, raceInfo }: TelemetryTabProps) => {
           <div className="flex justify-between items-center">
             {loading && (
               <div className="flex items-center gap-2 text-red-400 font-mono font-bold text-xs bg-red-600/15 border border-red-500/30 px-3 py-1.5 rounded-xs motion-safe:animate-pulse">
-                <RefreshCw className="animate-spin" size={14} /> Fetching {selectedDrivers.length} Drivers Telemetry…
+                <RefreshCw className="motion-safe:animate-spin" size={14} /> Fetching {selectedDrivers.length} Drivers Telemetry…
               </div>
             )}
             <div className="flex-1 flex justify-end">

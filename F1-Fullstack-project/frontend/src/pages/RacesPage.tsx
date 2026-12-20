@@ -189,9 +189,11 @@ const FilterTabs = ({
       {tabs.map((t, idx) => (
         <button
           key={t.key}
+          id={`races-filter-tab-${t.key}`}
           type="button"
           role="tab"
           aria-selected={active === t.key}
+          aria-controls="races-calendar-tabpanel"
           onClick={() => onChange(t.key)}
           className={`bc-button group inline-flex min-h-11 sm:min-h-9 items-center justify-center sm:justify-start gap-1.5 px-3.5 sm:px-4 text-[11px] font-bold border transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
             hasOddTabCount && idx === tabs.length - 1 ? 'col-span-2 sm:col-span-1' : ''
@@ -469,6 +471,8 @@ const SingleRaceFeatureCard = ({
                         <img
                           src={getDriverPortraitUrl(race.winner, 'front') ?? undefined}
                           alt=""
+                          width={60}
+                          height={75}
                           loading="lazy"
                           className="absolute left-1/2 top-1 w-[60px] -translate-x-1/2"
                         />
@@ -727,6 +731,8 @@ const RaceCard = ({
                       <img
                         src={winnerPortrait}
                         alt=""
+                        width={92}
+                        height={115}
                         loading="lazy"
                         className="absolute left-1/2 top-1 w-[92px] -translate-x-1/2"
                       />
@@ -857,6 +863,8 @@ const FinaleSpotlight = ({ race }: { race: Race }) => {
               <img
                 src={portrait}
                 alt=""
+                width={176}
+                height={220}
                 className="absolute left-1/2 top-1 sm:top-0 w-[96%] sm:w-full -translate-x-1/2"
               />
             </span>
@@ -1123,6 +1131,11 @@ const RacesPage = () => {
         </div>
 
         {/* ADAPTIVE PIT-WALL MONTH MATRIX (Balanced Feature Cards for Single-Race Months) */}
+        <div
+          id="races-calendar-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`races-filter-tab-${filter}`}
+        >
         {groupedRaces.length > 0 ? (
           <div className="space-y-5">
             {groupedRaces.map((group) => {
@@ -1188,6 +1201,7 @@ const RacesPage = () => {
             )}
           </div>
         )}
+        </div>
 
         {/* Back to Top */}
         <div className="flex justify-center pt-6">

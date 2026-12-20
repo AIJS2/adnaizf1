@@ -353,7 +353,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           onClick={togglePlay}
           disabled={hasError}
           aria-label={isPlaying ? 'Pause team radio' : 'Play team radio'}
-          className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-xs border transition-colors ${
+          className={`w-11 h-11 sm:w-10 sm:h-10 shrink-0 flex items-center justify-center rounded-xs border transition-colors ${
             hasError
               ? 'border-white/10 bg-neutral-900 text-neutral-600 cursor-not-allowed'
               : isPlaying
@@ -376,7 +376,7 @@ const AudioPlayer = ({ url, driver, date }: { url: string; driver: number; date:
           onClick={cyclePlaybackRate}
           disabled={hasError}
           aria-label={`Playback speed ${playbackRate}x`}
-          className="w-10 h-7 shrink-0 flex items-center justify-center rounded-xs border border-white/10 bg-neutral-900 hover:border-white/25 text-white text-[10px] font-bold font-mono transition-colors disabled:opacity-30 cursor-pointer"
+          className="w-11 h-11 sm:w-10 sm:h-7 shrink-0 flex items-center justify-center rounded-xs border border-white/10 bg-neutral-900 hover:border-white/25 text-white text-[10px] font-bold font-mono transition-colors disabled:opacity-30 cursor-pointer"
           title="Cycle playback speed"
         >
           {playbackRate}x

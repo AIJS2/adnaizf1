@@ -173,8 +173,8 @@ const PodiumCard = ({
           className={`relative z-10 grid h-full min-h-[168px] ${
             type === 'driver'
               ? isP1
-                ? 'grid-cols-[minmax(0,1fr)_9.5rem]'
-                : 'grid-cols-[minmax(0,1fr)_5.5rem]'
+                ? 'grid-cols-[minmax(0,1fr)_7.5rem] lg:grid-cols-[minmax(0,1fr)_9.5rem]'
+                : 'grid-cols-[minmax(0,1fr)_4.75rem] lg:grid-cols-[minmax(0,1fr)_5.5rem]'
               : 'grid-cols-1'
           }`}
         >
@@ -224,7 +224,7 @@ const PodiumCard = ({
 
                 <h3
                   data-testid={isP1 ? 'summary-leader' : undefined}
-                  className={`mt-1 font-black uppercase italic tracking-tight text-white group-hover:text-red-400 transition-colors leading-tight truncate pr-1 ${
+                  className={`mt-1 font-black uppercase italic tracking-tight text-white group-hover:text-red-400 transition-colors leading-tight line-clamp-2 wrap-break-word pr-1 ${
                     isP1 ? 'text-xl sm:text-2xl' : 'text-base sm:text-[17px]'
                   }`}
                 >
@@ -855,7 +855,7 @@ const StatsPage = () => {
                   setActiveTab('drivers');
                   setSearchTerm('');
                 }}
-                className={`min-h-10 sm:min-h-9 px-2 sm:px-4 text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                className={`min-h-11 sm:min-h-9 px-2 sm:px-4 text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
                   activeTab === 'drivers'
                     ? 'bc-chip bg-red-600 text-white font-black italic'
                     : 'bg-transparent text-neutral-300 hover:text-white hover:bg-white/[0.06] font-bold'
@@ -871,7 +871,7 @@ const StatsPage = () => {
                   setActiveTab('constructors');
                   setSearchTerm('');
                 }}
-                className={`min-h-10 sm:min-h-9 px-2 sm:px-4 text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                className={`min-h-11 sm:min-h-9 px-2 sm:px-4 text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
                   activeTab === 'constructors'
                     ? 'bc-chip bg-red-600 text-white font-black italic'
                     : 'bg-transparent text-neutral-300 hover:text-white hover:bg-white/[0.06] font-bold'
@@ -887,7 +887,7 @@ const StatsPage = () => {
                   setActiveTab('progression');
                   setSearchTerm('');
                 }}
-                className={`min-h-10 sm:min-h-9 px-2 sm:px-4 text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                className={`min-h-11 sm:min-h-9 px-2 sm:px-4 text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
                   activeTab === 'progression'
                     ? 'bc-chip bg-red-600 text-white font-black italic'
                     : 'bg-transparent text-neutral-300 hover:text-white hover:bg-white/[0.06] font-bold'
@@ -914,7 +914,7 @@ const StatsPage = () => {
                     }
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="min-h-10 sm:min-h-9 w-full bg-[#08090b] border border-white/10 pl-8 pr-14 text-white placeholder-neutral-400 text-xs font-medium focus:outline-hidden focus:border-red-500 transition-colors"
+                    className="min-h-11 sm:min-h-9 w-full bg-[#08090b] border border-white/10 pl-8 pr-16 text-white placeholder-neutral-400 text-xs font-medium focus:outline-hidden focus:border-red-500 transition-colors"
                   />
                   <ListFilter
                     className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400 group-focus-within:text-red-400 transition-colors pointer-events-none"
@@ -925,7 +925,7 @@ const StatsPage = () => {
                     <button
                       type="button"
                       onClick={() => setSearchTerm('')}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-8 px-2 text-neutral-300 hover:text-white text-[11px] font-mono font-bold cursor-pointer"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 min-h-11 sm:min-h-8 px-2.5 text-neutral-300 hover:text-white text-[11px] font-mono font-bold cursor-pointer inline-flex items-center justify-center"
                     >
                       CLEAR
                     </button>
@@ -938,7 +938,7 @@ const StatsPage = () => {
                     onClick={() => setIsDuelOpen((prev) => !prev)}
                     aria-expanded={isDuelOpen}
                     aria-controls="title-duel-drawer"
-                    className={`min-h-10 sm:min-h-9 px-3 sm:px-3.5 border text-[11px] font-bold uppercase tracking-wider whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                    className={`min-h-11 sm:min-h-9 px-3 sm:px-3.5 border text-[11px] font-bold uppercase tracking-wider whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
                       isDuelOpen
                         ? 'border-amber-400/55 bg-amber-400/10 text-amber-300'
                         : 'border-white/15 bg-[#141820] text-white hover:bg-neutral-800'
@@ -1087,14 +1087,14 @@ const StatsPage = () => {
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                 <Link
                   to="/simulator"
-                  className="bc-button inline-flex min-h-10 items-center justify-center gap-1.5 bg-red-600 hover:bg-red-500 px-4 text-xs font-bold uppercase tracking-wider text-white transition-colors"
+                  className="bc-button inline-flex min-h-11 sm:min-h-10 items-center justify-center gap-1.5 bg-red-600 hover:bg-red-500 px-4 text-xs font-bold uppercase tracking-wider text-white transition-colors"
                 >
                   <SlidersHorizontal size={13} aria-hidden="true" />
                   <span>Open Title Simulator</span>
                 </Link>
                 <Link
                   to="/compare"
-                  className="bc-button inline-flex min-h-10 items-center justify-center gap-1.5 border border-white/15 bg-[#141820] hover:bg-neutral-800 px-4 text-xs font-bold uppercase tracking-wider text-white transition-colors"
+                  className="bc-button inline-flex min-h-11 sm:min-h-10 items-center justify-center gap-1.5 border border-white/15 bg-[#141820] hover:bg-neutral-800 px-4 text-xs font-bold uppercase tracking-wider text-white transition-colors"
                 >
                   <GitCompareArrows size={13} aria-hidden="true" />
                   <span>Compare P1 vs P2</span>
@@ -1569,7 +1569,7 @@ const StatsPage = () => {
                                     <Link
                                       to={linkTo}
                                       aria-label={`View ${entry.name} profile`}
-                                      className="inline-flex items-center justify-center h-8 w-8 border border-white/10 bg-[#141820] text-neutral-300 hover:text-white hover:bg-red-600 hover:border-red-600 transition-colors"
+                                      className="inline-flex items-center justify-center min-h-11 min-w-11 lg:min-h-8 lg:min-w-8 lg:h-8 lg:w-8 border border-white/10 bg-[#141820] text-neutral-300 hover:text-white hover:bg-red-600 hover:border-red-600 transition-colors"
                                     >
                                       <ChevronRight size={14} aria-hidden="true" />
                                     </Link>
@@ -1596,7 +1596,7 @@ const StatsPage = () => {
                           <button
                             type="button"
                             onClick={() => setSearchTerm('')}
-                            className="min-h-10 px-4 bg-red-600 text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+                            className="min-h-11 sm:min-h-10 px-4 bg-red-600 text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
                           >
                             Clear Filter
                           </button>

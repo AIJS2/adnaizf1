@@ -724,7 +724,7 @@ export const ChampionshipClinchBanner: React.FC<ChampionshipClinchBannerProps> =
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
             <p className="text-xs text-neutral-400">
               {focusedIsClinched
-                ? 'Explore alternate season finishes or compare the top two contenders head-to-head.'
+                ? 'Simulate alternate season finishes or compare the top two contenders head-to-head.'
                 : 'Simulate remaining Grand Prix scenarios or inspect the P1 vs P2 pace breakdown.'}
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">

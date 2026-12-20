@@ -113,13 +113,15 @@ export function TrackMap({
                 return (
                   <button
                     key={mode}
+                    id={`track-map-tab-${mode.toLowerCase()}`}
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-controls="track-map-tabpanel"
                     title={mode === 'Aero' ? 'Active Aero: FIA-designated Straight Mode (low-drag) zones' : undefined}
                     onClick={() => setActiveMode(mode)}
                     data-testid={`circuit-tab-${mode.toLowerCase()}`}
-                    className={`inline-flex h-full min-h-10 sm:min-h-0 items-center justify-center px-2 sm:px-3.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
+                    className={`inline-flex h-full min-h-11 sm:min-h-0 items-center justify-center px-2 sm:px-3.5 rounded-xs text-[11px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 ${
                       isActive
                         ? 'bg-red-600 text-white'
                         : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
@@ -152,6 +154,9 @@ export function TrackMap({
 
       {/* 2. Center Stage: Pit Wall Vector Circuit Map */}
       <div
+        id="track-map-tabpanel"
+        role="tabpanel"
+        aria-labelledby={geom ? `track-map-tab-${activeMode.toLowerCase()}` : undefined}
         data-testid="circuit-map-stage"
         className="relative my-2 w-full h-[320px] sm:h-[380px] md:h-[440px] flex items-center justify-center overflow-hidden rounded-xs bg-[#08090b] border border-white/10"
       >

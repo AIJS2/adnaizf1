@@ -552,12 +552,14 @@ function DriverPortrait({ name, color }: { name: string; color: string }) {
   return (
     <>
       <span aria-hidden="true" className="relative h-12 w-12 overflow-hidden lg:hidden" style={wash}>
-        <img src={head} alt="" loading="lazy" className="h-full w-full object-cover object-top" onError={() => setFailed(true)} />
+        <img src={head} alt="" width={48} height={48} loading="lazy" className="h-full w-full object-cover object-top" onError={() => setFailed(true)} />
       </span>
       <span aria-hidden="true" className="portrait-fade relative hidden h-48 overflow-hidden lg:block" style={wash}>
         <img
           src={body}
           alt=""
+          width={190}
+          height={240}
           loading="lazy"
           className="absolute left-1/2 top-3 w-[78%] max-w-[190px] -translate-x-1/2"
           onError={() => setFailed(true)}

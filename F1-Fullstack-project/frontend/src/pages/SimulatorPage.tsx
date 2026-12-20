@@ -874,9 +874,11 @@ const SimulatorPage = () => {
 
                 <div role="tablist" aria-label="Standings view" className="flex bg-[#08090b] border border-white/15 rounded-xs p-0.5">
                   <button
+                    id="sim-tab-drivers"
                     type="button"
                     role="tab"
                     aria-selected={viewMode === 'drivers'}
+                    aria-controls="sim-standings-tabpanel"
                     onClick={() => setViewMode('drivers')}
                     className={`min-h-11 sm:min-h-9 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
                       viewMode === 'drivers' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
@@ -885,9 +887,11 @@ const SimulatorPage = () => {
                     <Flag size={13} aria-hidden="true" /> Drivers
                   </button>
                   <button
+                    id="sim-tab-constructors"
                     type="button"
                     role="tab"
                     aria-selected={viewMode === 'constructors'}
+                    aria-controls="sim-standings-tabpanel"
                     onClick={() => setViewMode('constructors')}
                     className={`min-h-11 sm:min-h-9 px-3 py-1 text-xs font-mono font-bold rounded-xs transition-colors flex items-center justify-center gap-1.5 ${
                       viewMode === 'constructors' ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-chalk active:bg-white/[0.06]'
@@ -911,7 +915,13 @@ const SimulatorPage = () => {
                   <p className="text-sm text-neutral-400 max-w-sm">Standings will appear here once championship results are available.</p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-3 flex-1" role="region" aria-live="polite" aria-label="Simulated championship standings">
+                <div
+                  id="sim-standings-tabpanel"
+                  role="tabpanel"
+                  aria-labelledby={viewMode === 'drivers' ? 'sim-tab-drivers' : 'sim-tab-constructors'}
+                  aria-live="polite"
+                  className="flex flex-col gap-3 flex-1"
+                >
                   {viewMode === 'drivers' && (
                     <motion.div layout className="border border-white/10 rounded-xs overflow-hidden divide-y divide-white/[0.07] bg-[#08090b]">
                       {drivers.slice(0, 10).map((d) => {

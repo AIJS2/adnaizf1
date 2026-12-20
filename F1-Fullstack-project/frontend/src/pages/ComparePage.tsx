@@ -978,7 +978,7 @@ const ComparePage = () => {
                           <Hash size={10} />{driver1.driverNumber}
                         </span>
                       </div>
-                      <Link to={`/driver/${driver1.id}`} className="inline-block py-1 group-hover:text-red-400 transition-colors">
+                      <Link to={`/driver/${driver1.id}`} className="inline-flex min-h-11 sm:min-h-0 items-center py-1 group-hover:text-red-400 transition-colors">
                         <h2 className="text-2xl sm:text-3xl font-black text-chalk tracking-tight leading-tight uppercase italic pr-2">{driver1.name}</h2>
                       </Link>
                     </div>
@@ -1094,7 +1094,7 @@ const ComparePage = () => {
                           <Hash size={10} />{driver2.driverNumber}
                         </span>
                       </div>
-                      <Link to={`/driver/${driver2.id}`} className="inline-block py-1 group-hover:text-red-400 transition-colors">
+                      <Link to={`/driver/${driver2.id}`} className="inline-flex min-h-11 sm:min-h-0 items-center py-1 group-hover:text-red-400 transition-colors">
                         <h2 className="text-2xl sm:text-3xl font-black text-chalk tracking-tight leading-tight uppercase italic pl-1 pr-2">{driver2.name}</h2>
                       </Link>
                     </div>

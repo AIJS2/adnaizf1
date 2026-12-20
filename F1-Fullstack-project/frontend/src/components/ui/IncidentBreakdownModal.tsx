@@ -94,7 +94,7 @@ const IncidentBreakdownModal = ({
             type="button"
             onClick={onClose}
             aria-label="Close breakdown"
-            className="h-9 w-9 inline-flex items-center justify-center rounded-xs border border-white/10 bg-[#0b0d10] text-neutral-400 hover:text-white hover:border-white/25 transition-colors shrink-0 cursor-pointer"
+            className="h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-xs border border-white/10 bg-[#0b0d10] text-neutral-400 hover:text-white hover:border-white/25 transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} aria-hidden="true" />
           </button>

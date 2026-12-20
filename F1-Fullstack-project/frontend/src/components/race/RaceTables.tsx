@@ -44,7 +44,7 @@ const DriverCell: React.FC<{ fullName?: string; teamName?: string; className?: s
   );
   if (!slug) return <span className={className}>{content}</span>;
   return (
-    <Link to={`/driver/${slug}`} className={`hover:text-red-400 transition-colors ${className}`}>
+    <Link to={`/driver/${slug}`} className={`inline-flex min-h-10 sm:min-h-0 items-center hover:text-red-400 transition-colors ${className}`}>
       {content}
     </Link>
   );
@@ -58,7 +58,7 @@ const TeamCell: React.FC<{ teamName?: string }> = ({ teamName }) => {
   const logoToneClass = getTeamLogoToneClass(label);
   if (!slug) return <span>{label}</span>;
   return (
-    <Link to={`/team/${slug}`} className="flex items-center gap-2 hover:text-white transition-colors">
+    <Link to={`/team/${slug}`} className="inline-flex min-h-10 sm:min-h-0 items-center gap-2 hover:text-white transition-colors">
       {logo && (
         <span className="w-6 h-4 inline-flex items-center justify-center shrink-0">
           <img

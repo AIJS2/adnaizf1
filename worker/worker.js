@@ -8,7 +8,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
 ];
 
 const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const UPSTREAM_TIMEOUT_MS = 25_000;
+const UPSTREAM_TIMEOUT_MS = 60_000;
 
 function getAllowedOrigins(env) {
   const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);

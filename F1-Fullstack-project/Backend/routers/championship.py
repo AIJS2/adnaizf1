@@ -31,11 +31,16 @@ def _is_stale_championship_cache(cached_data: object, year: int) -> bool:
     if not isinstance(session_results, list) or not session_results:
         return False
 
-    champ_rounds = []
+    champ_rounds: list[int] = []
     for session in session_results:
-        if isinstance(session, dict) and session.get("round") is not None:
+        if not isinstance(session, dict):
+            continue
+        raw_round = session.get("RoundNumber")
+        if raw_round is None:
+            raw_round = session.get("round")
+        if raw_round is not None:
             try:
-                champ_rounds.append(int(session["round"]))
+                champ_rounds.append(int(raw_round))
             except (TypeError, ValueError):
                 continue
     if not champ_rounds:

@@ -564,7 +564,7 @@ const GhostRacePage: React.FC = () => {
               role="alert"
               className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xs border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
             >
-              <span>Season calendar unavailable — using fallback circuit geometry.</span>
+              <span>Season calendar unavailable: using fallback circuit geometry.</span>
               <button
                 type="button"
                 onClick={() => {
